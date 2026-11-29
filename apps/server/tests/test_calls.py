@@ -1,10 +1,44 @@
 ﻿import asyncio
+import base64
+import hashlib
+import hmac
 import time
 
-from app.calls.service import format_duration, huddle_text, meta_key, room_key, sid_key
+from app.calls.service import format_duration, huddle_text, ice_servers, meta_key, room_key, sid_key
+from app.core.config import settings
 from app.db.models import Channel, ChannelType, MemberRole, SpaceMember
 from app.db.session import SessionLocal, redis
 from tests.helpers import call, connected, create_account, event, quiet
+
+
+def test_dynamic_turn_credentials_are_per_user_and_time_limited(monkeypatch):
+    monkeypatch.setattr(settings, "ice_servers", '[{"urls":"stun:stun.example.test:3478"}]')
+    monkeypatch.setattr(settings, "turn_urls", "turn:turn.example.test:3478,turns:turn.example.test:5349")
+    monkeypatch.setattr(settings, "turn_shared_secret", "test-only-shared-secret")
+    monkeypatch.setattr(settings, "turn_credential_ttl_seconds", 600)
+    result = ice_servers("user-123")
+    assert result[0]["urls"] == "stun:stun.example.test:3478"
+    turn = result[1]
+    expiry, subject = turn["username"].split(":", 1)
+    assert subject == "user-123" and int(expiry) > int(time.time())
+    assert turn["urls"] == ["turn:turn.example.test:3478", "turns:turn.example.test:5349"]
+    expected = base64.b64encode(hmac.new(b"test-only-shared-secret", turn["username"].encode(), hashlib.sha1).digest()).decode()
+    assert hmac.compare_digest(turn["credential"], expected)
+    assert turn["credentialType"] == "password"
+    assert ice_servers("another-user")[1]["username"] != turn["username"]
+
+
+def test_unauthenticated_turn_entries_are_never_returned(monkeypatch):
+    monkeypatch.setattr(settings, "ice_servers", '[{"urls":"turn:relay.example.test:3478"}]')
+    monkeypatch.setattr(settings, "turn_urls", "")
+    monkeypatch.setattr(settings, "turn_shared_secret", "")
+    assert ice_servers("user-123") == [{"urls": "stun:stun.l.google.com:19302"}]
+
+
+def test_long_lived_turn_credentials_are_not_forwarded(monkeypatch):
+    monkeypatch.setattr(settings, "ice_servers", '[{"urls":"turn:relay.example.test:3478","username":"static-user","credential":"long-lived-secret"}]')
+    monkeypatch.setattr(settings, "turn_urls", "")
+    assert ice_servers("user-123") == [{"urls": "stun:stun.l.google.com:19302"}]
 
 
 async def voice_channel(space_id: str) -> str:

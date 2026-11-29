@@ -579,7 +579,7 @@ async def call_join(sid, data, session, user):
                    room=f"call:{channel.id}", skip_sid=sid)
     await announce_participants(channel.id)
     state = await announce_transcription(channel.id)
-    return {"channelId": channel.id, "iceServers": calls.ice_servers(), "peers": peers, "transcription": state,
+    return {"channelId": channel.id, "iceServers": calls.ice_servers(user.id), "peers": peers, "transcription": state,
             "sessionId": entry["sessionId"], "startedAt": entry["startedAt"],
             "coverage": await meetings.coverage(session, entry["sessionId"]),
             "transcript": await meetings.transcript(session, await session.get(HuddleSession, entry["sessionId"]))}

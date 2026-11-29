@@ -15,7 +15,11 @@ Voice channels are always-on rooms. Text channels and conversations get huddles:
 person leaves, the channel gets a short system message saying who was there and for how long.
 """
 
+import base64
+import hashlib
+import hmac
 import json
+import logging
 import time
 from datetime import UTC, datetime
 
@@ -33,6 +37,8 @@ from app.spaces.permissions import require_role
 
 MAX_PARTICIPANTS = 6
 MAX_SIGNAL_BYTES = 64 * 1024
+logger = logging.getLogger(__name__)
+DEFAULT_ICE_SERVERS = [{"urls": "stun:stun.l.google.com:19302"}]
 
 
 async def clear_stale_calls() -> int:
@@ -66,12 +72,59 @@ def sid_key(sid: str) -> str:
     return f"{settings.socketio_channel}:call-sid:{sid}"
 
 
-def ice_servers() -> list[dict]:
+def ice_servers(user_id: str | None = None) -> list[dict]:
+    """Build browser ICE config, minting short-lived Coturn REST credentials per user.
+
+    TURN credentials are never stored in the database or deployment env as a client
+    password. Coturn's shared secret remains server-side and is used for HMAC-SHA1
+    credentials, which is the standard TURN REST authentication scheme.
+    """
     try:
         servers = json.loads(settings.ice_servers)
-        return servers if isinstance(servers, list) else []
-    except ValueError:
-        return []
+        if not isinstance(servers, list):
+            raise TypeError("ICE_SERVERS must be a JSON list")
+    except (TypeError, ValueError):
+        logger.error("ICE_SERVERS is invalid; falling back to the public STUN server")
+        servers = DEFAULT_ICE_SERVERS.copy()
+
+    # Drop malformed and unauthenticated TURN entries; never expose an open relay.
+    valid: list[dict] = []
+    for server in servers:
+        if not isinstance(server, dict):
+            continue
+        urls = server.get("urls")
+        url_list = [urls] if isinstance(urls, str) else urls if isinstance(urls, list) else []
+        if not url_list or not all(isinstance(url, str) and url.startswith(("stun:", "stuns:", "turn:", "turns:")) for url in url_list):
+            continue
+        has_turn = any(url.startswith(("turn:", "turns:")) for url in url_list)
+        if has_turn and not (server.get("username") and server.get("credential")):
+            logger.error("Ignoring TURN ICE entry without authentication")
+            continue
+        if has_turn:
+            try:
+                expires_at = int(str(server["username"]).split(":", 1)[0])
+            except (KeyError, ValueError):
+                logger.error("Ignoring TURN ICE entry without an expiring REST username")
+                continue
+            now = int(time.time())
+            if expires_at <= now or expires_at > now + settings.turn_credential_ttl_seconds:
+                logger.error("Ignoring expired or long-lived TURN ICE credentials")
+                continue
+        valid.append(server)
+
+    turn_urls = [url.strip() for url in settings.turn_urls.split(",") if url.strip()]
+    if turn_urls:
+        if not all(url.startswith(("turn:", "turns:")) for url in turn_urls):
+            logger.error("TURN_URLS contains an invalid URL scheme; ignoring dynamic TURN")
+        elif not settings.turn_shared_secret:
+            logger.error("TURN_URLS is set without TURN_SHARED_SECRET; ignoring dynamic TURN")
+        elif user_id:
+            expiry = int(time.time()) + settings.turn_credential_ttl_seconds
+            username = f"{expiry}:{user_id}"
+            credential = base64.b64encode(hmac.new(settings.turn_shared_secret.encode(), username.encode(), hashlib.sha1).digest()).decode()
+            valid.append({"urls": turn_urls, "username": username, "credential": credential, "credentialType": "password"})
+
+    return valid or DEFAULT_ICE_SERVERS.copy()
 
 
 async def check_access(session: AsyncSession, channel_id: str, user: User, direct_contact=True):

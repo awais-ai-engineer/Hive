@@ -31,6 +31,20 @@ function PeerAudio({ stream, onBlocked }: { stream: MediaStream | null; onBlocke
 export function CallDock({ titleFor, onAccept }: { titleFor: (channelId: string, caller: string) => string; onAccept: (channelId: string) => void }) {
   const call = useCall();
   const [blocked, setBlocked] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    const inspectPlayback = () => {
+      const playback = [...document.querySelectorAll('audio')].map(audio => ({
+        paused: audio.paused,
+        readyState: audio.readyState,
+        muted: audio.muted,
+        volume: audio.volume,
+        tracks: audio.srcObject instanceof MediaStream ? audio.srcObject.getAudioTracks().map(track => ({ readyState: track.readyState, muted: track.muted, enabled: track.enabled })) : [],
+      }));
+      console.info('[Hive remote audio playback]', playback);
+    };
+    window.addEventListener('hive:webrtc-diagnostics', inspectPlayback);
+    return () => window.removeEventListener('hive:webrtc-diagnostics', inspectPlayback);
+  }, []);
   return <>
     {call.peers.map(peer => <PeerAudio key={peer.sid} stream={peer.stream} onBlocked={value => setBlocked(previous => { const next = new Set(previous); if (value) next.add(peer.sid); else next.delete(peer.sid); return next; })} />)}
     {call.peers.some(peer => blocked.has(peer.sid)) && call.channelId && <Button type="button" className="auth-button fixed bottom-24 right-4 z-50 !w-auto" onClick={() => window.dispatchEvent(new Event('hive:resume-audio'))}>Resume Huddle audio</Button>}
