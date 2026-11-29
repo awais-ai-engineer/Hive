@@ -29,12 +29,21 @@ export function HuddleButton({ channelId, title, ring = false }: { channelId: st
     // Already in this huddle: bring the huddle window back to the centre of the screen.
     if (inThis) { calls.setStageOpen(true); return; }
     const alone = count === 0;
+    let invitationStarted = false;
+    // Send the invitation before microphone permission and WebRTC setup. Those
+    // steps can take several seconds, and should not delay the recipient's ring.
+    if (ring && alone) {
+      try { await calls.ring(channelId); invitationStarted = calls.getState().outgoing; }
+      catch (cause) { setError(requestError(cause)); }
+    }
     await calls.join(channelId, title);
     const state = calls.getState();
-    if (state.status === 'error') { setError(state.error); return; }
-    if (!['waiting', 'connecting', 'connected'].includes(state.status) || state.channelId !== channelId) return;
+    if (state.status === 'error') { if (invitationStarted) calls.cancelRinging(); setError(state.error); return; }
+    if (!['waiting', 'connecting', 'connected'].includes(state.status) || state.channelId !== channelId) {
+      if (invitationStarted) calls.cancelRinging();
+      return;
+    }
     calls.setStageOpen(true);
-    if (ring && alone) await calls.ring(channelId).catch(cause => setError(requestError(cause)));
   }
 
   const label = inThis ? 'Open the huddle window' : count ? `Join the huddle with ${huddle.users.map(user => user.username).join(', ')}` : 'Start a huddle';

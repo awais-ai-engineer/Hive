@@ -17,8 +17,12 @@ class Settings(BaseSettings):
     access_token_minutes: int = 15
     refresh_token_days: int = 30
     cookie_secure: bool = False
-    # WebRTC ICE servers as JSON. Add a TURN server here when deploying behind strict NATs.
+    # WebRTC STUN servers as JSON; authenticated Coturn settings are configured below.
     ice_servers: str = '[{"urls": "stun:stun.l.google.com:19302"}]'
+    # Coturn REST API settings. Credentials are minted per authenticated participant and expire.
+    turn_urls: str = ""
+    turn_shared_secret: str = ""
+    turn_credential_ttl_seconds: int = Field(default=86400, ge=300, le=604800)
     call_invitation_seconds: int = Field(default=45, ge=15, le=180)
     call_reconnect_grace_seconds: int = Field(default=90, ge=15, le=300)
     transcription_url: str = ""

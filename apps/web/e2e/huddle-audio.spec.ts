@@ -65,8 +65,9 @@ test('two independent accounts resolve ringing and receive one authoritative tra
     await expect(pa.getByRole('button', { name: 'Start a huddle', exact: true })).toHaveAttribute('aria-pressed', 'false');
     await expect(pb.getByRole('alertdialog', { name: 'Incoming huddle' })).toHaveCount(0);
     await pa.getByRole('button', { name: 'Start a huddle', exact: true }).click();
-    await pa.getByRole('button', { name: 'Join huddle', exact: true }).click();
+    // The receiver must be alerted before the caller finishes microphone setup.
     await expect(pb.getByRole('alertdialog', { name: 'Incoming huddle' })).toBeVisible();
+    await pa.getByRole('button', { name: 'Join huddle', exact: true }).click();
     await expect.poll(() => pb.evaluate(() => (window as unknown as { audioLog: string[] }).audioLog.includes('start:invitation.wav'))).toBe(true);
     await pa.keyboard.press('Escape');
     await pa.getByRole('link', { name: 'Feed', exact: true }).first().click();
@@ -77,6 +78,32 @@ test('two independent accounts resolve ringing and receive one authoritative tra
     await pa.getByRole('button', { name: 'Open the huddle window', exact: true }).first().click();
     await expect(pa.getByText('2 people', { exact: true })).toBeVisible();
     await expect.poll(() => pb.locator('audio').evaluateAll(nodes => nodes.some(node => { const stream = (node as HTMLAudioElement).srcObject; return stream instanceof MediaStream && stream.getAudioTracks().some(track => track.readyState === 'live'); }))).toBe(true);
+    const audioStats = async (page: import('@playwright/test').Page) => page.evaluate(async () => {
+      const pcs = (window as unknown as { mediaPeers: RTCPeerConnection[] }).mediaPeers;
+      const totals = { inboundPackets: 0, inboundBytes: 0, outboundPackets: 0, outboundBytes: 0, connected: 0, selectedPairs: 0 };
+      for (const pc of pcs) {
+        if (pc.connectionState === 'connected') totals.connected++;
+        const stats = await pc.getStats();
+        stats.forEach(report => {
+          if (report.type === 'inbound-rtp' && 'kind' in report && report.kind === 'audio') {
+            totals.inboundPackets += report.packetsReceived ?? 0; totals.inboundBytes += report.bytesReceived ?? 0;
+          }
+          if (report.type === 'outbound-rtp' && 'kind' in report && report.kind === 'audio') {
+            totals.outboundPackets += report.packetsSent ?? 0; totals.outboundBytes += report.bytesSent ?? 0;
+          }
+          if (report.type === 'candidate-pair' && 'state' in report && report.state === 'succeeded' && ('selected' in report ? report.selected : 'nominated' in report && report.nominated)) totals.selectedPairs++;
+        });
+      }
+      return totals;
+    });
+    // A live MediaStreamTrack alone does not prove media is crossing the network.
+    for (const [index, page] of [pa, pb].entries()) {
+      await expect.poll(async () => (await audioStats(page)).inboundPackets, { timeout: 30000, message: `Participant ${index + 1} must receive audio RTP packets` }).toBeGreaterThan(0);
+      await expect.poll(async () => (await audioStats(page)).outboundPackets, { timeout: 30000, message: `Participant ${index + 1} must send audio RTP packets` }).toBeGreaterThan(0);
+      await expect.poll(async () => (await audioStats(page)).inboundBytes, { timeout: 30000 }).toBeGreaterThan(0);
+      await expect.poll(async () => (await audioStats(page)).outboundBytes, { timeout: 30000 }).toBeGreaterThan(0);
+      await expect.poll(async () => (await audioStats(page)).selectedPairs, { timeout: 30000, message: `Participant ${index + 1} must select a viable ICE candidate pair` }).toBeGreaterThan(0);
+    }
     const ringsBefore = await pb.evaluate(() => (window as unknown as { audioLog: string[] }).audioLog.filter(event => event === 'start:invitation.wav').length);
     await pb.getByRole('link', { name: 'Feed', exact: true }).first().click();
     await expect(pb).toHaveURL(/\/feed/, { timeout: 60000 });

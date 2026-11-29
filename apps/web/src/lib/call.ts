@@ -106,9 +106,15 @@ class CallManager {
   private queuedCaptions: (Caption & { segmentId: string })[] = [];
   private outgoingInvitation: string | null = null;
   private outgoingTimeout: ReturnType<typeof setTimeout> | null = null;
+  private lastSignalErrorAt = 0;
 
   constructor() {
     if (typeof window === 'undefined') return;
+    // Run only when explicitly requested from DevTools. This makes packet and
+    // ICE-path diagnosis possible without continuously polling production calls.
+    window.addEventListener('hive:webrtc-diagnostics', () => {
+      void this.diagnostics().then(report => console.info('[Hive WebRTC diagnostics]', report)).catch(() => {});
+    });
     onAnnouncement(playing => {
       if (this.announcementResume) clearTimeout(this.announcementResume);
       if (playing) this.capture?.pause('Capture paused during a mandatory privacy disclosure; speech during playback is unavailable.');
@@ -136,7 +142,10 @@ class CallManager {
       if (peer.channelId !== this.state.channelId) return;
       if (!this.peers.has(peer.sid) && ![...this.peers.values()].some(item => item.userId === peer.userId)) playSound('participant_join', 'participants', `join:${this.state.channelId}:${peer.userId}:${peer.sid}`);
       this.peers.set(peer.sid, { ...peer, stream: null, speaking: false });
-      this.connect(peer.sid);
+      // A peer can join while our call:join request is still in flight. Do not
+      // create its RTCPeerConnection with an empty/stale ICE configuration;
+      // the join response is authoritative for this call's STUN/TURN servers.
+      if (this.state.status !== 'joining') this.connect(peer.sid);
       this.emit();
     });
     socket.on('call:peer-left', (data: { channelId: string; sid: string }) => {
@@ -231,7 +240,9 @@ class CallManager {
       this.iceServers = result.iceServers;
       for (const peer of result.peers) this.peers.set(peer.sid, { ...peer, stream: null, speaking: false });
       this.updateLocalStream();
-      for (const peer of result.peers) this.connect(peer.sid);
+      // Include peers announced during the join handshake as well as the
+      // snapshot returned by the server. This closes the join/peer-joined race.
+      for (const peer of this.peers.values()) this.connect(peer.sid);
       this.emit({ status: result.peers.length ? 'connecting' : 'waiting' });
       stopRing();
       playSound(this.reconnecting ? 'reconnection' : 'huddle_start', 'huddles'); this.reconnecting = false;
@@ -511,6 +522,41 @@ class CallManager {
     };
   }
 
+  /** On-demand, privacy-conscious WebRTC diagnostics for support and browser testing.
+   * No addresses, SDP, credentials, audio, or transcript content are returned. */
+  async diagnostics() {
+    const peers = await Promise.all([...this.links].map(async ([sid, link]) => {
+      const reports = await link.pc.getStats().catch(() => new Map<string, RTCStats>());
+      const rows = [...reports.values()] as (RTCStats & Record<string, unknown>)[];
+      const inbound = rows.filter(row => row.type === 'inbound-rtp' && row.kind === 'audio');
+      const outbound = rows.filter(row => row.type === 'outbound-rtp' && row.kind === 'audio');
+      const pair = rows.find(row => row.type === 'candidate-pair' && (row as any).state === 'succeeded' && ((row as any).selected || (row as any).nominated));
+      const localCandidate = pair && rows.find(row => row.id === (pair as any).localCandidateId);
+      const remoteCandidate = pair && rows.find(row => row.id === (pair as any).remoteCandidateId);
+      const peer = this.peers.get(sid);
+      return {
+        peer: peer?.username ?? 'participant',
+        connectionState: link.pc.connectionState,
+        iceConnectionState: link.pc.iceConnectionState,
+        iceGatheringState: link.pc.iceGatheringState,
+        signalingState: link.pc.signalingState,
+        localAudioTrack: this.audio ? { readyState: this.audio.readyState, enabled: this.audio.enabled, muted: this.audio.muted } : null,
+        remoteAudioTracks: link.pc.getReceivers().filter(receiver => receiver.track.kind === 'audio').map(receiver => ({ readyState: receiver.track.readyState, muted: receiver.track.muted })),
+        inboundAudio: inbound.map(row => ({ packetsReceived: row.packetsReceived ?? 0, bytesReceived: row.bytesReceived ?? 0, packetsLost: row.packetsLost ?? 0, audioLevel: row.audioLevel ?? null })),
+        outboundAudio: outbound.map(row => ({ packetsSent: row.packetsSent ?? 0, bytesSent: row.bytesSent ?? 0, audioLevel: row.audioLevel ?? null })),
+        selectedCandidatePair: pair ? {
+          state: (pair as any).state,
+          currentRoundTripTime: (pair as any).currentRoundTripTime ?? null,
+          localCandidateType: (localCandidate as any)?.candidateType ?? null,
+          remoteCandidateType: (remoteCandidate as any)?.candidateType ?? null,
+          bytesSent: (pair as any).bytesSent ?? 0,
+          bytesReceived: (pair as any).bytesReceived ?? 0,
+        } : null,
+      };
+    }));
+    return { status: this.state.status, localMicrophone: this.audio ? { readyState: this.audio.readyState, enabled: this.audio.enabled, muted: this.audio.muted } : null, peers };
+  }
+
   private setPeerStream(sid: string, stream: MediaStream) {
     const peer = this.peers.get(sid);
     if (!peer) return;
@@ -539,8 +585,16 @@ class CallManager {
         try { await link.pc.addIceCandidate(candidate); }
         catch (error) { if (!link.ignoreOffer) throw error; }
       }
-    } catch {
-      // A failed negotiation step is retried by the next negotiationneeded/ICE restart.
+    } catch (error) {
+      // Negotiation failures used to disappear silently, leaving a call that
+      // looked joined while no media could flow. Keep details local and rate
+      // limit the user-facing status; never log SDP, candidates, or media.
+      const now = Date.now();
+      if (now - this.lastSignalErrorAt > 5000) {
+        this.lastSignalErrorAt = now;
+        console.warn('[Hive WebRTC] Signaling step failed', error instanceof Error ? error.name : 'unknown');
+        this.emit({ error: 'The media connection could not finish negotiating. Check the network or leave and rejoin the Huddle.' });
+      }
     }
   }
 
