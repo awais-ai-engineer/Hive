@@ -1,5 +1,8 @@
 """Durable, row-locked calling lifecycle. Socket events are hints; snapshots recover loss."""
+import asyncio
 import json
+import logging
+import time
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
@@ -11,6 +14,7 @@ from app.db.session import SessionLocal, redis
 
 PENDING = ('ringing', 'accepted', 'connecting')
 TERMINAL = ('cancelled', 'declined', 'expired', 'ended')
+logger = logging.getLogger(__name__)
 
 
 def key(invitation_id):
@@ -43,23 +47,44 @@ async def payload(session, row):
 async def emit(row):
     from app.calls.audio import optional_audio_allowed
     from app.realtime.socket import sio
-    async with SessionLocal() as session:
-        stored = await session.get(HuddleInvitation, row['invitationId'])
-        for person in {row['caller'], *row['recipients']}:
-            from app.messages.service import readable
-            try:
-                await readable(session, row['channelId'], person)
-            except HTTPException:
-                continue
-            event = {**row, 'sound': await optional_audio_allowed(session, person, row['channelId'])}
-            await sio.emit('call:invitation', event, room=f'user:{person}')
+    started = time.monotonic()
+    recipients = {row['caller'], *row['recipients']}
+    semaphore = asyncio.Semaphore(16)
+
+    async def deliver(person):
+        async with semaphore:
+            async with SessionLocal() as session:
+                from app.messages.service import readable
+                try:
+                    await readable(session, row['channelId'], person)
+                except HTTPException:
+                    return False
+                event = {**row, 'sound': await optional_audio_allowed(session, person, row['channelId'])}
             if row['status'] == 'ringing':
-                if person != row['caller'] and person not in row['declined']:
-                    await sio.emit('call:incoming', event, room=f'user:{person}')
+                if person == row['caller']:
+                    await sio.emit('call:invitation', event, room=f'user:{person}')
                 elif person in row['declined']:
                     await sio.emit('call:resolved', {**event, 'status': 'declined', 'callerId': row['caller']}, room=f'user:{person}')
-            elif row['status'] not in ('connecting', 'connected'):
-                await sio.emit('call:resolved', {**event, 'callerId': row['caller']}, room=f'user:{person}')
+                else:
+                    # One authoritative event per recipient: this is the immediate
+                    # ring path; snapshots and later state transitions recover loss.
+                    await sio.emit('call:incoming', event, room=f'user:{person}')
+                return True
+            await sio.emit('call:resolved', {**event, 'callerId': row['caller']}, room=f'user:{person}')
+            return True
+
+    # Channel invitations may have many recipients. Serial permission checks used
+    # to delay later members' rings by one database round-trip per member.
+    deliveries = await asyncio.gather(*(deliver(person) for person in recipients), return_exceptions=True)
+    failures = sum(isinstance(result, Exception) for result in deliveries)
+    logger.info("Huddle invitation fanout status=%s recipients=%d delivered=%d failures=%d elapsed_ms=%d",
+                row['status'], len(recipients), sum(result is True for result in deliveries), failures,
+                round((time.monotonic() - started) * 1000))
+    if failures:
+        logger.warning("Huddle invitation delivery had %d recipient failures", failures)
+
+    async with SessionLocal() as session:
+        stored = await session.get(HuddleInvitation, row['invitationId'])
         if stored and stored.status == 'expired':
             from app.notifications.service import publish
             for notification in await session.scalars(select(Notification).where(Notification.source_call_id == stored.id)):

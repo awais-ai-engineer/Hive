@@ -65,8 +65,9 @@ test('two independent accounts resolve ringing and receive one authoritative tra
     await expect(pa.getByRole('button', { name: 'Start a huddle', exact: true })).toHaveAttribute('aria-pressed', 'false');
     await expect(pb.getByRole('alertdialog', { name: 'Incoming huddle' })).toHaveCount(0);
     await pa.getByRole('button', { name: 'Start a huddle', exact: true }).click();
-    await pa.getByRole('button', { name: 'Join huddle', exact: true }).click();
+    // The receiver must be alerted before the caller finishes microphone setup.
     await expect(pb.getByRole('alertdialog', { name: 'Incoming huddle' })).toBeVisible();
+    await pa.getByRole('button', { name: 'Join huddle', exact: true }).click();
     await expect.poll(() => pb.evaluate(() => (window as unknown as { audioLog: string[] }).audioLog.includes('start:invitation.wav'))).toBe(true);
     await pa.keyboard.press('Escape');
     await pa.getByRole('link', { name: 'Feed', exact: true }).first().click();

@@ -35,6 +35,8 @@ async def test_invitation_decline_reaches_caller_and_all_recipient_devices(clien
         incoming = await event(bq['call:incoming'])
         assert incoming['invitationId'] == (await event(second['call:incoming']))['invitationId']
         assert incoming['invitationId'] == row['invitationId']
+        await quiet(bq['call:invitation'])
+        await quiet(second['call:invitation'])
         assert (await call(c, 'call:respond', {'invitationId': row['invitationId'], 'action': 'declined'}))['error']['code'] == 'forbidden'
         assert incoming['status'] == 'ringing' and incoming['from']['displayName'] == 'alice'
         await call(b, 'call:respond', {'invitationId': row['invitationId'], 'action': 'declined'})
