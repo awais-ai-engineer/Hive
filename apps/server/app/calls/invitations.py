@@ -70,7 +70,10 @@ async def emit(row):
                     # ring path; snapshots and later state transitions recover loss.
                     await sio.emit('call:incoming', event, room=f'user:{person}')
                 return True
-            await sio.emit('call:resolved', {**event, 'callerId': row['caller']}, room=f'user:{person}')
+            if row['status'] in ('connecting', 'connected'):
+                await sio.emit('call:invitation', event, room=f'user:{person}')
+            else:
+                await sio.emit('call:resolved', {**event, 'callerId': row['caller']}, room=f'user:{person}')
             return True
 
     # Channel invitations may have many recipients. Serial permission checks used
