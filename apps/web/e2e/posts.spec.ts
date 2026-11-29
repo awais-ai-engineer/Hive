@@ -11,20 +11,34 @@ test('member can publish a formatted post from Feed and sees it immediately', as
     created_at: new Date().toISOString(), edited_at: null, deleted: false,
   };
   const { errors } = await mockApi(page, [space]);
+  let publishedBody = '';
   await page.route('**/api/feed*', route => route.fulfill({ json: { items: [], next_cursor: null } }));
   await page.route('**/api/spaces/studio/posts', async route => {
-    if (route.request().method() === 'POST') return route.fulfill({ status: 201, json: draftPost });
+    if (route.request().method() === 'POST') { publishedBody = route.request().postDataJSON().body; return route.fulfill({ status: 201, json: draftPost }); }
     return route.fulfill({ json: { items: [], next_cursor: null } });
   });
   await page.goto('/feed');
-  await page.getByRole('button', { name: 'Create Post' }).click();
+  await expect(page.getByRole('button', { name: 'Create post', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create your first post' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('posts-feed-light.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Create post' }).click();
   await expect(page.getByRole('dialog', { name: 'Create a post' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('posts-composer-light.png'), fullPage: true });
+  await page.evaluate(() => document.documentElement.classList.add('dark'));
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.screenshot({ path: testInfo.outputPath('posts-composer-dark.png'), fullPage: true });
+  await page.evaluate(() => document.documentElement.classList.remove('dark'));
+  await expect(page.locator('html')).not.toHaveClass(/dark/);
   await page.getByRole('textbox', { name: 'Title' }).fill('Release update');
-  await page.getByRole('textbox', { name: 'Content' }).fill('The upload fix is ready.');
+  const editor = page.getByRole('textbox', { name: 'Content' });
+  await editor.fill('The upload fix is ready.');
+  await editor.press('Control+A');
   await page.getByRole('button', { name: 'Bold', exact: true }).click();
+  await expect(editor.locator('b, strong')).toHaveText('The upload fix is ready.');
   await page.getByRole('button', { name: 'Publish post' }).click();
   await expect(page.getByRole('heading', { name: 'Release update' })).toBeVisible();
   await expect(page.getByText('Post published')).toBeVisible();
+  expect(publishedBody).toBe('**The upload fix is ready.**');
   await page.screenshot({ path: testInfo.outputPath('published-post.png'), fullPage: true });
   expect(errors).toEqual([]);
 });
@@ -33,7 +47,7 @@ test('composer warns before discarding an edited draft', async ({ page }) => {
   await mockApi(page, [makeSpace('studio', 'Studio Team', 'work')]);
   await page.route('**/api/feed*', route => route.fulfill({ json: { items: [], next_cursor: null } }));
   await page.goto('/feed');
-  await page.getByRole('button', { name: 'Create Post' }).click();
+  await page.getByRole('button', { name: 'Create post' }).click();
   await page.getByRole('textbox', { name: 'Title' }).fill('Keep this draft');
   await page.getByRole('button', { name: 'Close Create a post' }).click();
   const discard = page.getByRole('alertdialog', { name: 'Discard this draft?' });
@@ -47,13 +61,13 @@ test('post draft survives a page reload', async ({ page }) => {
   await mockApi(page, [makeSpace('studio', 'Studio Team', 'work')]);
   await page.route('**/api/feed*', route => route.fulfill({ json: { items: [], next_cursor: null } }));
   await page.goto('/feed');
-  await page.getByRole('button', { name: 'Create Post' }).click();
+  await page.getByRole('button', { name: 'Create post' }).click();
   await page.getByRole('textbox', { name: 'Title' }).fill('Recovered draft');
   await page.getByRole('textbox', { name: 'Content' }).fill('Draft body');
   await page.reload();
-  await page.getByRole('button', { name: 'Create Post' }).click();
+  await page.getByRole('button', { name: 'Create post' }).click();
   await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Recovered draft');
-  await expect(page.getByRole('textbox', { name: 'Content' })).toHaveValue('Draft body');
+  await expect(page.getByRole('textbox', { name: 'Content' })).toHaveText('Draft body');
 });
 
 test('an uploaded attachment is included in the published post', async ({ page }) => {
@@ -78,9 +92,7 @@ test('an uploaded attachment is included in the published post', async ({ page }
   });
   await page.route('**/api/feed*', route => route.fulfill({ json: { items: [], next_cursor: null } }));
   await page.goto('/feed');
-  await page.getByRole('button', { name: 'Create Post' }).click();
-  await page.getByRole('button', { name: 'Attachments', exact: true }).click();
-  await page.getByRole('button', { name: 'Attach files' }).click();
+  await page.getByRole('button', { name: 'Create post' }).click();
   await page.getByLabel('Choose files').setInputFiles({ name: 'proof.png', mimeType: 'image/png',
     buffer: Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex') });
   await expect(page.getByRole('button', { name: 'Publish post' })).toBeEnabled();
@@ -110,7 +122,7 @@ test('workspace channel Posts tab publishes to that channel', async ({ page }, t
     return route.fulfill({ json: { items: [], next_cursor: null } });
   });
   await page.goto('/home?s=studio&c=studio-channel&tab=posts');
-  await page.getByRole('button', { name: 'Create Post' }).click();
+  await page.getByRole('button', { name: 'Create post' }).click();
   await page.getByRole('textbox', { name: 'Title' }).fill('General update');
   await page.getByRole('textbox', { name: 'Content' }).fill('Published in the channel');
   await page.getByRole('button', { name: 'Publish post' }).click();
@@ -120,8 +132,8 @@ test('workspace channel Posts tab publishes to that channel', async ({ page }, t
   expect(errors).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('channel-post.png'), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole('button', { name: 'Create Post' })).toBeVisible();
-  await page.getByRole('button', { name: 'Create Post' }).click();
+  await expect(page.getByRole('button', { name: 'Create post' })).toBeVisible();
+  await page.getByRole('button', { name: 'Create post' }).click();
   await expect(page.getByRole('dialog', { name: 'Create a post' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Publish post' })).toBeInViewport();
   await page.screenshot({ path: testInfo.outputPath('channel-post-mobile.png'), fullPage: true });

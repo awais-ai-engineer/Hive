@@ -42,14 +42,19 @@
 .ui-badge[data-tone='danger'] { background: var(--danger-soft); color: var(--danger-text); }
 .ui-skeleton { min-height: 20px; border-radius: var(--radius-md); background: var(--surface-2); }
 .ui-loading-state { display: flex; align-items: center; gap: 10px; color: var(--muted); }
-.ui-loading-state-section { min-height: 112px; justify-content: center; padding: 24px; }
+.ui-loading-state-section { min-height: clamp(220px, calc(100dvh - var(--ui-section-chrome, 24rem)), 560px); justify-content: center; padding: 24px; }
 .ui-loading-state-inline { min-height: 32px; justify-content: flex-start; padding: 4px 0; font-size: 13px; }
 .ui-loading-copy { display: grid; gap: 3px; }
 .ui-loading-label { color: var(--fg-base); font-size: 14px; font-weight: 500; }
 .ui-loading-detail { color: var(--muted); font-size: 12px; }
 .ui-empty-state { display: flex; align-items: center; flex-direction: column; gap: 8px; text-align: center; }
-.ui-empty-state-section { min-height: 180px; justify-content: center; padding: 28px 20px; }
+.ui-empty-state-section { min-height: clamp(200px, calc(100dvh - var(--ui-section-chrome, 24rem)), 520px); justify-content: center; padding: 28px 20px; }
 .ui-empty-state-compact { min-height: 72px; justify-content: center; padding: 16px 12px; }
+.ui-message-state { display: flex; align-items: center; flex-direction: column; gap: 8px; text-align: center; }
+.ui-message-state-section { min-height: clamp(200px, calc(100dvh - var(--ui-section-chrome, 24rem)), 520px); justify-content: center; padding: 28px 20px; }
+.ui-message-state-compact { min-height: 72px; justify-content: center; padding: 16px 12px; }
+.ui-message-state-error .ui-empty-icon { color: var(--danger-text); }
+.ui-message-state-permission .ui-empty-icon { color: var(--muted); }
 .ui-empty-icon { display: grid; width: 40px; height: 40px; place-items: center; margin-bottom: 4px; border-radius: 14px; background: var(--surface-2); color: var(--brand-soft-fg); font-size: 20px; }
 .ui-empty-title { margin: 0; color: var(--fg-base); font-size: 15px; font-weight: 600; }
 .ui-empty-description { max-width: 34rem; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
