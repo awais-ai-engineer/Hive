@@ -79,6 +79,15 @@ const paths: Record<string, string> = {
   expand: 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7',
   shrink: 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7',
   popout: 'M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5',
+  bold: 'M7 5h6a4 4 0 0 1 0 8H7Zm0 8h7a4 4 0 0 1 0 8H7Z',
+  italic: 'M14 4h6M4 20h6M15 4 9 20',
+  underline: 'M6 4v7a6 6 0 0 0 12 0V4M4 21h16',
+  strike: 'M4 12h16M16 5c-1-1-2.4-1.5-4-1.5-3 0-5 1.4-5 3.6 0 1.4 1.1 2.3 3 2.9M8 19c1 .9 2.5 1.5 4 1.5 3 0 5-1.4 5-3.6 0-1.5-1.2-2.5-3.3-3.1',
+  list: 'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',
+  listOrdered: 'M10 6h11M10 12h11M10 18h11M4 5h1v3M3 8h3M3 12c0-1 2-1.5 2-2.5S3 8.5 3 9M3 12h3M3 16h3l-3 4h3',
+  quote: 'M10 11H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v8a5 5 0 0 1-5 5M21 11h-5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v8a5 5 0 0 1-5 5',
+  code: 'm8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14',
+  link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7',
 };
 
 export type IconName = keyof typeof paths;

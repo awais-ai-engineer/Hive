@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Attachment } from '@hive/shared';
 import { apiData } from '../lib/spaces';
 import { uploadFile } from '../lib/api';
+import { Icon } from './ui/icons';
 
 type Row = { id: string; file: File; preview: string; controller: AbortController; progress: number; attachment?: Attachment; error?: string };
 
@@ -76,11 +77,13 @@ export function UploadPicker({ path, mediaOnly = false, maxFiles = 5, onChange, 
   if (compact) {
     return <div className="min-w-0">
       <UiFileDropzone.Input ref={picker} multiple aria-label="Choose files" onChange={event => void add(Array.from(event.target.files ?? []))} className="sr-only" />
-      {rows.length > 0 && <ul className="flex flex-wrap gap-2 px-3 pt-3">{rows.map(row => <li key={row.id} className="flex w-44 max-w-full items-center gap-2 rounded-xl border border-white/10 bg-[var(--surface-2)] p-2 text-xs">
-        {row.file.type.startsWith('image/') ? <img src={row.preview} alt="" className="h-9 w-9 shrink-0 rounded-lg object-cover" />
+      {rows.length > 0 && <ul className="flex flex-wrap gap-2 px-3 pt-3">{rows.map(row => <li key={row.id} className="flex w-56 max-w-full items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-2 text-xs">
+        {row.file.type.startsWith('image/') ? <img src={row.preview} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+          : row.file.type.startsWith('video/') ? <video src={row.preview} preload="metadata" className="h-10 w-14 shrink-0 rounded-lg bg-black object-cover" />
           : <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">📄</span>}
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{row.file.name}</span>
+          <span className="block truncate font-medium text-[var(--fg-base)]">{row.file.name}</span>
+          <span className="block text-[10px] text-[var(--muted)]">{(row.file.size / 1024).toFixed(0)} KB{row.attachment ? ' · Uploaded' : ''}</span>
           {!row.attachment && !row.error && <progress aria-label={`Uploading ${row.file.name}`} value={row.progress} max={100} className="h-1 w-full accent-[var(--brand)]" />}
           {row.error && <><span role="alert" className="block text-rose-500">{row.error}</span><UiButton type="button" className="text-brand underline" onClick={() => retry(row)}>Retry upload</UiButton></>}
         </span>

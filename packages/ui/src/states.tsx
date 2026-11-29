@@ -44,3 +44,25 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(function E
     {children && <div className="ui-empty-actions">{children}</div>}
   </div>;
 });
+
+export type MessageStateProps = HTMLAttributes<HTMLDivElement> & {
+  title: string;
+  description?: string;
+  icon?: ReactNode;
+  children?: ReactNode;
+  layout?: 'compact' | 'section';
+};
+
+function MessageState({ tone, title, description, icon, children, layout = 'section', className = '', ...props }: MessageStateProps & { tone: 'error' | 'permission' | 'search' }) {
+  return <div {...props} role={tone === 'error' ? 'alert' : 'status'}
+    className={`ui-message-state ui-message-state-${tone} ui-message-state-${layout} ${className}`}>
+    {icon && <span aria-hidden className="ui-empty-icon">{icon}</span>}
+    <h3 className="ui-empty-title">{title}</h3>
+    {description && <p className="ui-empty-description">{description}</p>}
+    {children && <div className="ui-empty-actions">{children}</div>}
+  </div>;
+}
+
+export function ErrorState(props: MessageStateProps) { return <MessageState tone="error" {...props} />; }
+export function NoResultsState(props: MessageStateProps) { return <MessageState tone="search" {...props} />; }
+export function PermissionDeniedState(props: MessageStateProps) { return <MessageState tone="permission" {...props} />; }
