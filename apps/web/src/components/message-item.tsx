@@ -1,11 +1,11 @@
 'use client';
-
+import type { PinScope } from '../lib/use-message-pins';
 import { Tooltip as UiTooltip } from '@hive/ui';
 
 import { Textarea as UiTextarea, Button as UiButton, ContextMenu, DropdownMenu, Popover, confirmAction, toast, Badge } from '@hive/ui';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import type { Attachment } from '@hive/shared';
 import { API_URL } from '../lib/api';
 import { ReportDialog } from './report-dialog';
@@ -41,6 +41,7 @@ type Props = {
   channels?: {id:string;name:string;href:string}[];
   /** Secret conversations: the decrypted text (undefined while decrypting, null when this device cannot read it). */
   secretText?: string | null;
+  pinScopes?: readonly PinScope[];
 };
 
 export function formatSize(bytes: number) {
@@ -63,23 +64,38 @@ function AttachmentView({ file, own }: { file: Attachment; own: boolean }) {
   </a>;
 }
 
-export function MessageItem({ message, grouped, userId, canWrite, canModerate, onRetry, onReply, onError, channels = [], secretText }: Props) {
-  const [editing, setEditing] = useState(false);
+export function MessageItem({ message, grouped, userId, canWrite, canModerate, onRetry, onReply, onError, channels = [], secretText, pinScopes }: Props) {  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [picker, setPicker] = useState(false);
   const [animatedReaction, setAnimatedReaction] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
   const [todo, setTodo] = useState(false);
-  const [pinned, setPinned] = useState(false);
-  const pinKey = `hive:pins:${userId ?? 'signed-out'}`;
-  useEffect(() => { try { const ids: unknown = JSON.parse(localStorage.getItem(pinKey) ?? '[]'); setPinned(Array.isArray(ids) && ids.includes(message.id)); } catch { setPinned(false); } }, [pinKey, message.id]);
+  const deleteDialogRef = useRef<HTMLDialogElement>(null);
+  const pinDialogRef = useRef<HTMLDialogElement>(null);
+  const [pinBusy, setPinBusy] = useState(false);
+  const pinned = !!pinScopes?.length;
   const saved = useSaved();
   const isSaved = saved.isSaved('message', message.id);
   const own = userId === message.author.id;
   const live = !message.deleted && !message.status;
+  const canDeleteForMe =
+  !!userId &&
+  live &&
+  !message.id.startsWith('pending:');
+
+const canDeleteForEveryone =
+  canDeleteForMe && (own || canModerate);
   const secret = !!message.ciphertext || message.plain !== undefined;
   const secretBody = message.plain ?? secretText;
   const viewOnce = message.attachments.some(file => file.viewOnce);
+    const canPin =
+    pinScopes !== undefined &&
+    !!userId &&
+    live &&
+    !message.parent_id &&
+    !secret &&
+    !viewOnce &&
+    !message.id.startsWith('pending:');
   const mentioned = !!userId && !!message.mentions?.some(mention=>mention.userId===userId);
   useEffect(()=>{const edit=(event:Event)=>{if(own&&!message.ciphertext&&message.kind!=='poll'&&message.kind!=='voice'&&(event as CustomEvent<{id:string}>).detail.id===message.id){setDraft(message.body??'');setEditing(true);}};window.addEventListener('hive:edit-message',edit);return()=>window.removeEventListener('hive:edit-message',edit);},[own,message.id,message.body,message.kind]);
 
@@ -97,28 +113,78 @@ export function MessageItem({ message, grouped, userId, canWrite, canModerate, o
   }
 
   async function deleteMessage() {
-    if (await confirmAction('Delete this message? This cannot be undone.')) await run('message:delete', { messageId: message.id });
+  if (!canDeleteForEveryone) return;
+
+  await run('message:delete', {
+    messageId: message.id
+  });
+}
+
+async function hideMessage(requireConfirmation = true) {
+  if (!userId || message.id.startsWith('pending:')) return;
+
+  if (
+    requireConfirmation &&
+    !(await confirmAction(
+      'Remove this message from your chat? Other participants will still see it.'
+    ))
+  ) {
+    return;
   }
-  async function hideMessage() {
-    if (await confirmAction('Remove this message from your chat? Other participants will still see it.')) await run('message:hide', { messageId: message.id });
-  }
-  function togglePin() {
+
+  await run('message:hide', {
+    messageId: message.id
+  });
+}
+    async function togglePin(scope: PinScope) {
+    if (!canPin || pinBusy) return;
+    if (scope === 'shared' && !canWrite) return;
+
+    const alreadyPinned = pinScopes?.includes(scope);
+
+    setPinBusy(true);
+
     try {
-      const stored: unknown = JSON.parse(localStorage.getItem(pinKey) ?? '[]');
-      const ids = Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : [];
-      localStorage.setItem(pinKey, JSON.stringify(pinned ? ids.filter(id => id !== message.id) : [...new Set([...ids, message.id])]));
-      setPinned(value => !value); toast.success(pinned ? 'Message unpinned on this device' : 'Message pinned on this device');
-    } catch { toast.error('Could not save this pin on your device.'); }
+      const success = await run(
+        alreadyPinned ? 'message:unpin' : 'message:pin',
+        {
+          messageId: message.id,
+          scope,
+        }
+      );
+
+      if (success) {
+        toast.success(
+          alreadyPinned ? 'Message unpinned' : 'Message pinned'
+        );
+
+        pinDialogRef.current?.close();
+      }
+    } finally {
+      setPinBusy(false);
+    }
   }
   const actions = [
     { label: 'Reply in thread', disabled: !canWrite || !onReply, onSelect: () => onReply?.(message) },
     { label: 'React', disabled: !canWrite, onSelect: () => setPicker(true) },
     { label: isSaved ? 'Unsave' : 'Save', disabled: !userId || secret || viewOnce, onSelect: () => { void saved.toggle('message', message.id).catch(cause => onError(requestError(cause))); } },
-    { label: pinned ? 'Unpin on this device' : 'Pin', disabled: !userId || secret || viewOnce, onSelect: togglePin },
-    { label: 'Copy link', disabled: secret || viewOnce, onSelect: () => { const url = new URL(window.location.href); url.pathname = '/home'; url.searchParams.set('c', message.channel_id); url.searchParams.set('m', message.id); void navigator.clipboard.writeText(url.toString()).then(() => toast.success('Link copied')).catch(cause => onError(requestError(cause))); } },
+    {
+      label: pinned ? 'Manage pin' : 'Pin',
+      disabled: !canPin,
+      onSelect: () => {
+        pinDialogRef.current?.showModal();
+      },
+    },    { label: 'Copy link', disabled: secret || viewOnce, onSelect: () => { const url = new URL(window.location.href); url.pathname = '/home'; url.searchParams.set('c', message.channel_id); url.searchParams.set('m', message.id); void navigator.clipboard.writeText(url.toString()).then(() => toast.success('Link copied')).catch(cause => onError(requestError(cause))); } },
     { label: 'Edit', disabled: !own || secret || message.kind === 'poll' || message.kind === 'voice', onSelect: () => { setDraft(message.body ?? ''); setEditing(true); } },
-    { label: 'Delete for me', disabled: !userId || message.id.startsWith('pending:'), onSelect: () => { void hideMessage(); } },
-    { label: 'Delete', disabled: !own && !canModerate, danger: true, onSelect: () => { void deleteMessage(); } },
+
+  {
+  label: 'Delete',
+  disabled: !canDeleteForMe,
+  danger: true,
+  onSelect: () => {
+    deleteDialogRef.current?.showModal();
+  }
+},
   ];
   const time = new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   if (message.kind === 'system') {
@@ -138,11 +204,10 @@ export function MessageItem({ message, grouped, userId, canWrite, canModerate, o
         <span className="min-w-0 flex-1"><strong className="block text-xs">{ended ? 'Huddle completed' : 'Huddle in progress'}</strong><span className="block truncate text-xs text-white/60">{summary || 'Huddle activity'}</span></span>
         <UiTooltip content={new Date(message.created_at).toLocaleString()}><time dateTime={message.created_at} className="shrink-0 text-xs text-white/40">{time}</time></UiTooltip>
       </div>
-      {!message.id.startsWith('pending:') && <HuddleNotes messageId={message.id} channelId={message.channel_id} userId={userId} />}
+      {!message.id.startsWith('pending:') && <HuddleNotes messageId={message.id} channelId={message.channel_id} sessionId={message.huddle?.sessionId} userId={userId} />}
     </div>;
   }
-  return <ContextMenu label="Message actions" items={actions} disabled={!live}><article data-message-id={message.id} className={`group relative flex gap-3 rounded-xl px-2 py-1 transition hover:bg-[var(--surface-2)] ${mentioned?'border-s-2 border-brand bg-brand-soft':''} ${grouped ? '' : 'mt-3 pt-2'}`}>
-    <div className="w-10 shrink-0">
+return <><ContextMenu label="Message actions" items={actions} disabled={!live}><article data-message-id={message.id} className={`group relative flex gap-3 rounded-xl px-2 py-1 transition hover:bg-[var(--surface-2)] ${mentioned?'border-s-2 border-brand bg-brand-soft':''} ${grouped ? '' : 'mt-3 pt-2'}`}>    <div className="w-10 shrink-0">
       {grouped ? <time dateTime={message.created_at} className="hidden pt-1 text-right text-[10px] text-white/35 group-hover:block">{time}</time>
         : message.author.is_bot
           ? <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-xl">{message.author.bot_emoji ?? '🤖'}</span>
@@ -160,8 +225,7 @@ export function MessageItem({ message, grouped, userId, canWrite, canModerate, o
       </time></UiTooltip>
       {message.expires_at && <UiTooltip content={`Disappears ${new Date(message.expires_at).toLocaleString()}`}><span className="shrink-0 text-xs text-white/40"><Icon name="clock" size={12} className="inline" /></span></UiTooltip>}
     </div>}
-    {pinned && <Badge tone="accent">Pinned on this device</Badge>}
-    {mentioned&&<span className="my-1 inline-block rounded-full bg-brand px-2 py-0.5 text-xs text-white">Mentions you</span>}
+    {pinned && <Badge tone="accent">Pinned</Badge>}    {mentioned&&<span className="my-1 inline-block rounded-full bg-brand px-2 py-0.5 text-xs text-white">Mentions you</span>}
     {editing ? <UiTextarea autoFocus aria-label="Edit message" value={draft} maxLength={4000}
       className="w-full rounded-xl border border-brand/50 bg-surface p-2" onChange={event => setDraft(event.target.value)}
       onKeyDown={event => {
@@ -220,5 +284,134 @@ export function MessageItem({ message, grouped, userId, canWrite, canModerate, o
     </div>
     {todo && userId && <AddTodoDialog messageId={message.id} channelId={message.channel_id} text={message.body ?? ''} userId={userId} onClose={() => setTodo(false)} />}
     <ReportDialog target={reporting ? { type: 'message', id: message.id, label: 'message' } : null} onClose={() => setReporting(false)} />
-  </article></ContextMenu>;
+  </article></ContextMenu>
+
+<dialog
+  ref={deleteDialogRef}
+  aria-labelledby={`delete-title-${message.id}`}
+  className="fixed inset-0 m-auto w-[calc(100%_-_2rem)] max-w-sm rounded-2xl border border-[var(--border)] bg-surface p-5 text-[var(--fg-base)] shadow-2xl backdrop:bg-black/50"
+>
+  <h2
+    id={`delete-title-${message.id}`}
+    className="text-lg font-semibold"
+  >
+    Delete message?
+  </h2>
+
+  <p className="mt-2 text-sm text-[var(--muted)]">
+    Choose who this message should be deleted for.
+  </p>
+
+  <div className="mt-5 flex flex-col gap-2">
+
+    {canDeleteForEveryone && (
+      <UiButton
+        type="button"
+        variant="danger"
+        className="w-full justify-start rounded-xl px-4 py-3 text-sm font-medium"
+        onClick={() => {
+          deleteDialogRef.current?.close();
+          void deleteMessage();
+        }}
+      >
+        Delete for everyone
+      </UiButton>
+    )}
+
+    <UiButton
+      type="button"
+      disabled={!canDeleteForMe}
+      variant="secondary"
+      className="w-full justify-start rounded-xl px-4 py-3 text-sm font-medium"
+      onClick={() => {
+        deleteDialogRef.current?.close();
+        void hideMessage(false);
+      }}
+    >
+      Delete for me
+    </UiButton>
+
+    <UiButton
+      type="button"
+      variant="ghost"
+      className="w-full justify-start rounded-xl px-4 py-3 text-sm text-white/60"
+      onClick={() => {
+        deleteDialogRef.current?.close();
+      }}
+    >
+      Cancel
+    </UiButton>
+
+  </div>
+</dialog>
+<dialog
+  ref={pinDialogRef}
+  aria-labelledby={`pin-title-${message.id}`}
+  className="fixed inset-0 m-auto w-[calc(100%_-_2rem)] max-w-sm rounded-2xl border border-[var(--border)] bg-surface p-5 text-[var(--fg-base)] shadow-2xl backdrop:bg-black/50"
+>
+  <h2
+    id={`pin-title-${message.id}`}
+    className="text-lg font-semibold"
+  >
+    Manage message pin
+  </h2>
+
+  <p className="mt-2 text-sm text-[var(--muted)]">
+    Choose who can see this pinned message.
+  </p>
+
+  <div className="mt-5 flex flex-col gap-2">
+
+    <UiButton
+      type="button"
+      disabled={!canPin || pinBusy}
+      variant="secondary"
+      className="w-full flex-col items-start rounded-xl px-4 py-3 text-left"
+      onClick={() => void togglePin('personal')}
+    >
+      <span className="block text-sm font-semibold">
+        {pinScopes?.includes('personal')
+          ? 'Unpin for me'
+          : 'Pin for me'}
+      </span>
+
+      <span className="mt-1 block text-xs text-white/50">
+        Only visible to you across your devices.
+      </span>
+    </UiButton>
+
+    {canWrite && (
+      <UiButton
+        type="button"
+        disabled={!canPin || pinBusy}
+        variant="secondary"
+        className="w-full flex-col items-start rounded-xl px-4 py-3 text-left"
+        onClick={() => void togglePin('shared')}
+      >
+        <span className="block text-sm font-semibold">
+          {pinScopes?.includes('shared')
+            ? 'Unpin for everyone'
+            : 'Pin for everyone'}
+        </span>
+
+        <span className="mt-1 block text-xs text-white/50">
+          Visible to conversation participants.
+        </span>
+      </UiButton>
+    )}
+
+    <UiButton
+      type="button"
+      autoFocus
+      variant="ghost"
+      className="w-full justify-start rounded-xl px-4 py-3 text-sm text-white/60"
+      onClick={() => pinDialogRef.current?.close()}
+    >
+      Cancel
+    </UiButton>
+
+  </div>
+</dialog>
+
+</>;
 }

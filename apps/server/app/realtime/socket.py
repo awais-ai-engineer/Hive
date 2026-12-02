@@ -56,6 +56,7 @@ from app.messages.schemas import (
     ChannelIn,
     EditIn,
     MessageIn,
+    PinIn,
     PollVoteIn,
     ReactionIn,
     ReadIn,
@@ -273,7 +274,61 @@ async def hide_message(sid, data, session, user):
     await sio.emit("message:hidden", hidden, room=f"user:{user.id}")
     return hidden
 
+@chat_event("message:pin", PinIn)
+async def pin_message(sid, data, session, user):
+    result = await service.pin_message(
+        session,
+        user,
+        data.messageId,
+        data.scope,
+    )
 
+    room = (
+        f"user:{user.id}"
+        if data.scope == "personal"
+        else f"channel:{result['channelId']}"
+    )
+
+    await sio.emit(
+        "message:pins_updated",
+        {"channelId": result["channelId"]},
+        room=room,
+    )
+
+    return result
+
+
+@chat_event("message:unpin", PinIn)
+async def unpin_message(sid, data, session, user):
+    result = await service.unpin_message(
+        session,
+        user,
+        data.messageId,
+        data.scope,
+    )
+
+    room = (
+        f"user:{user.id}"
+        if data.scope == "personal"
+        else f"channel:{result['channelId']}"
+    )
+
+    await sio.emit(
+        "message:pins_updated",
+        {"channelId": result["channelId"]},
+        room=room,
+    )
+
+    return result
+
+
+@chat_event("message:pins", ChannelIn)
+async def list_message_pins(sid, data, session, user):
+    return await service.list_pins(
+        session,
+        user,
+        data.channelId,
+    )
 @chat_event("reaction:toggle", ReactionIn)
 async def react(sid, data, session, user):
     update = await service.toggle_reaction(session, user, data.messageId, data.emoji)

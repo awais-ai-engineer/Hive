@@ -1,9 +1,18 @@
 import os
 import tempfile
+from urllib.parse import urlsplit
 
 # HIVE_TEST_DB / HIVE_TEST_REDIS let two checkouts run their suites side by side.
-TEST_DB = os.environ.get("HIVE_TEST_DB", "hive_test")
-os.environ["DATABASE_URL"] = f"postgresql+asyncpg://hive:hive@localhost:5434/{TEST_DB}"
+_test_database_url = os.environ.get("HIVE_TEST_DATABASE_URL")
+TEST_DB = (
+    urlsplit(_test_database_url).path.lstrip("/")
+    if _test_database_url
+    else os.environ.get("HIVE_TEST_DB", "hive_test")
+)
+os.environ["DATABASE_URL"] = _test_database_url or f"postgresql+asyncpg://hive:hive@localhost:5434/{TEST_DB}"
+TEST_ADMIN_DATABASE_URL = os.environ.get(
+    "HIVE_TEST_ADMIN_DATABASE_URL", "postgresql://hive:hive@localhost:5434/hive"
+)
 os.environ["REDIS_URL"] = os.environ.get("HIVE_TEST_REDIS", "redis://localhost:6380")
 os.environ["JWT_SECRET"] = "test-secret-long-enough-for-hs256-signing"
 os.environ["COOKIE_SECURE"] = "false"
@@ -34,7 +43,7 @@ from tests.helpers import create_account
 
 @pytest_asyncio.fixture(scope="session", autouse=True)
 async def database():
-    connection = await asyncpg.connect("postgresql://hive:hive@localhost:5434/hive")
+    connection = await asyncpg.connect(TEST_ADMIN_DATABASE_URL)
     try:
         if not await connection.fetchval("SELECT 1 FROM pg_database WHERE datname=$1", TEST_DB):
             await connection.execute(f'CREATE DATABASE "{TEST_DB}"')

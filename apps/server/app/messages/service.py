@@ -7,7 +7,7 @@ from sqlalchemy import and_, delete, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.access import SYSTEM_KINDS, message_live
+from app.access import SYSTEM_KINDS, message_live, readable_message_condition
 from app.core.config import settings
 from app.db.models import (
     Attachment,
@@ -23,6 +23,7 @@ from app.db.models import (
     MemberRole,
     Message,
     MessageMention,
+    MessagePin,
     MessageVisibility,
     Poll,
     PollOption,
@@ -339,11 +340,54 @@ async def _page(
     return {"items": await serialize(session, rows, viewer_id), "has_more": more}
 
 
-async def history(session, channel_id, user_id, before=None, after=None, limit=50):
+async def history(session, channel_id, user_id, before=None, after=None, limit=50, around=None):
     """Top-level messages of a channel, oldest to newest. Thread replies are loaded separately."""
     await readable(session, channel_id, user_id)
-    if before is not None and after is not None:
-        raise HTTPException(422, "Use either before or after")
+    if sum(value is not None for value in (before, after, around)) > 1:
+        raise HTTPException(422, "Use only one message history cursor")
+    if around is not None:
+        if user_id is None:
+            raise HTTPException(401, "Sign in to jump to a pinned message")
+        target = (await session.execute(
+            _with_authors().where(
+                Message.id == around,
+                Message.channel_id == channel_id,
+                Message.parent_id.is_(None),
+                _pinnable_message(user_id),
+            )
+        )).first()
+        if target is None:
+            raise HTTPException(404, "Message not available")
+        target_message, _ = target
+        before_count = (limit - 1) // 2
+        after_count = limit - 1 - before_count
+        before_rows = list((await session.execute(
+            _with_authors().where(
+                Message.channel_id == channel_id,
+                Message.parent_id.is_(None),
+                Message.id < target_message.id,
+                readable_message_condition(user_id),
+                ~exists().where(
+                    MessageVisibility.message_id == Message.id,
+                    MessageVisibility.user_id == user_id,
+                ).correlate(Message),
+            ).order_by(Message.id.desc()).limit(before_count + 1)
+        )).all())
+        after_rows = list((await session.execute(
+            _with_authors().where(
+                Message.channel_id == channel_id,
+                Message.parent_id.is_(None),
+                Message.id > target_message.id,
+                readable_message_condition(user_id),
+                ~exists().where(
+                    MessageVisibility.message_id == Message.id,
+                    MessageVisibility.user_id == user_id,
+                ).correlate(Message),
+            ).order_by(Message.id.asc()).limit(after_count + 1)
+        )).all())
+        has_older = len(before_rows) > before_count
+        rows = list(reversed(before_rows[:before_count])) + [target] + after_rows[:after_count]
+        return {"items": await serialize(session, rows, user_id), "has_more": has_older}
     query = _with_authors().where(Message.channel_id == channel_id, Message.parent_id.is_(None))
     if before is not None:
         query = query.where(Message.id < before)
@@ -358,6 +402,10 @@ async def thread(session, message_id, user_id, after=None, limit=100):
     if parent is None or parent.parent_id is not None or _expired(parent):
         raise HTTPException(404, "Message not found")
     await readable(session, parent.channel_id, user_id)
+    if user_id and await session.scalar(select(MessageVisibility.message_id).where(
+        MessageVisibility.message_id == parent.id, MessageVisibility.user_id == user_id
+    )):
+        raise HTTPException(404, "Message not found")
     query = _with_authors().where(Message.parent_id == parent.id)
     if after is not None:
         query = query.where(Message.id > after)
@@ -537,13 +585,21 @@ async def change(session: AsyncSession, user: User, message_id: str, body: str |
     if _expired(message):
         raise HTTPException(404, "Message not found")
     if message.author_id != user.id:
+
         if body is not None:
             raise HTTPException(403, "Only the author can edit a message")
         require_role(member.role if member else None, MemberRole.moderator)
+
     if body is None:
         message.deleted_at = message.deleted_at or datetime.now(UTC)
         message.body = ""
         message.ciphertext = None
+
+        await session.execute(
+            delete(MessagePin).where(
+                MessagePin.message_id == message.id
+            )
+        )
     else:
         if message.ciphertext is not None:
             raise HTTPException(422, "Secret messages can't be edited")
@@ -553,19 +609,230 @@ async def change(session: AsyncSession, user: User, message_id: str, body: str |
         message.edited_at = datetime.now(UTC)
     await update_mentions(session, message)
     await session.commit()
+    if body is None:
+        # The deleting viewer may already have hidden this message from their own chat.
+        # serialize() correctly omits personal-hidden messages, so return only the event
+        # metadata needed by the deletion handler instead of indexing an empty result.
+        return {
+            "id": message.id,
+            "channel_id": message.channel_id,
+            "parent_id": message.parent_id,
+            "deleted": True,
+        }
     return await message_out(session, message, user.id)
 
+async def hide_for_user(
+    session: AsyncSession,
+    user: User,
+    message_id: str,
+):
+    message = await session.scalar(
+        select(Message)
+        .where(Message.id == message_id)
+        .with_for_update()
+    )
 
-async def hide_for_user(session: AsyncSession, user: User, message_id: str):
-    message = await session.get(Message, message_id)
     if message is None:
         raise HTTPException(404, "Message not found")
+
     await readable(session, message.channel_id, user.id)
-    await session.execute(insert(MessageVisibility).values(message_id=message.id, user_id=user.id).on_conflict_do_nothing())
+
+    await session.execute(
+        insert(MessageVisibility)
+        .values(
+            message_id=message.id,
+            user_id=user.id,
+        )
+        .on_conflict_do_nothing()
+    )
+
+    await session.execute(
+        delete(MessagePin).where(
+            MessagePin.message_id == message.id,
+            MessagePin.pinned_by == user.id,
+            MessagePin.scope == "personal",
+        )
+    )
+
     await session.commit()
-    return {"id": message.id, "channelId": message.channel_id, "parentId": message.parent_id}
+
+    return {
+        "id": message.id,
+        "channelId": message.channel_id,
+        "parentId": message.parent_id,
+    }
 
 
+async def hidden_message_ids(session: AsyncSession, user: User, channel_id: str, ids: list[str]):
+    await readable(session, channel_id, user.id)
+    if len(ids) > 100:
+        raise HTTPException(422, "At most 100 message ids can be checked at once")
+    if not ids:
+        return {"hiddenIds": []}
+    hidden = await session.scalars(
+        select(MessageVisibility.message_id)
+        .join(Message, Message.id == MessageVisibility.message_id)
+        .where(
+            MessageVisibility.user_id == user.id,
+            Message.channel_id == channel_id,
+            MessageVisibility.message_id.in_(set(ids)),
+        )
+    )
+    return {"hiddenIds": list(hidden)}
+def _pinnable_message(user_id: str):
+    return and_(
+        Message.parent_id.is_(None),
+        readable_message_condition(user_id),
+        ~exists().where(
+            MessageVisibility.message_id == Message.id,
+            MessageVisibility.user_id == user_id,
+        ).correlate(Message),
+    )
+
+
+async def _pin_target(
+    session: AsyncSession,
+    user: User,
+    message_id: str,
+    scope: str,
+):
+    if scope not in ("personal", "shared"):
+        raise HTTPException(422, "Invalid pin scope")
+
+    message = await session.scalar(
+        select(Message)
+        .where(
+            Message.id == message_id,
+            _pinnable_message(user.id),
+        )
+        .with_for_update()
+    )
+
+    if message is None:
+        raise HTTPException(404, "Message not available")
+
+    await readable(session, message.channel_id, user.id)
+
+    if scope == "shared":
+        await writable(session, message.channel_id, user.id)
+
+    return message
+
+
+async def pin_message(
+    session: AsyncSession,
+    user: User,
+    message_id: str,
+    scope: str,
+):
+    message = await _pin_target(
+        session, user, message_id, scope
+    )
+
+    result = {
+        "messageId": message.id,
+        "channelId": message.channel_id,
+        "scope": scope,
+    }
+
+    await session.execute(
+        insert(MessagePin)
+        .values(
+            message_id=message.id,
+            pinned_by=user.id,
+            scope=scope,
+        )
+        .on_conflict_do_nothing()
+    )
+
+    await session.commit()
+    return result
+
+
+async def unpin_message(
+    session: AsyncSession,
+    user: User,
+    message_id: str,
+    scope: str,
+):
+    message = await _pin_target(
+        session, user, message_id, scope
+    )
+
+    result = {
+        "messageId": message.id,
+        "channelId": message.channel_id,
+        "scope": scope,
+    }
+
+    statement = delete(MessagePin).where(
+        MessagePin.message_id == message.id,
+        MessagePin.scope == scope,
+    )
+
+    if scope == "personal":
+        statement = statement.where(
+            MessagePin.pinned_by == user.id
+        )
+
+    await session.execute(statement)
+    await session.commit()
+
+    return result
+
+
+async def list_pins(
+    session: AsyncSession,
+    user: User,
+    channel_id: str,
+):
+    channel, member = await readable(
+        session, channel_id, user.id
+    )
+
+    visible_scope = and_(
+        MessagePin.scope == "personal",
+        MessagePin.pinned_by == user.id,
+    )
+
+    if channel.type == ChannelType.dm or member is not None:
+        visible_scope = or_(
+            visible_scope,
+            MessagePin.scope == "shared",
+        )
+
+    rows = await session.execute(
+        select(MessagePin, Message)
+        .join(Message, Message.id == MessagePin.message_id)
+        .where(
+            Message.channel_id == channel_id,
+            _pinnable_message(user.id),
+            visible_scope,
+        )
+        .order_by(
+            MessagePin.created_at.desc(),
+            MessagePin.id.desc(),
+        )
+    )
+
+    pins = []
+
+    for pin, message in rows.all():
+        pins.append({
+            "id": pin.id,
+            "messageId": message.id,
+            "scope": pin.scope,
+            "pinnedBy": pin.pinned_by,
+            "createdAt": pin.created_at.isoformat(),
+            "message": await message_out(
+                session, message, user.id
+            ),
+        })
+
+    return {
+        "channelId": channel_id,
+        "pins": pins,
+    }
 async def toggle_reaction(session: AsyncSession, user: User, message_id: str, emoji: str):
     message = await session.get(Message, message_id)
     if message is None:

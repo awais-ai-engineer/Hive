@@ -1,8 +1,8 @@
 'use client';
-
+import { useMessagePins } from '../lib/use-message-pins';
 import { Button as UiButton } from '@hive/ui';
-
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { PinnedMessages } from './pinned-messages';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAvailability, availabilityMessage } from '../lib/availability';
 import { useAuth } from '../lib/auth';
 import { socket } from '../lib/socket';
@@ -37,9 +37,41 @@ type Props = {
   allowViewOnce?: boolean;
 };
 
+function formatMessageDate(timestamp: string, today = new Date()): string {
+  const date = new Date(timestamp);
+
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  if (date.toDateString() === today.toDateString()) {
+    return 'Today';
+  }
+
+  if (date.toDateString() === yesterday.toDateString()) {
+    return 'Yesterday';
+  }
+
+  return date.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
 export function ChannelChat({ channel, space, channels, placeholder, reason, canModerate, tracksReads, onRead, encrypted = false, allowViewOnce = false, ...thread }: Props) {
   const { user } = useAuth();
   const chat = useChannelMessages(channel.id);
+  const { pins, ready: pinsReady, error: pinsError, reload: reloadPins } = useMessagePins(channel.id, user?.id);
+  const [localToday, setLocalToday] = useState(() => new Date());
+  useEffect(() => {
+    const nextMidnight = new Date();
+    nextMidnight.setHours(24, 0, 0, 0);
+    const timer = setTimeout(
+      () => setLocalToday(new Date()),
+      Math.max(1000, nextMidnight.getTime() - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [localToday]);
   const [error, setError] = useState('');
   const [newMessages, setNewMessages] = useState(false);
   const [ownThreadId, setOwnThreadId] = useState<string | null>(null);
@@ -47,6 +79,20 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
   const setThreadId = thread.onThreadChange ?? setOwnThreadId;
   const [typers, setTypers] = useState<Record<string, { name: string; until: number }>>({});
   const list = useRef<HTMLDivElement>(null);
+  const [pinJumpTarget, setPinJumpTarget] = useState<{
+    channelId: string;
+    messageId: string;
+  } | null>(null);
+
+  const pinJumpBusy = useRef<symbol | null>(null);
+    useLayoutEffect(() => {
+    pinJumpBusy.current = null;
+    setPinJumpTarget(null);
+
+    return () => {
+      pinJumpBusy.current = null;
+    };
+  }, [channel.id, user?.id]);
   const nearBottom = useRef(true);
   const started = useRef(false);
   const previousLast = useRef<string | undefined>(undefined);
@@ -121,7 +167,59 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
     )), 1000);
     return () => { socket.off('typing', onTyping); clearInterval(timer); };
   }, [channel.id, user?.id]);
+    useLayoutEffect(() => {
+    if (!pinJumpTarget || pinJumpTarget.channelId !== channel.id) {
+      return;
+    }
 
+    const element = list.current?.querySelector<HTMLElement>(
+      `[data-message-id="${CSS.escape(pinJumpTarget.messageId)}"]`
+    );
+
+    if (!element) return;
+
+    element.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center',
+    });
+
+    element.animate(
+      [
+        { backgroundColor: 'rgba(245, 158, 11, 0.25)' },
+        { backgroundColor: 'transparent' },
+      ],
+      { duration: 2500 }
+    );
+
+    setPinJumpTarget(null);
+  }, [pinJumpTarget, chat.messages, channel.id]);
+      async function jumpToPinnedMessage(messageId: string) {
+    if (pinJumpBusy.current) return;
+
+    const request = Symbol();
+    pinJumpBusy.current = request;
+
+    try {
+      const found = await chat.loadUntilMessage(messageId);
+
+      if (pinJumpBusy.current !== request) return;
+
+      if (found) {
+        setPinJumpTarget({
+          channelId: channel.id,
+          messageId,
+        });
+      } else {
+        setError(
+          'Could not locate the pinned message. Please try again.'
+        );
+      }
+    } finally {
+      if (pinJumpBusy.current === request) {
+        pinJumpBusy.current = null;
+      }
+    }
+  }
   async function loadOlder() {
     if (!list.current || anchor.current || !chat.hasOlder) return;
     anchor.current = { height: list.current.scrollHeight, top: list.current.scrollTop };
@@ -142,6 +240,13 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
     {user && !chat.connected && <p role="status" className="mb-2 rounded bg-amber-400/10 px-3 py-2 text-sm text-amber-400">Reconnecting…</p>}
     {(error || chat.error) && <p role="alert" className="mb-2 text-sm text-rose-400">{error || chat.error}</p>}
+    <PinnedMessages
+      pins={pins}
+      loading={!pinsReady && !pinsError && !!user}
+      error={pinsError}
+      onRetry={reloadPins}
+      onJump={jumpToPinnedMessage}
+    />
     <div ref={list} aria-label="Channel messages" className="min-h-40 flex-1 overflow-y-auto overscroll-contain pr-1 [overflow-anchor:none]"
       onScroll={() => {
         const element = list.current!;
@@ -153,14 +258,66 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
       {!chat.ready && <LoadingState label="Loading messages" />}
       {chat.ready && !chat.messages.length && <EmptyState layout="compact" title="No messages yet" description="Send a message to start the conversation." />}
       {chat.messages.map((message, index) => {
-        const previous = chat.messages[index - 1];
-        const grouped = message.kind !== 'huddle' && previous?.kind !== 'huddle' && previous?.author.id === message.author.id && !previous.reply_count &&
-          Date.parse(message.created_at) - Date.parse(previous.created_at) < 300000;
-        return <MessageItem key={message.id} message={message} grouped={grouped} userId={user?.id}
-          canWrite={canWrite} canModerate={canModerate} onRetry={retry} onError={setError}
-          secretText={message.ciphertext ? plain[message.id] : undefined}
-          onReply={encrypted ? undefined : item => setThreadId(item.id)} />;
-      })}
+  const previous = chat.messages[index - 1];
+  const currentDate = new Date(message.created_at);
+
+  const showDateSeparator =
+    !previous ||
+    currentDate.toDateString() !==
+      new Date(previous.created_at).toDateString();
+
+  const grouped =
+    !showDateSeparator &&
+    !!previous &&
+    message.kind !== 'huddle' &&
+    previous.kind !== 'huddle' &&
+    previous.author.id === message.author.id &&
+    !previous.reply_count &&
+    Date.parse(message.created_at) -
+      Date.parse(previous.created_at) < 300000;
+
+  return (
+    <Fragment key={message.id}>
+      {showDateSeparator && (
+        <div className="my-5 flex items-center gap-3 px-3">
+          <div className="h-px flex-1 bg-[var(--border)]" />
+
+          <time
+            dateTime={message.created_at}
+            className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-4 py-1.5 text-xs font-medium text-[var(--muted)]"
+          >
+            {formatMessageDate(message.created_at, localToday)}
+          </time>
+
+          <div className="h-px flex-1 bg-[var(--border)]" />
+        </div>
+      )}
+
+      <MessageItem
+        message={message}
+        grouped={grouped}
+       pinScopes={
+  pinsReady
+    ? pins
+        .filter(pin => pin.messageId === message.id)
+        .map(pin => pin.scope)
+    : undefined
+}
+        userId={user?.id}
+        canWrite={canWrite}
+        canModerate={canModerate}
+        onRetry={retry}
+        onError={setError}
+        secretText={
+          message.ciphertext ? plain[message.id] : undefined
+        }
+        onReply={
+          encrypted ? undefined : item => setThreadId(item.id)
+        }
+      />
+    </Fragment>
+  );
+})}
     </div>
     {newMessages && <UiButton className="mt-2 w-full rounded bg-amber-400/15 py-1 text-sm text-amber-400" onClick={() => {
       if (list.current) list.current.scrollTop = list.current.scrollHeight;

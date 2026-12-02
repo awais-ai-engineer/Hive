@@ -388,7 +388,53 @@ class Message(Base):
     # Disappearing messages: the moment after which the message is hidden and then erased.
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Secret conversations: {"v", "senderDeviceId", "envelopes": [...]}; body stays empty.
-    ciphertext: Mapped[dict | None] = mapped_column(JSONB)
+    ciphertext: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    created_at: Mapped[datetime] = created_at()
+
+class MessagePin(Base):
+    __tablename__ = "message_pins"
+
+    __table_args__ = (
+        CheckConstraint(
+            "scope IN ('personal', 'shared')",
+            name="ck_message_pins_scope",
+        ),
+        Index(
+            "ix_message_pins_message_id",
+            "message_id",
+        ),
+        Index(
+            "uq_message_pins_personal",
+            "pinned_by",
+            "message_id",
+            unique=True,
+            postgresql_where=text("scope = 'personal'"),
+        ),
+        Index(
+            "uq_message_pins_shared",
+            "message_id",
+            unique=True,
+            postgresql_where=text("scope = 'shared'"),
+        ),
+    )
+
+    id: Mapped[str] = pk()
+
+    message_id: Mapped[str] = mapped_column(
+        ForeignKey("messages.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+
+    pinned_by: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+
+    scope: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+    )
+
     created_at: Mapped[datetime] = created_at()
 
 
@@ -1247,6 +1293,9 @@ class HuddleSession(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     empty_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     summary_message_id: Mapped[str | None] = mapped_column(String(26))
+    meeting_notes: Mapped[dict | None] = mapped_column(JSONB)
+    meeting_notes_hash: Mapped[str | None] = mapped_column(String(64))
+    meeting_notes_generated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class HuddleMember(Base):

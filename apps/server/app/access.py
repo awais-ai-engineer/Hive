@@ -10,7 +10,7 @@ It mirrors `messages.service.readable` (channels) and `posts.service.visible_spa
 
 from datetime import UTC, datetime
 
-from sqlalchemy import and_, exists, func, or_, select
+from sqlalchemy import JSON, and_, exists, func, or_, select
 
 from app.db.models import (
     Attachment,
@@ -105,7 +105,9 @@ def readable_message_condition(user_id: str):
         Message.deleted_at.is_(None),
         message_live(),
         Message.kind.notin_(SYSTEM_KINDS),
-        Message.ciphertext.is_(None),
+        # JSON/JSONB columns can persist Python None as the JSON literal `null` unless
+        # none_as_null is enabled. Treat both representations as an ordinary message.
+        or_(Message.ciphertext.is_(None), Message.ciphertext == JSON.NULL),
         ~has_view_once_file(),
         Message.channel_id.in_(readable_channel_ids(user_id)),
         not_blocked_author(user_id, Message.author_id),

@@ -8,10 +8,20 @@ from app.auth.optional import get_optional_user
 from app.db.models import User
 from app.db.session import get_session
 from app.messages.schemas import MessagePage, ThreadList, ThreadPage, UnreadList
-from app.messages.service import history, thread
+from app.messages.service import hidden_message_ids, history, thread
 from app.messages.threads import my_threads, my_unreads
 
 router = APIRouter(tags=["messages"])
+
+
+@router.get("/channels/{channel_id}/messages/visibility")
+async def get_message_visibility(
+    channel_id: str,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    user: Annotated[User, Depends(get_current_user)],
+    ids: Annotated[list[str] | None, Query()] = None,
+):
+    return await hidden_message_ids(session, user, channel_id, ids or [])
 
 
 @router.get("/channels/{channel_id}/messages", response_model=MessagePage)
@@ -21,9 +31,10 @@ async def get_messages(
     user: Annotated[User | None, Depends(get_optional_user)],
     before: str | None = None,
     after: str | None = None,
+    around: str | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ):
-    return await history(session, channel_id, user.id if user else None, before, after, limit)
+    return await history(session, channel_id, user.id if user else None, before, after, limit, around)
 
 
 @router.get("/messages/{message_id}/thread", response_model=ThreadPage)
