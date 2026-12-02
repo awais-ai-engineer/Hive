@@ -3,6 +3,8 @@
 import hashlib
 import json
 import re
+import secrets
+from datetime import UTC, datetime
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -15,7 +17,7 @@ from app.ai.provider import AIError, AIMessage, AIResult
 from app.ai.schemas import HuddleNotesIn, SummarizeIn
 from app.core.config import settings
 from app.core.limits import hit
-from app.db.models import AiUsage, Channel, Doc, Message, User
+from app.db.models import AiUsage, Channel, Doc, HuddleSession, Message, User
 from app.db.session import redis
 from app.messages.service import readable
 
@@ -143,10 +145,16 @@ async def huddle_notes(session: AsyncSession, user: User, data: HuddleNotesIn) -
         raise HTTPException(422, "This huddle was recorded before chat summaries were available.")
     snippets = []
     capture = 'unknown'
+    meeting = None
+    meeting_fingerprint = None
+    generation_lock_key = None
+    generation_lock_token = None
     if message.huddle_session_id:
         from app.calls import sessions as meetings
-        from app.db.models import HuddleSegment, HuddleSession
+        from app.db.models import HuddleSegment
         meeting = await session.get(HuddleSession, message.huddle_session_id)
+        if meeting is None:
+            raise HTTPException(404, 'Huddle session not found')
         await meetings.authorized(session, meeting.id, message.channel_id, user.id)
         if meeting.ended_at is None:
             raise HTTPException(409, 'The Huddle is still active; finalized speech is not ready for meeting notes.')
@@ -155,6 +163,29 @@ async def huddle_notes(session: AsyncSession, user: User, data: HuddleNotesIn) -
         if sum(len(row.text) for row in rows) > settings.ai_max_input_chars:
             raise HTTPException(422, 'This transcript exceeds the summary limit. Read the complete raw transcript.')
         coverage = await meetings.coverage(session, meeting.id)
+        fingerprint_payload = {
+            'segments': [
+                [row.user_id, row.speaker, row.segment_id, row.sequence,
+                 row.revision, row.created_at.isoformat(), row.text]
+                for row in rows
+            ],
+            'coverage': [
+                [item['userId'], item['name'], item['consented'], item['state'], item['incompleteReason']]
+                for item in coverage
+            ],
+        }
+        meeting_fingerprint = hashlib.sha256(
+            json.dumps(fingerprint_payload, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode()
+        ).hexdigest()
+        if meeting.meeting_notes and meeting.meeting_notes_hash == meeting_fingerprint:
+            return {**meeting.meeting_notes, 'cached': True,
+                    'generatedAt': meeting.meeting_notes_generated_at.isoformat() if meeting.meeting_notes_generated_at else None}
+        generation_lock_key = f'ai:huddle-notes:{meeting.id}:{meeting_fingerprint}'
+        generation_lock_token = secrets.token_urlsafe(18)
+        if not await redis.set(generation_lock_key, generation_lock_token, nx=True, ex=300):
+            # Another participant is generating the same transcript snapshot. Avoid issuing
+            # a duplicate model request; the caller can retry after the first request saves.
+            raise HTTPException(409, 'Meeting notes are being prepared. Please retry shortly.')
         capture = 'partial' if any(item['incompleteReason'] or not item['consented'] for item in coverage) else 'consented_speech_only'
         snippets = [Snippet(n=index + 1, message_id=message.id, channel_id=message.channel_id,
             parent_id=None, author=row.speaker, created_at=row.created_at, text=row.text) for index, row in enumerate(rows)]
@@ -173,11 +204,26 @@ async def huddle_notes(session: AsyncSession, user: User, data: HuddleNotesIn) -
                     for index, line in enumerate(transcript)]
     base = {"scope": "huddle", "messageCount": len(snippets), "channelId": message.channel_id,
             "transcriptCoverage": capture, "limitation": "Only finalized consented speech is included. Missing speech must not be inferred."}
-    if not snippets:
-        return {**base, **EMPTY, "empty": True}
-    result = await call_model(session, user, "huddle", HUDDLE_TASK + " The transcript may be partial. Never invent missing speech, responsibilities or deadlines. State capture limitations explicitly.", lines(snippets),
-                              space_id=await space_of(session, message.channel_id))
-    return {**base, **render(result.text, snippets), "empty": False}
+    try:
+        if not snippets:
+            notes = {**base, **EMPTY, "empty": True}
+        else:
+            result = await call_model(session, user, "huddle", HUDDLE_TASK + " The transcript may be partial. Never invent missing speech, responsibilities or deadlines. State capture limitations explicitly.", lines(snippets),
+                                      space_id=await space_of(session, message.channel_id))
+            notes = {**base, **render(result.text, snippets), "empty": False}
+        if meeting is not None and meeting_fingerprint is not None:
+            meeting.meeting_notes = notes
+            meeting.meeting_notes_hash = meeting_fingerprint
+            meeting.meeting_notes_generated_at = datetime.now(UTC)
+            await session.commit()
+            notes = {**notes, 'cached': False, 'generatedAt': meeting.meeting_notes_generated_at.isoformat()}
+        return notes
+    finally:
+        if generation_lock_key and generation_lock_token:
+            await redis.eval(
+                "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) else return 0 end",
+                1, generation_lock_key, generation_lock_token,
+            )
 
 
 async def rewrite(session: AsyncSession, user: User, text: str, mode: str) -> dict:

@@ -411,6 +411,10 @@ async def test_huddle_notes_use_durable_speech_and_actions(client, setup_chat, a
                 speaker=account['user']['username'], text=phrase))
         await session.commit()
         meeting_id = meeting.id
+    transcript = await client.get(f'/api/calls/sessions/{meeting_id}/transcript', headers=bh)
+    assert transcript.status_code == 200
+    assert {item['username'] for item in transcript.json()['segments']} == {'alice', 'bob'}
+    assert (await client.get(f'/api/calls/sessions/{meeting_id}/transcript', headers=ch)).status_code == 403
     huddle = await put(channel, alice, 'A huddle happened.', kind='huddle', huddle_started_at=start, huddle_session_id=meeting_id)
     ai.responses = ["## Key points\n- Report is coming [1]\n## Action items\n- Alice sends the report [1]\n- Bob confirms Friday [2]"]
     response = await post(client, '/huddle-notes', bh, messageId=huddle)
@@ -422,6 +426,13 @@ async def test_huddle_notes_use_durable_speech_and_actions(client, setup_chat, a
     assert [action['text'] for action in data['actions']] == ['Alice sends the report', 'Bob confirms Friday']
     assert data['actions'][0]['sources'][0]['messageId'] == huddle
     assert data['transcriptCoverage'] == 'consented_speech_only'
+    assert data['cached'] is False and data['generatedAt']
+    cached = await post(client, '/huddle-notes', bh, messageId=huddle)
+    assert cached.status_code == 200 and cached.json()['cached'] is True
+    assert len(ai.calls) == 1
+    async with SessionLocal() as session:
+        saved = await session.get(HuddleSession, meeting_id)
+        assert saved.meeting_notes_hash and saved.meeting_notes['messageCount'] == 2
     assert (await post(client, '/huddle-notes', ch, messageId=huddle)).status_code == 403
 
 

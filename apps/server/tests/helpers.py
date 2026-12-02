@@ -24,7 +24,7 @@ def headers_for(session: dict) -> dict[str, str]:
 async def connected(url, account=None):
     client = socketio.AsyncClient(reconnection=False)
     queues = {name: asyncio.Queue() for name in (
-        "message:new", "message:updated", "message:deleted", "typing",
+        "message:new", "message:updated", "message:deleted", "message:pins_updated", "typing",
         "reaction:updated", "read:updated", "presence", "channel:activity", "dm:activity",
         "thread:activity", "thread:read",
         "call:peer-joined", "call:peer-left", "call:signal", "call:state", "call:incoming",

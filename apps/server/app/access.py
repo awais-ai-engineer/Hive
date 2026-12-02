@@ -10,7 +10,7 @@ It mirrors `messages.service.readable` (channels) and `posts.service.visible_spa
 
 from datetime import UTC, datetime
 
-from sqlalchemy import and_, exists, func, or_, select
+from sqlalchemy import JSON, and_, exists, func, or_, select
 
 from app.db.models import (
     Attachment,
@@ -80,14 +80,23 @@ def readable_channel_ids(user_id: str):
 
 
 def post_readable(user_id: str):
-    """Condition on `Post`: it lives in a public community or in a space the viewer belongs to."""
+    """Space posts use space visibility; channel posts additionally require channel access."""
     return exists().where(
         Space.id == Post.space_id,
         or_(
-            Space.type == SpaceType.community,
-            exists().where(
-                SpaceMember.space_id == Space.id, SpaceMember.user_id == user_id, _active()
-            ).correlate(Space),
+            and_(
+                Post.channel_id.is_(None),
+                or_(
+                    Space.type == SpaceType.community,
+                    exists().where(
+                        SpaceMember.space_id == Space.id, SpaceMember.user_id == user_id, _active()
+                    ).correlate(Space),
+                ),
+            ),
+            and_(
+                Post.channel_id.is_not(None),
+                Post.channel_id.in_(readable_channel_ids(user_id)),
+            ),
         ),
     ).correlate(Post)
 
@@ -105,7 +114,9 @@ def readable_message_condition(user_id: str):
         Message.deleted_at.is_(None),
         message_live(),
         Message.kind.notin_(SYSTEM_KINDS),
-        Message.ciphertext.is_(None),
+        # JSON/JSONB columns can persist Python None as the JSON literal `null` unless
+        # none_as_null is enabled. Treat both representations as an ordinary message.
+        or_(Message.ciphertext.is_(None), Message.ciphertext == JSON.NULL),
         ~has_view_once_file(),
         Message.channel_id.in_(readable_channel_ids(user_id)),
         not_blocked_author(user_id, Message.author_id),

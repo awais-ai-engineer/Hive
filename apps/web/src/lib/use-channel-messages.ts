@@ -91,10 +91,15 @@ export function useMessageList(channelId: string, parentId: string | null = null
     let active = true;
     let initialized = false;
     let synchronizing = false;
+    let cacheValidated = false;
+    const hiddenIds = new Set<string>();
+    const pendingMessageEvents = new Map<string, Message>();
     const saved = cacheKey ? readMessageCache(cacheKey) : undefined;
     if (saved) {
       messagesRef.current = saved.messages;
-      setMessages(saved.messages); setParent(saved.parent); setHasOlder(saved.hasOlder); setReady(true);
+      // Persisted local cache is only a fast source for pagination cursors. Keep it hidden
+      // until the server confirms which messages this user has since hidden on any device.
+      setMessages([]); setParent(saved.parent); setHasOlder(saved.hasOlder); setReady(false);
     } else {
       commit([]); setParent(null); setHasOlder(false); setReady(false);
     }
@@ -104,6 +109,11 @@ export function useMessageList(channelId: string, parentId: string | null = null
       message.channel_id === channelId && message.parent_id === parentId;
     const onMessage = (message: Message) => {
       if (!active) return;
+      if (!cacheValidated) {
+        pendingMessageEvents.set(message.id, message);
+        return;
+      }
+      if (hiddenIds.has(message.id)) return;
       if (parentId && message.id === parentId) setParent(message);
       else if (mine(message)) merge([message]);
     };
@@ -115,6 +125,7 @@ export function useMessageList(channelId: string, parentId: string | null = null
     };
     const onHidden = (data: { id: string; channelId: string; parentId: string | null }) => {
       if (!active || data.channelId !== channelId) return;
+      hiddenIds.add(data.id);
       if (parentId && data.id === parentId) setParent(null);
       else commit(messagesRef.current.filter(item => item.id !== data.id));
     };
@@ -180,19 +191,35 @@ export function useMessageList(channelId: string, parentId: string | null = null
       .on('message:expired', onExpired).on('attachment:viewed', onViewed).on('poll:updated', onPoll)
       .on('reaction:updated', onReaction).on('connect', onConnect).on('disconnect', onDisconnect);
     setConnected(socket.connected);
-    if (saved) {
-      initialized = true;
-      void catchUp();
-    }
     const initial = parentId
       ? apiData<ThreadPage>(`/api/messages/${parentId}/thread`).then(page => { if (active) setParent(page.parent); return { ...page, has_more: false }; })
       : apiData<MessagePage>(`/api/channels/${channelId}/messages`);
-    initial.then(page => {
+    initial.then(async page => {
       if (!active) return;
+      const cachedIds = [
+        ...messagesRef.current.map(item => item.id),
+        ...(parentId && saved?.parent ? [saved.parent.id] : []),
+      ].filter(id => !id.startsWith('pending:'));
+      if (cachedIds.length) {
+        const params = new URLSearchParams();
+        for (const id of cachedIds.slice(-100)) params.append('ids', id);
+        const visibility = await apiData<{ hiddenIds: string[] }>(
+          `/api/channels/${channelId}/messages/visibility?${params.toString()}`
+        );
+        if (!active) return;
+        visibility.hiddenIds.forEach(id => hiddenIds.add(id));
+        const hidden = new Set(visibility.hiddenIds);
+        commit(messagesRef.current.filter(item => !hidden.has(item.id)));
+        if (parentId && hidden.has(parentId)) setParent(null);
+      }
+      cacheValidated = true;
       merge(page.items); setHasOlder(page.has_more); setReady(true); initialized = true;
+      const pending = [...pendingMessageEvents.values()].filter(item => !hiddenIds.has(item.id));
+      pendingMessageEvents.clear();
+      merge(pending);
       if (cacheKey) writeMessageCache(cacheKey, { messages: messagesRef.current, parent: parentId ? (page as ThreadPage).parent : null, hasOlder: page.has_more });
       void catchUp();
-    }).catch(cause => { if (active) { setError(requestError(cause)); setReady(true); } });
+    }).catch(cause => { if (active) { pendingMessageEvents.clear(); cacheValidated = true; commit([]); setError(requestError(cause)); setReady(true); } });
     return () => {
       active = false; clearInterval(sweep);
       if (generation.current === version) generation.current++;
@@ -231,19 +258,75 @@ export function useMessageList(channelId: string, parentId: string | null = null
     }
   }
 
-  async function loadOlder() {
-    const oldest = messagesRef.current.find(item => !item.status)?.id;
-    if (parentId || !oldest || !hasOlder || olderBusy.current) return;
+  async function loadHistory(targetId?: string) {
+    if (parentId) {
+      return false;
+    }
+
     const version = generation.current;
-    olderBusy.current = true;
+    if (!targetId && (olderBusy.current || !hasOlder)) return false;
+    if (!targetId) olderBusy.current = true;
+
     try {
-      const page = await apiData<MessagePage>(`/api/channels/${channelId}/messages?before=${oldest}`);
-      if (generation.current !== version) return;
-      merge(page.items); setHasOlder(page.has_more);
-    } catch (cause) { if (generation.current === version) setError(requestError(cause)); }
-    finally { if (generation.current === version) olderBusy.current = false; }
+      if (targetId) {
+        const page = await apiData<MessagePage>(
+          `/api/channels/${channelId}/messages?around=${encodeURIComponent(targetId)}&limit=50`
+        );
+        if (generation.current !== version) return false;
+        merge(page.items);
+        setHasOlder(page.has_more);
+        return page.items.some(item => item.id === targetId);
+      }
+
+      {
+        const oldest = messagesRef.current.find(item => !item.status)?.id;
+
+        if (!oldest) return false;
+
+        const page = await apiData<MessagePage>(
+          `/api/channels/${channelId}/messages?before=${oldest}`
+        );
+
+        if (generation.current !== version) {
+          return false;
+        }
+
+        merge(page.items);
+
+        setHasOlder(page.has_more);
+      }
+      return true;
+    } catch (cause) {
+      if (generation.current === version) {
+        setError(requestError(cause));
+      }
+
+      return false;
+    } finally {
+      if (!targetId && generation.current === version) {
+        olderBusy.current = false;
+      }
+    }
   }
-  return { messages, parent, send, loadOlder, hasOlder, connected, error, ready };
+
+  async function loadOlder() {
+    await loadHistory();
+  }
+
+  async function loadUntilMessage(messageId: string) {
+    return loadHistory(messageId);
+  }
+  return {
+    messages,
+    parent,
+    send,
+    loadOlder,
+    loadUntilMessage,
+    hasOlder,
+    connected,
+    error,
+    ready,
+  };
 }
 
 export const useChannelMessages = (channelId: string) => useMessageList(channelId, null);

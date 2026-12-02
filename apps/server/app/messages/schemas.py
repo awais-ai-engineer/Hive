@@ -1,3 +1,4 @@
+
 from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
@@ -20,7 +21,8 @@ class ChannelIn(BaseModel):
 
 class MessageIn(BaseModel):
     messageId: str
-
+class PinIn(MessageIn):
+    scope: Literal["personal", "shared"]
 
 class PollIn(BaseModel):
     question: str = Field(min_length=1, max_length=200)
