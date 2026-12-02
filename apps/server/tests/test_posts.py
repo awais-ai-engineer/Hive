@@ -66,8 +66,11 @@ async def test_channel_posts_are_published_to_channel_and_private_acl_is_enforce
                               json={"username": "bob"})
     assert added.status_code == 201, added.text
     assert [item["id"] for item in (await client.get(private_url, headers=bh)).json()["items"]] == [secret_post["id"]]
-    assert (await client.post(f"/api/channels/{public_channel}/posts", headers=bh,
-                              json={"title": "No member should not publish"})).status_code == 403
+    assert (await client.post(
+        f"/api/channels/{public_channel}/posts",
+        headers=_ch,
+        json={"title": "Non-member should not publish"}
+    )).status_code == 403
 
     upload = await client.post(
         f"/api/channels/{public_channel}/uploads", headers=ah,
@@ -192,7 +195,11 @@ async def test_realtime(client, setup_chat, live_server):
             peer.on(name, queue.put_nowait)
         assert (await call(peer, 'space:watch', {'spaceId': space['id']}))['ok']
         post = (await create(client, ah)).json()
-        assert (await event(queues['post:new'])) == {'postId': post['id'], 'spaceId': space['id']}
+        assert (await event(queues['post:new'])) == {
+            'postId': post['id'],
+            'spaceId': space['id'],
+            'channelId': None,
+        }
         await client.put(f"/api/posts/{post['id']}/vote", headers=ah, json={'value': 1})
         assert (await event(queues['post:score']))['score'] == 1
 
