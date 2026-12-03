@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     port: int = 4000
     web_origin: str = "http://localhost:3000"
     database_url: str = "postgresql+asyncpg://hive:hive@localhost:5434/hive"
+    db_pool_size: int = Field(default=4, ge=1)
+    db_max_overflow: int = Field(default=2, ge=0)
     redis_url: str = "redis://localhost:6380"
     socketio_channel: str = "hive-socketio"
     moderation_url: str = "http://localhost:8000"
