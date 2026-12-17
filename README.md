@@ -3,6 +3,13 @@
 A real-time community platform: Reddit-style communities and feeds, Discord/Slack-style chat
 with threads, WebRTC voice/video rooms, and an integrations API.
 
+## Project highlights
+
+- **Built:** Public communities and private workspaces with channels, threaded messages, reactions, and presence.
+- **Stack:** Next.js, React, TypeScript, FastAPI, Socket.IO, PostgreSQL, and Redis.
+- **Engineering:** Client-generated message IDs prevent duplicate sends on retry. Reconnecting clients sync missed messages from their last known position.
+- **Validation:** 56 shared and web checks passed in a local rerun; [GitHub Actions](https://github.com/awais-ai-engineer/Hive/actions/runs/47064002847) recorded 559 passing backend tests on the same commit. [Case study](https://awais.one/?case=hive)
+
 ## Structure
 
 ```
