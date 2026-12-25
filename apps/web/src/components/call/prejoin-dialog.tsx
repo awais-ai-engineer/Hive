@@ -4,7 +4,6 @@ import { Button as UiButton, Dialog } from '@hive/ui';
 import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '../ui/avatar';
 import { useAuth } from '../../lib/auth';
-import { useAiStatus } from '../../lib/ai';
 import { calls, captionsSupported } from '../../lib/call';
 import { Icon } from '../ui/icons';
 
@@ -18,7 +17,6 @@ export function PrejoinDialog() {
   const { user } = useAuth();
   const [share, setShare] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
-  const ai = useAiStatus(!!pending);
   const pendingRef = useRef<Pending | null>(null);
   const [muted, setMuted] = useState(false);
   const [camera, setCamera] = useState(false);
@@ -102,15 +100,15 @@ export function PrejoinDialog() {
     {note && <p role="status" className="mt-3 text-sm opacity-80">{note}</p>}
         {control(!muted, 'mic', muted ? 'Unmute microphone' : 'Mute microphone', () => setMuted(value => !value))}
         {control(camera, 'video', camera ? 'Turn camera off' : 'Turn camera on', () => setCamera(value => !value))}
-      {ai && captionsSupported() && <div>
+      {captionsSupported() && <div>
         <UiButton type="button" className="hive-device w-full" disabled={muted} aria-pressed={share && !muted} onClick={() => setShare(value => !value)}>
           <Icon name="file" size={19} />AI meeting notes<span className="hive-switch ml-auto" aria-hidden />
         </UiButton>
-        {share && !muted && <p className="mt-2 text-xs opacity-80">Transcribe my mic for participants and send my speech to AI. Post the recap here for everyone after the huddle.</p>}
+        {share && !muted && <p className="mt-2 text-xs opacity-80">Transcribe my mic for participants. Hive’s local model will share key quotes here after the huddle. Speech recognition may use my browser provider.</p>}
       </div>}
       <div className="hive-join-actions">
       <UiButton type="button" className="btn-ghost px-4 py-2" onClick={() => finish(null)}>Cancel</UiButton>
-      <UiButton type="button" className="flex items-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2 font-semibold text-[var(--on-brand)] hover:bg-[var(--brand-strong)]" onClick={() => finish({ muted, camera, notesUser: ai && share && !muted ? user?.username : undefined })}>
+      <UiButton type="button" className="flex items-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2 font-semibold text-[var(--on-brand)] hover:bg-[var(--brand-strong)]" onClick={() => finish({ muted, camera, notesUser: share && !muted ? user?.username : undefined })}>
         <Icon name="headphones" size={16} />Join huddle</UiButton>
       </div>
     </div>

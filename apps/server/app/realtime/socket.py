@@ -682,11 +682,9 @@ async def call_state(sid, data, session, user):
     participant = (await calls.participants(data.channelId)).get(sid)
     if not participant:
         raise HTTPException(403, "You are not in this call")
-    if data.shareNotes:
-        from app.ai.service import require_enabled
-        require_enabled()
-        if not data.captions or not data.notesSessionId or data.notesSessionId != participant.get("sessionId"):
-            raise HTTPException(409, "Confirm sharing in the current Huddle")
+    if data.shareNotes and (not data.captions or not data.notesSessionId or
+                            data.notesSessionId != participant.get("sessionId")):
+        raise HTTPException(409, "Confirm sharing in the current Huddle")
     if data.captions is not None:
         await calls.caption_consent(data.channelId, sid, user.id, data.captions)
     changes = data.model_dump(exclude_none=True, exclude={"channelId", "shareNotes", "notesSessionId"})

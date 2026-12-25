@@ -188,7 +188,6 @@ async function connectedWorkspace(page: Page, withRecap = false) {
     sharedNotes: { state: 'ready', partial: true, points: ['The team reviewed launch readiness.'],
       decisions: ['Launch on Tuesday'], actions: ['Maya will send the checklist.'] },
   } };
-  if (withRecap) await page.route('**/api/ai/status', r => r.fulfill({ json: { enabled: true, languages: [] } }));
   await page.route('**/api/channels/studio-channel/messages',r=>r.fulfill({json:{items:withRecap ? [messages[0], recap] : messages,has_more:false}}));
   await page.route('**/api/channels/studio-channel/draft**',r=>r.fulfill({json:null}));
   await page.route('**/api/channels/studio-channel/messages/visibility**',r=>r.fulfill({json:{hiddenIds:[]}}));

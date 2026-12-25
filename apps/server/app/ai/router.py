@@ -69,7 +69,7 @@ async def post_summarize(data: SummarizeIn, session: Session, user: CurrentUser)
     return await service.summarize(session, user, data)
 
 
-@gated.post("/huddle-notes")
+@router.post("/huddle-notes")
 async def post_huddle_notes(data: HuddleNotesIn, session: Session, user: CurrentUser):
     return await service.huddle_notes(session, user, data)
 

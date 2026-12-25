@@ -435,4 +435,5 @@ async def test_shared_ai_recap_live_delivery(client, setup_chat, live_server, mo
         assert await publish_next()
         updated = await event(aq["message:updated"])
         assert updated["id"] == posted["id"]
-        assert updated["huddle"]["sharedNotes"]["points"] == ["Launch is Tuesday"]
+        assert updated["huddle"]["sharedNotes"]["decisions"] == ["alice · Launch on Tuesday"]
+        assert not ai.calls
