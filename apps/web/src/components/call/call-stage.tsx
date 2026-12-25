@@ -14,6 +14,7 @@ import { socket } from '../../lib/socket';
 import { Avatar } from '../ui/avatar';
 import { Icon, type IconName } from '../ui/icons';
 import { useCallTimer } from './call-timer';
+import { OutgoingHuddleStatus } from './incoming-call';
 
 // The huddle window always uses a dark surface, like other meeting apps, in both themes.
 const WHITE = { color: 'var(--rail-fg)' };
@@ -173,6 +174,7 @@ export function CallStage() {
       <span className="ml-auto" />
       <RoundControl size="sm" icon={full ? 'shrink' : 'expand'} label={full ? t('huddle.exitFullScreen') : t('huddle.fullScreen')} onClick={() => setFull(value => !value)} />
     </header>
+    <div className="px-4"><OutgoingHuddleStatus channelId={call.channelId} /></div>
 
     {call.disclosure && <p role="status" className="border-b border-white/10 px-4 py-2 text-xs">{call.disclosure}</p>}
     <div className="flex min-h-0 flex-1">
