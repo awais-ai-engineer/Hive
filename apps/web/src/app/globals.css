@@ -510,7 +510,7 @@ body {
   gap: 7px; padding: 0 12px; border: 0; border-radius: 14px;
   white-space: nowrap; color: var(--muted);
 }
-.conversation-heading .hive-tab-scroll [role=tab]:hover:not([aria-selected=true]) { background: var(--surface-2); }
+.conversation-heading .hive-tab-scroll [role=tab]:hover:not([aria-selected=true]) { background: transparent; color: var(--fg-base); }
 .conversation-heading .hive-tab-scroll [role=tab][aria-selected=true] {
   background: transparent; color: var(--brand-soft-fg); font-weight: 650;
 }
