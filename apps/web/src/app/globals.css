@@ -330,7 +330,7 @@ body {
 .on-sidebar li > button, .on-sidebar li > div > button:first-child { min-height: 34px; }
 .hive-sidebar-selected { border-radius: 9px; background: rgb(255 255 255 / .10); color: var(--sidebar-fg); font-weight: 630; }
 .hive-sidebar-selected > .ui-button { color: inherit; }
-.conversation-canvas { border-radius: 0 17px 17px 0; }
+.conversation-canvas { border-radius: 17px; }
 .conversation-heading { margin-bottom: 0; }
 .conversation-heading + [role=status] { margin-top: 8px; }
 .conversation-heading h1 { font-size: 20px; letter-spacing: -.035em; }
