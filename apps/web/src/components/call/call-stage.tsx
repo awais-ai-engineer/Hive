@@ -89,7 +89,7 @@ export function CallStage() {
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (notesOpen || consent || event.key !== 'Escape') return;
+      if (event.defaultPrevented || notesOpen || consent || event.key !== 'Escape') return;
       if (menu) setMenu(null); else if (full) setFull(false); else calls.setStageOpen(false);
     };
     window.addEventListener('keydown', onKey);
