@@ -19,7 +19,8 @@ export function PinnedMessages({ pins, loading, error, onRetry, onJump }: Props)
       {onRetry && <Button type="button" variant="ghost" onClick={onRetry} className="shrink-0 underline underline-offset-2">Retry</Button>}
     </div>;
   }
-  if (loading) return <div role="status" className="mb-2 h-10 shrink-0 animate-pulse rounded-lg bg-[var(--surface-2)]" aria-label="Loading pinned messages" />;
+  // Pin metadata loads in the background; do not flash a separate bar above the chat.
+  if (loading && !pins.length) return null;
   if (!pins.length) return null;
 
   const latest = pins[0];

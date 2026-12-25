@@ -143,11 +143,17 @@
 .ui-empty-state-section { min-height: 230px; padding: 30px 24px; }
 .ui-empty-icon { width:48px; height:48px; border-radius:15px; border:1px solid var(--border); }
 .ui-empty-title { font-size:16px; letter-spacing:-.025em; }
-.ui-loading-state-section { min-height:180px; }
+.ui-loading-state-section { min-height:180px; flex-direction:column; text-align:center; }
 .ui-loading-state-section .ui-spinner {
   width:24px; height:24px; border-width:2px; color:var(--brand);
 }
 .ui-loading-state-section .ui-loading-label { font-weight:600; }
+.ui-workspace-loader { position:absolute; inset:0; min-height:0; z-index:1; pointer-events:none; }
+.ui-workspace-loader .ui-loading-copy { max-width:min(90%, 26rem); }
+@media (prefers-reduced-motion:no-preference) {
+  .ui-workspace-loader { animation:ui-loader-appear .16s ease .12s both; }
+  @keyframes ui-loader-appear { from { opacity:0; } to { opacity:1; } }
+}
 .ui-loading-copy { line-height:1.4; }
 .ui-loading-state-inline { border-radius:9px; padding:6px 9px; }
 .ui-dialog-heading { letter-spacing:-.025em; }

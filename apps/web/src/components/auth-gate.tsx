@@ -21,6 +21,6 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     if (!user && !open) router.replace(`/login?next=${encodeURIComponent(path + window.location.search + window.location.hash)}`);
     else if (user && entry) router.replace(safeReturnPath(new URLSearchParams(window.location.search).get('next')));
   }, [loading, user, open, entry, path, router]);
-  if (!open && (loading || !user)) return <main className="grid min-h-[65dvh] place-items-center px-5" aria-busy={loading}><LoadingState label={loading ? 'Connecting to Hive' : 'Opening sign-in'} detail={loading ? 'Checking your session. This can take a moment.' : 'Sign in to return to your workspace.'} /></main>;
+  if (!open && (loading || !user)) return <main className={`grid place-items-center px-5 ${path.startsWith('/home') ? 'h-dvh' : 'min-h-[65dvh]'}`} aria-busy={loading}><LoadingState label={loading ? 'Connecting to Hive' : 'Opening sign-in'} detail={loading ? 'Checking your session. This can take a moment.' : 'Sign in to return to your workspace.'} /></main>;
   return <>{children}</>;
 }

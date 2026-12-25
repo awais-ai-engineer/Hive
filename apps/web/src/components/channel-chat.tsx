@@ -62,6 +62,15 @@ function formatMessageDate(timestamp: string, today = new Date()): string {
 export function ChannelChat({ channel, space, channels, placeholder, reason, canModerate, tracksReads, onRead, encrypted = false, allowViewOnce = false, ...thread }: Props) {
   const { user } = useAuth();
   const chat = useChannelMessages(channel.id);
+  const [showReconnect, setShowReconnect] = useState(false);
+  useEffect(() => {
+    setShowReconnect(false);
+    if (!chat.ready || chat.connected) return;
+    // Initial history loading has a single central indicator. Only report an actual
+    // sustained realtime disconnect after the history is ready.
+    const timer = setTimeout(() => setShowReconnect(true), 700);
+    return () => clearTimeout(timer);
+  }, [chat.ready, chat.connected]);
   const { pins, ready: pinsReady, error: pinsError, reload: reloadPins } = useMessagePins(channel.id, user?.id);
   const [localToday, setLocalToday] = useState(() => new Date());
   useEffect(() => {
@@ -239,7 +248,7 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
 
   return <div className="flex min-h-0 min-w-0 flex-1 gap-4">
    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-    {user && !chat.connected && <p role="status" className={styles.connectionStatus}><span aria-hidden className={styles.connectionDot}/>Reconnecting…</p>}
+    {user && chat.ready && !chat.connected && showReconnect && <p role="status" className={styles.connectionStatus}><span aria-hidden className={styles.connectionDot}/>Reconnecting…</p>}
     {(error || chat.error) && <p role="alert" className="mb-2 text-sm text-rose-400">{error || chat.error}</p>}
     {chat.initialFailed && <UiButton type="button" className="btn-ghost mb-2 self-start" onClick={chat.retryInitial}>Retry loading messages</UiButton>}
     <PinnedMessages
