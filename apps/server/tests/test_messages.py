@@ -133,6 +133,34 @@ async def test_typing_and_eviction(client, setup_chat, live_server):
         assert (await send(b, channel))["error"]["code"] == "forbidden"
 
 
+async def test_typing_replayed_only_to_authorized_late_joiners(client, setup_chat, live_server):
+    alice, bob, carol, ah, _, _, _, channel = setup_chat
+    response = await client.post("/api/dms", headers=ah, json={"usernames": ["bob"]})
+    assert response.status_code == 200
+    dm = response.json()["id"]
+    async with connected(live_server, alice) as (a, aq), connected(live_server, bob) as (b, bq), connected(live_server, carol) as (c, cq):
+        for target in (channel, dm):
+            assert (await call(a, "channel:join", {"channelId": target}))["ok"]
+            assert (await call(a, "typing:start", {"channelId": target}))["ok"]
+            await quiet(bq["typing"])
+            await quiet(aq["typing"])
+            if target == dm:
+                assert not (await call(c, "channel:join", {"channelId": target}))["ok"]
+                await quiet(cq["typing"])
+            assert (await call(b, "channel:join", {"channelId": target}))["ok"]
+            replay = await event(bq["typing"])
+            assert replay["typing"] is True and replay["channelId"] == target
+            assert replay["user"]["id"] == alice["user"]["id"]
+            assert 0 < replay["expiresInMs"] <= 5000
+            assert (await call(a, "typing:stop", {"channelId": target}))["ok"]
+            assert (await event(bq["typing"]))["typing"] is False
+            assert (await call(b, "channel:leave", {"channelId": target}))["ok"]
+            assert (await call(b, "channel:join", {"channelId": target}))["ok"]
+            await quiet(bq["typing"])
+            await call(b, "channel:leave", {"channelId": target})
+            await call(a, "channel:leave", {"channelId": target})
+
+
 async def test_sync_over_one_page(setup_chat, live_server):
     alice, bob, _, _, _, _, _, channel = setup_chat
     async with SessionLocal() as session:

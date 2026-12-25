@@ -174,11 +174,12 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
       delete next[id];
       return next;
     });
-    const onTyping = (data: { channelId: string; user: { id: string; username: string; avatar_url?: string | null }; typing: boolean }) => {
+    const onTyping = (data: { channelId: string; user: { id: string; username: string; avatar_url?: string | null }; typing: boolean; expiresInMs?: number }) => {
       if (data.channelId !== channel.id || data.user.id === user.id) return;
       if (!data.typing) { removeTyper(data.user.id); return; }
       setTypers(previous => ({ ...previous, [data.user.id]: {
-        name: data.user.username, avatarUrl: data.user.avatar_url, until: Date.now() + 5000,
+        name: data.user.username, avatarUrl: data.user.avatar_url,
+        until: Date.now() + Math.max(0, Math.min(5000, data.expiresInMs ?? 5000)),
       } }));
     };
     const onMessage = (message: ChatMessage) => {
