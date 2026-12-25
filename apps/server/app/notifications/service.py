@@ -156,7 +156,7 @@ async def publish_count(session: AsyncSession, user_id: str) -> int:
 
 async def publish(session: AsyncSession, row: Notification) -> None:
     item = (await serialize(session, row.user_id, [row]))[0]
-    from app.availability.service import active, suppress_notification, FOCUS_STATUSES
+    from app.availability.service import FOCUS_STATUSES, active, suppress_notification
 
     schedules = await active(session, row.user_id)
     if not suppress_notification(schedules, mention=row.type == "mention"):

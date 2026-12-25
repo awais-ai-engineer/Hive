@@ -148,9 +148,11 @@ async def test_expiration_restores_profile_and_media_kind_cannot_bypass_voice_po
 
 async def test_focus_is_durable_and_does_not_replace_availability_or_sound_preferences(client, setup_chat):
     from sqlalchemy import update
-    from app.db.models import AvailabilitySchedule
+
     from app.availability.service import active, suppress_notification
-    alice, bob, _, ah, bh, _, _, _ = setup_chat
+    from app.db.models import AvailabilitySchedule
+
+    _alice, bob, _, ah, bh, _, _, _ = setup_chat
     dm = (await client.post('/api/dms', headers=ah, json={'usernames': ['bob']})).json()['id']
     initial_sounds = (await client.get('/api/me/sounds', headers=bh)).json()
     await client.patch('/api/me', headers=bh, json={'status_text': 'Building a prototype', 'status_emoji': '🧪'})

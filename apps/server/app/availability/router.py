@@ -8,7 +8,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import get_current_user
-from app.availability.service import active, announce, channel_policy, FOCUS_STATUSES
+from app.availability.service import FOCUS_STATUSES, active, announce, channel_policy
 from app.db.models import AvailabilitySchedule, User
 from app.db.session import get_session
 

@@ -162,7 +162,7 @@ async def notify(session, row: Notification) -> bool:
         user = await session.get(User, row.user_id)
         if user is None or in_quiet_hours(user.quiet_start, user.quiet_end, user.quiet_tz):
             return False
-        from app.availability.service import active, suppress_notification, FOCUS_STATUSES
+        from app.availability.service import FOCUS_STATUSES, active, suppress_notification
 
         schedules = await active(session, row.user_id)
         if suppress_notification(schedules, mention=row.type == "mention"):
