@@ -23,9 +23,9 @@ export function CallBar() {
   const canShare = typeof navigator !== 'undefined' && !!navigator.mediaDevices && 'getDisplayMedia' in navigator.mediaDevices;
   const people = [{ key: 'me', name: user?.username ?? 'You', avatar: user?.avatar_url, talking: call.speaking && !call.muted },
     ...call.peers.map(peer => ({ key: peer.sid, name: peer.username, avatar: peer.avatarUrl, talking: peer.speaking && !peer.muted }))];
-  return <section aria-label={`Huddle in ${call.title}`} className="mt-3 rounded-2xl bg-[var(--call-surface)] p-3 shadow-lg" style={{ color: 'var(--rail-fg)' }}>
+  return <section aria-label={`Huddle in ${call.title}`} className="mt-3 rounded-2xl border-l-4 border-emerald-400 bg-[var(--call-surface)] p-3 shadow-lg" style={{ color: 'var(--rail-fg)' }}>
     <UiButton type="button" onClick={() => calls.setStageOpen(true)} tooltip="Open the huddle window" className="flex w-full items-center gap-2 text-left justify-start">
-      <span className="relative flex h-2 w-2 shrink-0"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" /></span>
+      <span className="relative flex h-2 w-2 shrink-0"><span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-emerald-400 opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" /></span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold">{call.status === 'joining' ? 'Connecting…' : call.title}</span>
         <span className="block text-[11px]" style={{ color: 'rgb(255 255 255 / 0.6)' }}>{t('huddle.huddle')}{timer ? ` · ${timer}` : ''}</span>

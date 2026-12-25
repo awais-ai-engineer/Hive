@@ -36,10 +36,11 @@ function TileView({ tile, big = false, reactions = [] }: { tile: Tile; big?: boo
     <video ref={element} autoPlay playsInline muted
       className={`h-full w-full ${big ? 'object-contain' : 'object-cover'} ${tile.video ? '' : 'hidden'}`}
       style={tile.mirror ? { transform: 'scaleX(-1)' } : undefined} />
-    {!tile.video && <span style={{ borderRadius: (big ? 96 : 60) * 0.27 }} className={`inline-flex transition-shadow ${talking ? 'shadow-[0_0_0_4px_rgb(242_165_22/0.45)]' : ''}`}>
+    {!tile.video && <span style={{ borderRadius: (big ? 96 : 60) * 0.27 }} className={`inline-flex transition-shadow ${talking ? 'shadow-[0_0_0_4px_rgb(52_211_153/0.45)]' : ''}`}>
       <Avatar name={tile.name} src={tile.avatarUrl} size={big ? 96 : 60} /></span>}
     {(tile.state || tile.hand) && <span className={`absolute right-2 top-2 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${tile.hand ? 'bg-[var(--brand)] text-[var(--rail)]' : 'bg-[rgb(0_0_0/0.55)]'}`}
       style={tile.hand ? undefined : WHITE}>{tile.hand ? '✋ Hand raised' : tile.state}</span>}
+    <span aria-hidden className={`pointer-events-none absolute left-1 top-1/2 h-1/3 w-1 -translate-y-1/2 rounded-full bg-emerald-400 transition-transform duration-150 motion-reduce:transition-none ${talking ? 'scale-y-100' : 'scale-y-0'}`} />
     <figcaption className="absolute bottom-2 left-2 flex max-w-[85%] items-center gap-1.5 rounded-lg bg-[rgb(0_0_0/0.55)] px-2 py-1 text-xs font-medium backdrop-blur" style={WHITE}>
       {tile.muted && <Icon name="micOff" size={12} className="shrink-0 text-rose-300" aria-label="Muted" />}
       <span className="truncate">{tile.label ?? tile.name}</span>
@@ -130,7 +131,7 @@ export function CallStage() {
     </div>
     <div className="min-h-0 flex-1 overflow-y-auto p-3">
       {panel === 'people' ? <ul className="space-y-1">
-        {raised.length > 0 && <li className="mb-2 rounded-lg bg-[rgb(242_165_22/0.15)] px-3 py-2 text-xs" style={WHITE}>✋ {raised.map(tile => tile.name).join(', ')} raised a hand</li>}
+        {raised.length > 0 && <li className="mb-2 rounded-lg bg-[rgb(52_211_153/0.15)] px-3 py-2 text-xs" style={WHITE}>✋ {raised.map(tile => tile.name).join(', ')} raised a hand</li>}
         {tiles.map(tile => <li key={tile.key} className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
           <Avatar name={tile.name} src={tile.avatarUrl} size={28} />
           <span className="min-w-0 flex-1 truncate text-sm">{tile.label ?? tile.name}</span>
@@ -166,7 +167,7 @@ export function CallStage() {
         <p className="text-xs" style={MUTED_TEXT}>{count === 1 ? '1 person' : t('huddle.people', { count })}</p>
       </div>
       {timer && <span className="flex items-center gap-1.5 rounded-full bg-[rgb(255_255_255/0.1)] px-2.5 py-1 text-xs font-semibold"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />{timer}</span>}
-      {(call.captionsOn || call.peers.some(peer => peer.captions)) && <span className="hidden items-center gap-1 rounded-full bg-[rgb(242_165_22/0.18)] px-2.5 py-1 text-xs font-semibold text-[var(--call-highlight)] sm:flex"><Icon name="file" size={12} />Transcription active</span>}
+      {(call.captionsOn || call.peers.some(peer => peer.captions)) && <span className="hidden items-center gap-1 rounded-full bg-[rgb(52_211_153/0.18)] px-2.5 py-1 text-xs font-semibold text-[var(--call-highlight)] sm:flex"><Icon name="file" size={12} />Transcription active</span>}
       <span className="ml-auto" />
       <RoundControl size="sm" icon={full ? 'shrink' : 'expand'} label={full ? t('huddle.exitFullScreen') : t('huddle.fullScreen')} onClick={() => setFull(value => !value)} />
     </header>

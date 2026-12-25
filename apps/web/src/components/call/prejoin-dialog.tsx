@@ -77,19 +77,23 @@ export function PrejoinDialog() {
     </UiButton>;
 
   return <Dialog open={!!pending} onOpenChange={open => { if (!open) finish(null); }} title={pending?.title || 'Join huddle'} description="Check your mic and camera before you join." className="max-w-lg">
-    <div className="relative aspect-video overflow-hidden rounded-2xl bg-[var(--call-surface)]">
+    <div className="relative aspect-video min-h-56 w-full overflow-hidden rounded-2xl bg-[var(--call-surface)]">
       <video ref={video} muted autoPlay playsInline className={`h-full w-full object-cover ${camera ? '' : 'hidden'}`} />
-      {!camera && <div className="flex h-full flex-col items-center justify-center gap-2" style={{ color: 'rgb(255 255 255 / 0.6)' }}><Icon name="video" size={34} /><span className="text-sm">Camera is off</span></div>}
-      <span aria-hidden className="absolute bottom-3 left-3 flex h-6 items-end gap-0.5">{[0.3, 0.6, 1].map(step => <span key={step} className="w-1.5 rounded-sm bg-emerald-400 transition-all" style={{ height: `${6 + (level >= step * 60 ? 14 : 0)}px`, opacity: muted ? 0.3 : 1 }} />)}</span>
+      {!camera && <div className="absolute inset-x-0 top-10 bottom-16 flex flex-col items-center justify-center gap-2" style={{ color: 'rgb(255 255 255 / 0.6)' }}><Icon name="video" size={34} /><span className="text-sm">Camera is off</span></div>}
+      <span className="absolute left-3 top-3 rounded-full bg-black/60 px-2.5 py-1 text-xs text-white">Only you can see this</span>
+      <span aria-hidden className="absolute left-3 top-1/2 h-1/3 w-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-white/20">
+        <span className="block h-full origin-bottom rounded-full bg-emerald-400 transition-transform duration-100 motion-reduce:transition-none"
+          style={{ transform: `scaleY(${muted ? 0 : Math.min(1, level / 50)})` }} />
+      </span>
       <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-3">
         <span className="relative flex">{control(!muted, 'mic', muted ? 'Unmute microphone' : 'Mute microphone', () => setMuted(value => !value))}</span>
         <span className="relative flex">{control(camera, 'video', camera ? 'Turn camera off' : 'Turn camera on', () => setCamera(value => !value))}</span>
       </div>
     </div>
-    {note && <p role="status" className="mt-3 text-sm text-amber-500">{note}</p>}
+    {note && <p role="status" className="mt-3 text-sm opacity-80">{note}</p>}
     <div className="mt-4 flex items-center justify-end gap-2">
       <UiButton type="button" className="btn-ghost px-4 py-2" onClick={() => finish(null)}>Cancel</UiButton>
-      <UiButton type="button" className="flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2 font-semibold text-white hover:bg-emerald-600" onClick={() => finish({ muted, camera })}>
+      <UiButton type="button" className="flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2 font-semibold text-emerald-950 hover:bg-emerald-400" onClick={() => finish({ muted, camera })}>
         <Icon name="headphones" size={16} />Join huddle</UiButton>
     </div>
   </Dialog>;
