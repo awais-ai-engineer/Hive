@@ -1,7 +1,7 @@
-name: Isolated HIVE load QA (no deploy)
+name: Isolated HIVE pool-fix QA (no deploy)
 on:
   push:
-    branches: [qa/isolated-hive-load-dec25]
+    branches: [qa/isolated-hive-load-fix-dec25]
 permissions:
   contents: read
 jobs:
@@ -9,7 +9,32 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [baseline, render-api-quota]
+        include:
+          - name: original-baseline-huddle
+            profile: baseline
+            mode: huddle
+            variant: original
+          - name: fixed-baseline-huddle
+            profile: baseline
+            mode: huddle
+            variant: fixed
+          - name: fixed-quota-huddle
+            profile: render-api-quota
+            mode: huddle
+            variant: fixed
+          - name: fixed-baseline-mixed
+            profile: baseline
+            mode: mixed
+            variant: fixed
+          - name: fixed-quota-mixed
+            profile: render-api-quota
+            mode: mixed
+            variant: fixed
+          - name: concurrent-regression
+            profile: baseline
+            mode: regression
+            variant: fixed
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     services:
@@ -52,17 +77,30 @@ jobs:
       MODERATION_URL: http://127.0.0.1:4877
       UPLOAD_DIR: /tmp/hive-load-qa-uploads
       BENCH_PROFILE: ${{ matrix.profile }}
+      BENCH_MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 4
+      - name: Restore original backend for clean Huddle comparison
+        if: matrix.variant == 'original'
+        run: git checkout 9f72fd658e7ea84f64093c0e510688f5e3b5905a -- app/realtime/socket.py
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: pip install uv && uv sync --frozen
+      - name: Run targeted backend regressions
+        if: matrix.mode == 'regression'
+        run: |
+          uv run ruff check app/realtime/socket.py tests/test_messages.py tests/test_calls.py
+          uv run pytest -q tests/test_messages.py tests/test_calls.py tests/test_audio_events.py tests/test_huddle_reliability.py tests/test_workflows.py tests/test_apps.py tests/test_notifications.py tests/test_smart_tasks.py
       - name: Create disposable schema and synthetic fixture
+        if: matrix.mode != 'regression'
         run: |
           uv run alembic upgrade head
           PYTHONPATH=. uv run python hive_load_probe.py seed
       - name: Launch isolated API
+        if: matrix.mode != 'regression'
         shell: bash
         run: |
           set -eu
@@ -82,10 +120,11 @@ jobs:
           done
           echo "Isolated API did not start" >&2
           exit 1
-      - name: Run bounded real HTTP, Socket.IO and Huddle signaling loads
+      - name: Run bounded real Socket.IO and Huddle signaling loads
+        if: matrix.mode != 'regression'
         run: PYTHONPATH=. uv run python hive_load_probe.py
       - name: API diagnostics and stop
-        if: always()
+        if: always() && matrix.mode != 'regression'
         shell: bash
         run: |
           if [[ "$BENCH_PROFILE" == render-api-quota ]]; then
@@ -96,9 +135,9 @@ jobs:
           fi
           tail -50 api-load.log || true
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && matrix.mode != 'regression'
         with:
-          name: hive-load-${{ matrix.profile }}
+          name: hive-load-${{ matrix.name }}
           path: |
             apps/server/hive-load-results.json
             apps/server/api-load.log

@@ -220,6 +220,11 @@ async def broadcast_message(session, user, message, parent=None, source=None):
                 await sio.emit("dm:activity", activity, room=f"user:{participant}")
         else:
             await emit_channel_activity(session, channel, activity)
+    # The message and any notifications are already durable. Release the
+    # transaction opened by serialization/recipient reads before app/workflow
+    # hooks acquire their own sessions. Otherwise every concurrent sender can
+    # hold one connection while waiting for a second from the bounded pool.
+    await session.commit()
     await after_message(message, source)
     if source is None and not user.is_system and not user.is_bot:
         from app.tasks.router import announce_captured
@@ -639,6 +644,9 @@ async def call_join(sid, data, session, user):
         if accepted['channelId'] != data.channelId or accepted['acceptedBy'] != user.id or accepted['acceptedSid'] != sid or accepted['status'] not in ('accepted', 'connecting'):
             raise HTTPException(403, 'This invitation is not reserved for this device')
     channel = await calls.check_access(session, data.channelId, user, direct_contact=accepted is None)
+    # Access checks are read-only. The following room/session operations acquire
+    # independent DB sessions; don't hold a pool slot while waiting for those.
+    await session.commit()
     current = await calls.current_call(sid)
     if current and current != channel.id:
         await leave_call(sid)  # one call per socket: joining another leaves the first
@@ -660,6 +668,9 @@ async def call_join(sid, data, session, user):
 @chat_event("call:leave", CallIn)
 async def call_leave(sid, data, session, user):
     if await calls.current_call(sid) == data.channelId:
+        # The authenticated user lookup only opened a read transaction; leave
+        # and summary helpers create their own database sessions.
+        await session.commit()
         await leave_call(sid)
 
 

@@ -111,10 +111,10 @@ class Resource:
                 mem=await redis.info("memory")
                 stats=await redis.info("stats")
                 async with SessionLocal() as db:
-                    count=(await db.execute(text("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND backend_type='client backend'"))).scalar()
+                    count, idle_tx, active=(await db.execute(text("SELECT count(*), count(*) FILTER (WHERE state='idle in transaction'), count(*) FILTER (WHERE state='active') FROM pg_stat_activity WHERE datname=current_database() AND backend_type='client backend'"))).one()
                 self.samples.append({"cpu_one_core_pct":round(usage,2),"rss_mb":round(rss,2),
                                      "redis_clients":info["connected_clients"],"redis_used_mb":round(mem["used_memory"]/1024/1024,3),
-                                     "redis_rejected_total":stats["rejected_connections"],"redis_evicted_total":stats["evicted_keys"],"pg_clients_including_monitor":count})
+                                     "redis_rejected_total":stats["rejected_connections"],"redis_evicted_total":stats["evicted_keys"],"pg_clients_including_monitor":count,"pg_idle_in_transaction":idle_tx,"pg_active":active})
             except Exception as e:
                 self.samples.append({"monitor_error":type(e).__name__})
             await asyncio.sleep(.75)
@@ -226,9 +226,10 @@ async def phase_huddle(fixture,n):
     while time.perf_counter()<deadline and any(not tags.issubset(events[i]) for i,tags in expected.items()):
         await asyncio.sleep(.05)
     signals=sum(len(tags & events[i]) for i,tags in expected.items())
-    count=sum(len(tags) for tags in expected.values()); dur=time.perf_counter()-t
+    count=sum(len(tags) for tags in expected.values())
     await asyncio.gather(*(call(socks[i],stats,"huddle_leave","call:leave",{"channelId":fixture["groups"][i//6]}) for i in ready))
     await close_peers(socks)
+    dur=time.perf_counter()-t
     return {"mode":"huddle_signaling","users":n,"joined":len(ready_set),"rooms":math.ceil(n/6),"seconds":round(dur,3),
             "ops":stats.summary(dur),"relay_expected":count,"relay_received":signals,"relay_missing":count-signals}
 
@@ -258,7 +259,7 @@ async def run():
     print("BENCH_ENV "+json.dumps({k:v for k,v in result.items() if k!="phases"}),flush=True)
     limits=httpx.Limits(max_connections=150,max_keepalive_connections=130)
     async with httpx.AsyncClient(base_url=BASE,timeout=6,limits=limits) as client:
-        for mode in ("http","mixed","huddle"):
+        for mode in (os.environ.get("BENCH_MODE","mixed"),):
             sizes=[5,10,20,40,80,120] if mode!="huddle" else [6,12,24,48,96]
             for n in sizes:
                 resource.samples=[]; resource.done=False
