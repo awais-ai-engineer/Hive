@@ -28,6 +28,8 @@ test('caller who joins a Huddle sees quiet inline progress and can cancel invita
   });
   await mockApi(page,undefined,true);
   const packets:string[]=[];
+  const sounds:string[]=[];
+  page.on('request', request => { if (request.url().includes('/sounds/v2/')) sounds.push(request.url().split('/').pop()!); });
   let row:ReturnType<typeof invitation>|undefined;
   let cancelled=0, left=0, joins=0;
   await page.route('**/api/calls/invitations',r=>r.fulfill({json:row?[row]:[]}));
@@ -39,7 +41,7 @@ test('caller who joins a Huddle sees quiet inline progress and can cancel invita
         if(packet.startsWith('40'))packets.push('40{"sid":"studio"}');
         const m=packet.match(/^42(\d+)(\[.*\])$/);if(!m)continue;
         const [event,payload]=JSON.parse(m[2]);let data={};
-        if(event==='call:join'){joins++;data={sessionId:'session',peers:[],iceServers:[],startedAt:new Date().toISOString(),transcript:[{id:'sample',segmentId:'sample',sid:'studio',userId:'alice',username:'Alice',timestamp:new Date().toISOString(),text:'Synthetic transcript must stay off the stage',final:true,sessionId:'session'}]};}
+        if(event==='call:join'){joins++;data={sessionId:'session',peers:[],iceServers:[],startedAt:new Date().toISOString(),transcript:[{id:'sample',segmentId:'sample',sid:'studio',userId:'alice',username:'Alice',timestamp:new Date().toISOString(),text:'Synthetic live caption',final:true,sessionId:'session'}]};}
         if(event==='call:ring'){row=invitation('alice','bob');data=row;packets.push('42'+JSON.stringify(['call:invitation',row]));}
         if(event==='call:respond'&&row){cancelled++;row={...row,status:'cancelled',version:2};data=row;packets.push('42'+JSON.stringify(['call:resolved',row]));}
         if(event==='call:leave')left++;
@@ -56,15 +58,26 @@ test('caller who joins a Huddle sees quiet inline progress and can cancel invita
   await page.getByRole('button',{name:'Join huddle',exact:true}).click();
   const stage=page.getByRole('dialog',{name:/Huddle in/});
   await expect(stage).toBeVisible();
-  // First join is fullscreen, and the member list and live transcript UI are hidden by default.
+  // First join is fullscreen, and the member list and the side transcript panel is gone.
   await expect(stage.getByRole('button',{name:'Exit full screen'})).toBeVisible();
   const box = await stage.boundingBox(); expect(box?.width).toBe(page.viewportSize()!.width);
   const members=stage.getByRole('switch',{name:'Show members'});
   await expect(members).toHaveAttribute('aria-checked','false');
   await expect(stage.getByRole('complementary',{name:'Huddle members'})).toHaveCount(0);
   await expect(stage.getByRole('tab',{name:'Transcript'})).toHaveCount(0);
-  await expect(stage.getByRole('button',{name:'Show captions'})).toHaveCount(0);
-  await expect(stage.getByText('Synthetic transcript must stay off the stage')).toHaveCount(0);
+  await expect(stage.getByText('Alice: Synthetic live caption')).toBeVisible();
+  await stage.getByRole('button',{name:'Hide captions'}).click();
+  await expect(stage.getByText('Alice: Synthetic live caption')).toHaveCount(0);
+  await stage.getByRole('button',{name:'Show captions'}).click();
+  await expect(stage.getByText('Alice: Synthetic live caption')).toBeVisible();
+  packets.push('42'+JSON.stringify(['call:disclosure',{channelId:'studio-channel',event:'transcription_started',id:'transcription:studio-channel:1:1',active:true,notesActive:false}]));
+  await expect.poll(()=>sounds.includes('captions_start.wav')).toBe(true);
+  await expect(stage.getByText('Speech transcription is active.',{exact:false})).toBeVisible();
+  expect(sounds).not.toContain('notes_enabled.wav');
+  packets.push('42'+JSON.stringify(['call:disclosure',{channelId:'studio-channel',event:'notes_enabled',id:'transcription:studio-channel:1:2',active:true,notesActive:true}]));
+  await expect.poll(()=>sounds.includes('notes_enabled.wav')).toBe(true);
+  await expect(stage.getByText('AI meeting notes are enabled.',{exact:false})).toBeVisible();
+  expect(sounds.some(sound=>/^transcription_/.test(sound))).toBe(false);
   await members.click();
   await expect(stage.getByRole('complementary',{name:'Huddle members'})).toBeVisible();
   await members.click();

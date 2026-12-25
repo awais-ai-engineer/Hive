@@ -116,7 +116,7 @@ test('two independent accounts resolve ringing and receive one authoritative tra
     await pa.getByRole('button', { name: 'Start microphone transcription', exact: true }).click();
     await pa.getByRole('button', { name: 'Enable transcription', exact: true }).click();
     for (const [index, page] of [pa, pb].entries()) {
-      await expect.poll(() => page.evaluate(() => (window as unknown as { audioLog: string[] }).audioLog.filter(event => event === 'start:transcription_started.wav').length), { timeout: 45000, message: `Participant ${index + 1} must hear one transcription disclosure` }).toBe(1);
+      await expect.poll(() => page.evaluate(() => (window as unknown as { audioLog: string[] }).audioLog.filter(event => event === 'start:captions_start.wav').length), { timeout: 45000, message: `Participant ${index + 1} must hear one captions-only cue` }).toBe(1);
       await expect(page.getByText('Speech transcription is active.', { exact: false }).first()).toBeVisible();
     }
     await expect.poll(() => pa.evaluate(() => (window as unknown as { recognitionStarts: number }).recognitionStarts), { timeout: 20000 }).toBeGreaterThan(0);
@@ -131,7 +131,13 @@ test('two independent accounts resolve ringing and receive one authoritative tra
     expect(await pb.evaluate(() => (window as unknown as { audioLog: string[] }).audioLog.filter(event => event === 'start:invitation.wav').length)).toBe(ringsBefore);
     await pa.keyboard.press('Escape');
     await pa.getByRole('button', { name: 'Open the huddle window', exact: true }).first().click();
-    expect(await pa.evaluate(() => (window as unknown as { audioLog: string[] }).audioLog.filter(event => event === 'start:transcription_started.wav').length)).toBe(1);
-    expect(await pb.evaluate(() => (window as unknown as { audioLog: string[] }).audioLog.some(event => /recording_started|notes_enabled/.test(event)))).toBe(false);
+    expect(await pa.evaluate(() => (window as unknown as { audioLog: string[] }).audioLog.filter(event => event === 'start:captions_start.wav').length)).toBe(1);
+    expect(await pb.evaluate(() => (window as unknown as { audioLog: string[] }).audioLog.some(event => /recording_started|transcription_started|transcription_active|notes_enabled/.test(event)))).toBe(false);
+    await pa.getByRole('button', {name:'Meeting notes',exact:true}).click();
+    await pa.getByRole('button', {name:'Include my speech',exact:true}).click();
+    for (const page of [pa,pb]) {
+      await expect.poll(() => page.evaluate(() => (window as unknown as {audioLog:string[]}).audioLog.filter(event => event === 'start:notes_enabled.wav').length), {timeout:45000}).toBe(1);
+      expect(await page.evaluate(() => (window as unknown as {audioLog:string[]}).audioLog.some(event => /transcription_(started|active|stopped)\.wav/.test(event)))).toBe(false);
+    }
   } finally { await a.close(); await b.close(); }
 });

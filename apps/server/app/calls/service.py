@@ -280,19 +280,32 @@ async def transcription_state(channel_id: str) -> dict:
     """Compute aggregate consent state atomically; one disclosure per real transition."""
     result = await redis.eval("""
     local active = '0'
+    local notes = '0'
     for _, raw in ipairs(redis.call('HVALS', KEYS[1])) do
-        if cjson.decode(raw).captions == true then active = '1' end
+        local entry = cjson.decode(raw)
+        if entry.captions == true then
+            active = '1'
+            if entry.notes == true then notes = '1' end
+        end
     end
     local old = redis.call('HGET', KEYS[2], 'transcription') or '0'
+    local oldNotes = redis.call('HGET', KEYS[2], 'notesActive') or '0'
     local version = redis.call('HGET', KEYS[2], 'disclosureVersion') or '0'
-    if old ~= active then
-        redis.call('HSET', KEYS[2], 'transcription', active)
+    local event = ''
+    if oldNotes ~= notes then
+        event = notes == '1' and 'notes_enabled' or 'notes_stopped'
+    elseif old ~= active then
+        event = active == '1' and 'transcription_started' or 'transcription_stopped'
+    end
+    if event ~= '' then
+        redis.call('HSET', KEYS[2], 'transcription', active, 'notesActive', notes)
         version = redis.call('HINCRBY', KEYS[2], 'disclosureVersion', 1)
     end
-    return {active, tostring(version), old ~= active and '1' or '0', redis.call('HGET', KEYS[2], 'start') or ''}
+    return {active, tostring(version), event, redis.call('HGET', KEYS[2], 'start') or '', notes}
     """, 2, room_key(channel_id), meta_key(channel_id))
-    return {"active": result[0] == "1", "version": int(result[1]), "changed": result[2] == "1",
-            "meetingId": result[3]}
+    return {"active": result[0] == "1", "version": int(result[1]), "changed": bool(result[2]),
+            "meetingId": result[3], "notesActive": result[4] == "1", "event": result[2]}
+
 
 
 async def update_state(channel_id: str, sid: str, changes: dict) -> dict | None:

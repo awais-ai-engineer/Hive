@@ -600,7 +600,7 @@ async def announce_transcription(channel_id):
     state = await calls.transcription_state(channel_id)
     if state["changed"]:
         await sio.emit("call:disclosure", {"channelId": channel_id, "id": f"transcription:{channel_id}:{state['meetingId']}:{state['version']}",
-                       "event": "transcription_started" if state["active"] else "transcription_stopped"}, room=f"call:{channel_id}")
+                       "event": state["event"], "active": state["active"], "notesActive": state["notesActive"]}, room=f"call:{channel_id}")
     return state
 
 
@@ -697,22 +697,23 @@ async def call_state(sid, data, session, user):
         await calls.caption_consent(data.channelId, sid, user.id, data.captions)
     changes = data.model_dump(exclude_none=True, exclude={
         "channelId", "shareNotes", "openRouterNotes", "groqNotes", "notesSessionId"})
-    entry = await calls.update_state(data.channelId, sid, changes)
-    if entry is None:
-        raise HTTPException(403, "You are not in this call")
-    await sio.emit("call:state", {"channelId": data.channelId, "sid": sid, **entry},
-                   room=f"call:{data.channelId}")
     if data.captions is not None:
-        member = await session.get(HuddleMember, (entry['sessionId'], user.id))
+        member = await session.get(HuddleMember, (participant['sessionId'], user.id))
         if member:
             member.consented = member.consented or data.captions
-            if data.captions and data.shareNotes and entry['sessionId'] == data.notesSessionId:
+            if data.captions and data.shareNotes and participant['sessionId'] == data.notesSessionId:
                 member.share_notes = True
                 member.openrouter_notes = data.openRouterNotes
                 member.groq_notes = data.groqNotes
             if not data.captions and member.capture_state not in ('stopped', 'inactive'):
                 member.capture_state = 'stopped'
             await session.commit()
+        changes["notes"] = bool(data.captions and member and member.share_notes)
+    entry = await calls.update_state(data.channelId, sid, changes)
+    if entry is None:
+        raise HTTPException(403, "You are not in this call")
+    await sio.emit("call:state", {"channelId": data.channelId, "sid": sid, **entry},
+                   room=f"call:{data.channelId}")
     await announce_transcription(data.channelId)
 
 
