@@ -7,7 +7,7 @@ import { useAuth } from '../../lib/auth';
 import { calls, captionsSupported } from '../../lib/call';
 import { Icon } from '../ui/icons';
 
-type Pending = { channelId: string; title: string; resolve: (choice: { muted: boolean; camera: boolean; notesUser?: string; notesOpenRouter?: boolean } | null) => void };
+type Pending = { channelId: string; title: string; resolve: (choice: { muted: boolean; camera: boolean; notesUser?: string; notesGroq?: boolean } | null) => void };
 
 /**
  * Shown before every huddle join: a live camera preview with mic and camera switches, so people
@@ -16,7 +16,7 @@ type Pending = { channelId: string; title: string; resolve: (choice: { muted: bo
 export function PrejoinDialog() {
   const { user } = useAuth();
   const [share, setShare] = useState(false);
-  const [openRouter, setOpenRouter] = useState(false);
+  const [groq, setGroq] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const pendingRef = useRef<Pending | null>(null);
   const [muted, setMuted] = useState(false);
@@ -31,7 +31,7 @@ export function PrejoinDialog() {
     calls.beforeJoin = (channelId, title) => new Promise(resolve => {
       pendingRef.current?.resolve(null);
       pendingRef.current = { channelId, title, resolve };
-      setShare(false); setOpenRouter(false); setMuted(false); setCamera(false); setNote(''); setPending(pendingRef.current);
+      setShare(false); setGroq(false); setMuted(false); setCamera(false); setNote(''); setPending(pendingRef.current);
     });
     return () => { calls.beforeJoin = null; pendingRef.current?.resolve(null); pendingRef.current = null; stopPreview(); };
   }, []);
@@ -70,7 +70,7 @@ export function PrejoinDialog() {
     return () => { cancelled = true; };
   }, [pending, camera]);
 
-  function finish(choice: { muted: boolean; camera: boolean; notesUser?: string; notesOpenRouter?: boolean } | null) {
+  function finish(choice: { muted: boolean; camera: boolean; notesUser?: string; notesGroq?: boolean } | null) {
     const current = pendingRef.current; pendingRef.current = null; setPending(null); stopPreview(); current?.resolve(choice);
   }
 
@@ -102,19 +102,19 @@ export function PrejoinDialog() {
         {control(!muted, 'mic', muted ? 'Unmute microphone' : 'Mute microphone', () => setMuted(value => !value))}
         {control(camera, 'video', camera ? 'Turn camera off' : 'Turn camera on', () => setCamera(value => !value))}
       {captionsSupported() && <div>
-        <UiButton type="button" className="hive-device w-full" disabled={muted} aria-pressed={share && !muted} onClick={() => { if (share) setOpenRouter(false); setShare(value => !value); }}>
+        <UiButton type="button" className="hive-device w-full" disabled={muted} aria-pressed={share && !muted} onClick={() => { if (share) setGroq(false); setShare(value => !value); }}>
           <Icon name="file" size={19} />AI meeting notes<span className="hive-switch ml-auto" aria-hidden />
         </UiButton>
         {share && !muted && <div className="mt-2 space-y-2 text-xs opacity-80">
           <p>Transcribe my mic for participants and share a recap in this channel. Speech recognition may use my browser provider.</p>
-          <label className="flex items-start gap-2"><input type="checkbox" checked={openRouter} onChange={event => setOpenRouter(event.target.checked)} />
-            <span>Allow free OpenRouter AI to process my transcribed speech for the recap. External processing may retain data temporarily for safety. If unavailable or any contributing speaker does not agree, Hive summarizes locally instead.</span>
+          <label className="flex items-start gap-2"><input type="checkbox" checked={groq} onChange={event => setGroq(event.target.checked)} />
+            <span>Allow free Groq AI to process my transcribed speech (in the US) for the recap. Groq normally does not retain inference text; reliability/abuse logs may be kept up to 30 days, or longer if legally required. If unavailable or any contributor does not agree, Hive summarizes locally instead.</span>
           </label>
         </div>}
       </div>}
       <div className="hive-join-actions">
       <UiButton type="button" className="btn-ghost px-4 py-2" onClick={() => finish(null)}>Cancel</UiButton>
-      <UiButton type="button" className="flex items-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2 font-semibold text-[var(--on-brand)] hover:bg-[var(--brand-strong)]" onClick={() => finish({ muted, camera, notesUser: share && !muted ? user?.username : undefined, notesOpenRouter: share && !muted && openRouter })}>
+      <UiButton type="button" className="flex items-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2 font-semibold text-[var(--on-brand)] hover:bg-[var(--brand-strong)]" onClick={() => finish({ muted, camera, notesUser: share && !muted ? user?.username : undefined, notesGroq: share && !muted && groq })}>
         <Icon name="headphones" size={16} />Join huddle</UiButton>
       </div>
     </div>

@@ -34,7 +34,8 @@ export const messageSchema = z.object({
   huddle: z.object({ sessionId: z.string(), startedAt: z.string(), endedAt: z.string().nullable(),
     sharedNotes: z.object({
       state: z.enum(['pending', 'ready', 'failed', 'empty']), partial: z.boolean().optional(),
-      engine: z.enum(['local', 'openrouter']).optional(),
+      engine: z.enum(['local', 'openrouter', 'groq']).optional(),
+      model: z.string().optional(),
       points: z.array(z.string()).optional(), decisions: z.array(z.string()).optional(),
       actions: z.array(z.string()).optional(), questions: z.array(z.string()).optional(),
     }).optional(),

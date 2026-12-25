@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.access import message_live
-from app.ai.free_huddle_notes import summarize_free
+from app.ai.free_huddle_notes import summarize_free, summarize_groq
 from app.ai.local_notes import summarize
 from app.core.config import settings
 from app.db.models import HuddleMember, HuddleSegment, HuddleSession, Message
@@ -42,13 +42,21 @@ async def _generate(session, meeting):
     if not rows:
         return {"state": "empty"}
     partial = any(not m.share_notes or m.incomplete_reason for m in members)
-    # Older share_notes consent did not authorize an external model. Only route when
-    # each actual contributing speaker independently allowed OpenRouter this Huddle.
+    # Provider consent is per Huddle, per contributing speaker. Never infer new
+    # Groq consent from prior OpenRouter or local-only choices.
+    groq = {m.user_id for m in members if m.consented and m.share_notes and m.groq_notes}
     external = {m.user_id for m in members if m.consented and m.share_notes and m.openrouter_notes}
-    if settings.openrouter_api_key and all(row.user_id in external for row in rows):
-        generated = await summarize_free(
-            [(row.speaker, row.text) for row in rows], settings.openrouter_api_key
-        )
+    utterances = [(row.speaker, row.text) for row in rows]
+    if all(row.user_id in groq for row in rows):
+        if settings.groq_free_plan_confirmed and settings.groq_api_key:
+            generated_groq = await summarize_groq(utterances, settings.groq_api_key)
+            if generated_groq:
+                sections, model = generated_groq
+                return {"state": "ready", "partial": partial, "engine": "groq",
+                        "model": model, **sections}
+        # If Groq fails or is disabled, fall back locally, never to another provider.
+    elif settings.openrouter_api_key and all(row.user_id in external for row in rows):
+        generated = await summarize_free(utterances, settings.openrouter_api_key)
         if generated:
             return {"state": "ready", "partial": partial, "engine": "openrouter", **generated}
     ranked = await asyncio.to_thread(summarize, [row.text for row in rows])

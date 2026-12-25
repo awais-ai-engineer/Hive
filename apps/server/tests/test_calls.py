@@ -497,3 +497,79 @@ async def test_openrouter_huddle_requires_fresh_consent_for_each_speaker(
         else:
             assert notes["engine"] == "local"
             assert notes["decisions"] == ["alice · Launch on Tuesday"]
+
+
+@pytest.mark.parametrize("mode", [
+    "groq", "mixed", "old_openrouter", "old_local", "private_speech", "failure", "unconfirmed"
+])
+async def test_groq_huddle_requires_distinct_fresh_speaker_consent(
+    client, setup_chat, live_server, monkeypatch, mode
+):
+    from app.calls import recap
+
+    groq_requests = []
+    old_requests = []
+
+    async def fake_groq(utterances, api_key):
+        groq_requests.append((utterances, api_key))
+        if mode == "failure":
+            return None
+        return {"points": ["Groq plan"], "decisions": [], "actions": [], "questions": []}, (
+            "openai/gpt-oss-20b"
+        )
+
+    async def fake_old(utterances, api_key):
+        old_requests.append((utterances, api_key))
+        return {"points": ["Legacy plan"], "decisions": [], "actions": [], "questions": []}
+
+    monkeypatch.setattr(settings, "groq_api_key", "synthetic-groq")
+    monkeypatch.setattr(settings, "groq_free_plan_confirmed", mode != "unconfirmed")
+    monkeypatch.setattr(settings, "openrouter_api_key", "synthetic-old")
+    monkeypatch.setattr(recap, "summarize_groq", fake_groq)
+    monkeypatch.setattr(recap, "summarize_free", fake_old)
+    alice, bob, _, _, _, _, _, channel = setup_chat
+    async with connected(live_server, alice) as (a, aq), connected(live_server, bob) as (b, _):
+        await call(a, "channel:join", {"channelId": channel})
+        joined = await call(a, "call:join", {"channelId": channel})
+        assert (await call(b, "call:join", {"channelId": channel}))["ok"]
+        opt = {"channelId": channel, "captions": True, "shareNotes": True,
+               "notesSessionId": joined["sessionId"]}
+        assert not (await call(a, "call:state", {**opt, "shareNotes": False, "groqNotes": True}))["ok"]
+        assert not (await call(a, "call:state", {**opt, "notesSessionId": "stale", "groqNotes": True}))["ok"]
+        assert not (await call(a, "call:state", {**opt, "openRouterNotes": True, "groqNotes": True}))["ok"]
+        a_opt = ({**opt, "openRouterNotes": True} if mode == "old_openrouter"
+                 else opt if mode == "old_local" else {**opt, "groqNotes": True})
+        b_opt = ({"channelId": channel, "captions": True} if mode == "private_speech"
+                 else {**opt, "openRouterNotes": True} if mode in ("mixed", "old_openrouter")
+                 else opt if mode == "old_local" else {**opt, "groqNotes": True})
+        assert (await call(a, "call:state", a_opt))["ok"]
+        assert (await call(b, "call:state", b_opt))["ok"]
+        assert (await call(a, "call:caption", {"channelId": channel, "segmentId": "ga",
+                                              "text": "Launch on Tuesday", "final": True}))["ok"]
+        assert (await call(b, "call:caption", {"channelId": channel, "segmentId": "gb",
+                                              "text": "I will send it", "final": True}))["ok"]
+        await call(a, "call:leave", {"channelId": channel})
+        await call(b, "call:leave", {"channelId": channel})
+        posted = await event(aq["message:new"])
+        assert await recap.publish_next()
+        updated = await event(aq["message:updated"])
+        assert updated["id"] == posted["id"]
+        notes = updated["huddle"]["sharedNotes"]
+        if mode in ("groq", "private_speech", "failure"):
+            assert len(groq_requests) == 1 and groq_requests[0][1] == "synthetic-groq"
+            expected = {("alice", "Launch on Tuesday")}
+            if mode != "private_speech":
+                expected.add(("bob", "I will send it"))
+            assert set(groq_requests[0][0]) == expected
+        else:
+            assert not groq_requests
+        if mode == "old_openrouter":
+            assert len(old_requests) == 1 and notes["engine"] == "openrouter"
+        else:
+            assert not old_requests  # No cross-provider fallback, even for a Groq failure.
+            if mode in ("groq", "private_speech"):
+                assert notes["engine"] == "groq" and notes["model"] == "openai/gpt-oss-20b"
+                assert notes["points"] == ["Groq plan"]
+            else:
+                assert notes["engine"] == "local"
+                assert notes["decisions"] == ["alice · Launch on Tuesday"]

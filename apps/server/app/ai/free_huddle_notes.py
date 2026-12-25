@@ -1,5 +1,6 @@
-"""Optional free OpenRouter recap. No paid routing or transcript logging."""
+"""Optional free-plan model recaps. No paid route or transcript logging."""
 
+import asyncio
 import json
 from collections.abc import Sequence
 
@@ -102,3 +103,97 @@ async def summarize_free(
     except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, AttributeError):
         # Never echo provider errors, headers, or transcript text into logs.
         return None
+
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_MODELS = ("openai/gpt-oss-20b", "openai/gpt-oss-120b")
+# Conservative byte budget, including serialized transcript metadata. The fixed
+# prompt, schema, protocol overhead and bounded completion fit below 8K TPM.
+GROQ_MAX_INPUT_BYTES = 4_500
+GROQ_MAX_COMPLETION = 1_200
+GROQ_SYSTEM = (
+    SYSTEM + " Use at most four short items per group, each at most 150 characters."
+)
+GROQ_ITEM_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "text": {"type": "string"},
+        "sources": {"type": "array", "items": {"type": "integer"}},
+    },
+    "required": ["text", "sources"],
+    "additionalProperties": False,
+}
+GROQ_SCHEMA = {
+    "name": "huddle_notes",
+    "strict": True,
+    "schema": {
+        "type": "object",
+        "properties": {
+            key: {"type": "array", "items": GROQ_ITEM_SCHEMA} for key in SECTIONS
+        },
+        "required": list(SECTIONS),
+        "additionalProperties": False,
+    },
+}
+
+
+async def summarize_groq(
+    utterances: Sequence[tuple[str, str]],
+    api_key: str,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> tuple[dict[str, list[str]], str] | None:
+    """Use two known Groq Free-plan model IDs, no external-provider fallback.
+
+    Caller must independently confirm the account's Free plan and obtain fresh
+    Groq consent for every included speaker. No API key or transcript logged.
+    """
+    if not api_key.strip() or not utterances:
+        return None
+    aliases: dict[str, str] = {}
+    rows = []
+    for i, (name, speech) in enumerate(utterances, 1):
+        alias = aliases.setdefault(name, f"Speaker {len(aliases) + 1}")
+        rows.append({"id": i, "speaker": alias, "speech": speech})
+    content = json.dumps(rows, ensure_ascii=False)
+    if len(content.encode("utf-8")) > GROQ_MAX_INPUT_BYTES:
+        return None
+    speakers = [speaker for speaker, _ in utterances]
+    # Bound each model independently. One fallback maximum, including on 429.
+    async with httpx.AsyncClient(timeout=12, transport=transport, follow_redirects=False) as c:
+        for model in GROQ_MODELS:
+            request = {
+                "model": model,
+                "messages": [
+                    {"role": "system", "content": GROQ_SYSTEM},
+                    {"role": "user", "content": content},
+                ],
+                "response_format": {"type": "json_schema", "json_schema": GROQ_SCHEMA},
+                "max_completion_tokens": GROQ_MAX_COMPLETION,
+                "reasoning_effort": "low",
+                "include_reasoning": False,
+                "temperature": 0.1,
+                "stream": False,
+            }
+            try:
+                # HTTPX timeout applies to each operation, so enforce a wall-clock bound too.
+                async with asyncio.timeout(15):
+                    response = await c.post(
+                        GROQ_URL, headers={"Authorization": f"Bearer {api_key.strip()}"}, json=request
+                    )
+                # Invalid credentials, payment requirements and denied access cannot be
+                # cured by choosing another model; never attempt a fallback in those cases.
+                if response.status_code in (401, 402, 403):
+                    return None
+                response.raise_for_status()
+                payload = response.json()
+                choice = payload["choices"][0]
+                if choice.get("finish_reason") != "stop":
+                    continue
+                result = _validated(json.loads(choice["message"]["content"]), speakers)
+                if result:
+                    return result, model
+            except (TimeoutError, httpx.HTTPError, ValueError, KeyError,
+                    TypeError, IndexError, AttributeError):
+                # Never include provider errors or transcript contents in logs.
+                continue
+    return None
