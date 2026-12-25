@@ -66,18 +66,17 @@ export function RoundControl({ icon, label, active, warn, onClick, size = 'lg', 
   return <div className="flex min-w-16 shrink-0 flex-col items-center gap-1">{button}<span className="whitespace-nowrap text-[11px] font-medium" style={MUTED_TEXT}>{caption}</span></div>;
 }
 
-/** The huddle: video tiles, screen share, reactions, captions and controls. Centred window or full screen. */
+/** The huddle: video tiles, screen share, reactions and controls. Centred window or full screen. */
 export function CallStage() {
   const call = useCall();
   const { user } = useAuth();
   const { t } = useT();
-  const [full, setFull] = useState(false);
+  const [full, setFull] = useState(true);
+  const [membersOpen, setMembersOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [consent, setConsent] = useState(false);
-  const toggleCaptions = () => calls.setCaptionsVisible();
   const toggleTranscription = () => { if (call.captionsOn) void calls.toggleTranscription(user?.username ?? 'You'); else setConsent(true); };
   const [menu, setMenu] = useState<'settings' | 'react' | null>(null);
-  const [panel, setPanel] = useState<'people' | 'captions'>('people');
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const timer = useCallTimer(call.startedAt);
   const open = call.stageOpen && call.status !== 'idle';
@@ -91,12 +90,14 @@ export function CallStage() {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || notesOpen || consent || event.key !== 'Escape') return;
-      if (menu) setMenu(null); else if (full) setFull(false); else calls.setStageOpen(false);
+      if (menu) setMenu(null); else if (membersOpen) setMembersOpen(false); else calls.setStageOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, full, menu, notesOpen, consent]);
-  useEffect(() => { if (!open) { setNotesOpen(false); setFull(false); setMenu(null); } }, [open]);
+  }, [open, membersOpen, menu, notesOpen, consent]);
+  useEffect(() => { if (!open) { setNotesOpen(false); setConsent(false); setMenu(null); } }, [open]);
+  // Preserve the expanded/windowed layout while the call is minimized. Start each new session fullscreen.
+  useEffect(() => { setFull(true); setMembersOpen(false); }, [call.sessionId]);
 
   if (!open) return null;
   const me = socket.id ?? 'me';
@@ -123,17 +124,15 @@ export function CallStage() {
   const strip = tiles.filter(tile => tile.key !== shownKey);
   const count = call.peers.length + 1;
   const columns = count === 1 ? 'grid-cols-1' : count <= 4 ? 'grid-cols-2' : 'grid-cols-3';
-  const latest = call.captionsVisible ? [...call.captions].reverse().find(caption => Date.now() - Date.parse(caption.timestamp) < 12000 || !caption.final) : undefined;
   const raised = tiles.filter(tile => tile.hand);
 
-  const sidePanel = <aside aria-label="Huddle details" className="hidden w-80 shrink-0 flex-col border-l border-[rgb(255_255_255/0.08)] lg:flex">
-    <div role="tablist" className="flex gap-1 border-b border-[rgb(255_255_255/0.08)] px-3 pt-2 text-sm">
-      {([['people', `People · ${count}`], ['captions', 'Transcript']] as const).map(([value, label]) => <UiButton key={value} type="button" role="tab" aria-selected={panel === value}
-        onClick={() => setPanel(value)} className={`-mb-px border-b-2 px-3 py-2 font-medium ${panel === value ? 'border-[var(--brand)]' : 'border-transparent'}`}
-        style={panel === value ? WHITE : MUTED_TEXT}>{label}</UiButton>)}
-    </div>
+  const sidePanel = <aside id="huddle-members" aria-label="Huddle members" className="hive-huddle-members flex min-h-0 flex-col border-l border-white/10 bg-[var(--call-surface)]">
+    <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+      <div><h3 className="text-sm font-semibold">Members</h3><p className="text-xs" style={MUTED_TEXT}>{count} in this huddle</p></div>
+      <UiButton type="button" aria-label="Close members" tooltip="Close members" className="rounded-lg p-2 hover:bg-white/10" onClick={() => setMembersOpen(false)}><Icon name="x" size={16} /></UiButton>
+    </header>
     <div className="min-h-0 flex-1 overflow-y-auto p-3">
-      {panel === 'people' ? <ul className="space-y-1">
+      <ul className="space-y-1">
         {raised.length > 0 && <li className="mb-2 rounded-lg bg-[rgb(52_211_153/0.15)] px-3 py-2 text-xs" style={WHITE}>✋ {raised.map(tile => tile.name).join(', ')} raised a hand</li>}
         {tiles.map(tile => <li key={tile.key} className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
           <Avatar name={tile.name} src={tile.avatarUrl} size={28} />
@@ -143,15 +142,8 @@ export function CallStage() {
           {tile.video && <Icon name="video" size={14} className="opacity-60" />}
           <Icon name={tile.muted ? 'micOff' : 'mic'} size={14} className={tile.muted ? 'text-rose-300' : 'opacity-60'} />
         </li>)}
-      </ul> : !call.captions.length ? <div className="mt-6 text-center text-sm" style={MUTED_TEXT}>
-        <p>{captionsSupported() ? 'Each person must enable their own microphone transcription. Finalized speech is saved as a raw transcript for meeting participants. Use Meeting notes to include your speech in the shared recap.' : 'Speech transcription needs a supported browser or a configured self-hosted speech worker.'}</p>
-        {captionsSupported() && !call.captionsOn && <UiButton type="button" onClick={toggleTranscription}
-          className="mt-3 rounded-lg bg-[var(--brand)] px-3 py-1.5 text-sm font-semibold text-[var(--rail)]">Transcribe my microphone</UiButton>}
-      </div>
-        : <ol className="space-y-2 text-sm">{call.captions.map(caption => <li key={`${caption.userId}:${caption.id}`}>
-          <time className="mr-2 text-xs opacity-60" dateTime={caption.timestamp}>{new Date(caption.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time><span className="font-semibold">{caption.username}: </span><span style={caption.final ? undefined : MUTED_TEXT}>{caption.text}</span></li>)}</ol>}
+      </ul>
     </div>
-    <p className="border-t border-[rgb(255_255_255/0.08)] p-3 text-xs" style={MUTED_TEXT}>Finalized consented speech is saved as a raw transcript for meeting participants. Recognition can miss speech; capture interruptions are disclosed. Only opted-in speech is summarized for this conversation.</p>
   </aside>;
 
   return <><AlertDialog open={consent} onOpenChange={setConsent} title="Enable microphone transcription?" description="Only your consenting microphone is transcribed. If configured, Hive forwards short audio windows to its self-hosted speech worker without saving audio; otherwise browser recognition may use your browser provider. Finalized text is saved for meeting participants. Unsent text can be retained on this device until synchronization. Each person must consent separately." confirmLabel="Enable transcription" onConfirm={() => void calls.toggleTranscription(user?.username ?? 'You')} />
@@ -162,9 +154,9 @@ export function CallStage() {
       ? 'h-full w-full'
       : 'hive-stage rounded-2xl'}`}
     style={WHITE}>
-    <header className="flex items-center gap-3 border-b border-[rgb(255_255_255/0.08)] px-4 py-3">
+    <header className="flex flex-wrap items-center gap-2 border-b border-white/10 px-3 py-3 sm:gap-3 sm:px-4">
       <UiButton type="button" onClick={() => calls.setStageOpen(false)} aria-label={t('huddle.minimise')} tooltip={t('huddle.minimise')}
-        className="rounded-lg p-1.5 hover:bg-[rgb(255_255_255/0.1)]"><Icon name="chevronLeft" size={18} /></UiButton>
+        className="flex shrink-0 items-center gap-1.5 rounded-lg p-2 hover:bg-white/10"><Icon name="chevronLeft" size={18} /><span className="hidden text-xs font-medium sm:inline">Back to chat</span></UiButton>
       <div className="min-w-0">
         <h2 className="truncate text-sm font-semibold">{call.status === 'joining' ? 'Connecting…' : `Huddle in ${call.title}`}</h2>
         <p className="text-xs" style={MUTED_TEXT}>{count === 1 ? '1 person' : t('huddle.people', { count })}</p>
@@ -172,27 +164,29 @@ export function CallStage() {
       {timer && <span className="flex items-center gap-1.5 rounded-full bg-[rgb(255_255_255/0.1)] px-2.5 py-1 text-xs font-semibold"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />{timer}</span>}
       {(call.captionsOn || call.peers.some(peer => peer.captions)) && <span className="hidden items-center gap-1 rounded-full bg-[rgb(52_211_153/0.18)] px-2.5 py-1 text-xs font-semibold text-[var(--call-highlight)] sm:flex"><Icon name="file" size={12} />Transcription active</span>}
       <span className="ml-auto" />
+      <UiButton type="button" role="switch" aria-checked={membersOpen} aria-controls={membersOpen ? 'huddle-members' : undefined} aria-label="Show members" tooltip={membersOpen ? "Hide members" : "Show members"} onClick={() => setMembersOpen(value => !value)}
+        className="hive-members-switch flex shrink-0 items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5 text-xs font-medium hover:bg-white/10">
+        <Icon name="users" size={16} /><span className="hidden sm:inline">Members</span><span aria-hidden className="hive-switch shrink-0" />
+      </UiButton>
       <RoundControl size="sm" icon={full ? 'shrink' : 'expand'} label={full ? t('huddle.exitFullScreen') : t('huddle.fullScreen')} onClick={() => setFull(value => !value)} />
     </header>
     <div className="px-4"><OutgoingHuddleStatus channelId={call.channelId} /></div>
 
     {call.disclosure && <p role="status" className="border-b border-white/10 px-4 py-2 text-xs">{call.disclosure}</p>}
-    <div className="flex min-h-0 flex-1">
+    <div className="relative flex min-h-0 flex-1 overflow-hidden">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-3">
         {stage ? <div className="relative min-h-0 flex-1">
           <TileView tile={stage} big />
-          {latest && <p className="absolute bottom-4 left-1/2 max-w-[80%] -translate-x-1/2 rounded-lg bg-[rgb(0_0_0/0.7)] px-3 py-1.5 text-sm">{latest.username}: {latest.text}</p>}
         </div> : <div className="relative min-h-0 flex-1">
           <div className={`grid h-full gap-3 overflow-auto ${count === 1 ? 'grid-rows-1' : 'content-center'} ${columns} ${count === 1 ? 'mx-auto w-full' : ''}`}>
             {tiles.map(tile => <TileView key={tile.key} big={count === 1} tile={tile} reactions={reactionsFor(tile.key)} />)}
           </div>
-          {latest && <p className="absolute bottom-3 left-1/2 max-w-[80%] -translate-x-1/2 rounded-lg bg-[rgb(0_0_0/0.7)] px-3 py-1.5 text-sm">{latest.username}: {latest.text}</p>}
         </div>}
-        {stage && strip.length > 0 && <div className="flex h-28 shrink-0 gap-2 overflow-x-auto [&>figure]:w-48 [&>figure]:shrink-0">
+        {stage && membersOpen && strip.length > 0 && <div className="flex h-28 shrink-0 gap-2 overflow-x-auto [&>figure]:w-48 [&>figure]:shrink-0">
           {strip.map(tile => <TileView key={tile.key} tile={tile} reactions={reactionsFor(tile.key)} />)}
         </div>}
       </div>
-      {full && sidePanel}
+      {membersOpen && sidePanel}
     </div>
 
     <p role="status" className="px-4 py-1 text-xs" style={MUTED_TEXT}>{call.sharingNotes ? (call.captionsOn ? 'AI meeting notes · Your speech is included' : 'AI meeting notes · Your capture is stopped') : call.captionsOn ? `Microphone transcription · ${call.captureState}` : 'Meeting notes are shared after the huddle. Opt in to include your speech.'}</p>
@@ -203,7 +197,6 @@ export function CallStage() {
       {canShare && <RoundControl caption="Share" icon="screen" label={call.screen ? t('huddle.stopShare') : t('huddle.share')} active={call.screen} onClick={() => void calls.toggleScreen()} />}
       <div className="shrink-0"><RoundControl caption="Raise hand" icon="hand" label={call.hand ? 'Lower your hand' : 'Raise your hand'} active={call.hand} onClick={() => calls.toggleHand()} /></div>
       <RoundControl caption="React" icon="smile" label="Send a reaction" active={menu === 'react'} onClick={() => setMenu(value => value === 'react' ? null : 'react')} />
-      <div className="shrink-0"><RoundControl caption="Captions" icon="captions" label={call.captionsVisible ? 'Hide captions' : 'Show captions'} active={call.captionsVisible} onClick={toggleCaptions} /></div>
       {user && call.sessionId && <RoundControl caption="Meeting notes" icon="file" label="Meeting notes" active={notesOpen || !!call.sharingNotes && call.captionsOn} onClick={() => { setMenu(null); setNotesOpen(true); }} />}
       <RoundControl caption="Audio" icon="settings" label="Audio settings" active={menu === 'settings'} onClick={() => setMenu(value => value === 'settings' ? null : 'settings')} />
       <div className="ml-2 flex w-16 flex-col items-center gap-1 sm:ml-4">

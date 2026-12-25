@@ -651,3 +651,21 @@ body {
   .ui-dialog.hive-preflight[data-state=open] { animation:hive-sheet-in .24s cubic-bezier(.2,.8,.2,1); }
   @keyframes hive-sheet-in { from { transform:translateY(100%); } }
 }
+
+
+/* A Huddle stays connected even when the stage is dismissed. Keep its restore
+   action available in Focus and mobile views that hide the workspace sidebar. */
+.hive-huddle-resume { display:none; flex-shrink:0; color:#f5f7fa; background:var(--call-surface); padding:3px 10px; }
+.hive-huddle-resume > button { width:100%; }
+@media (min-width:760px) {
+  .hive-home:has(.home-content-shell[data-focus=true]) .hive-huddle-resume { display:block; }
+}
+@media (max-width:759px) {
+  .hive-home:not([data-mobile-screen=home]) .hive-huddle-resume { display:block; }
+}
+.hive-huddle-members { width:min(292px,45%); flex-shrink:0; }
+.hive-members-switch[aria-checked=true] .hive-switch { background:#008764; }
+.hive-members-switch[aria-checked=true] .hive-switch::before { transform:translateX(14px); }
+@media (max-width:759px) {
+  .hive-huddle-members { position:absolute; inset:0 0 0 auto; width:min(292px,90%); z-index:2; box-shadow:-10px 0 30px #0005; }
+}

@@ -14,6 +14,7 @@ import { OPEN_SEARCH } from '../search/search-palette';
 import { StatusDialog } from '../status-dialog';
 import { SpaceIcon, SpaceTiles } from './space-tiles';
 import { SpaceSwitcher } from './space-switcher';
+import { HuddleResume } from '../call/call-bar';
 import './focus-mode.css';
 
 function useTheme() {
@@ -240,6 +241,7 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
       </div>
       <div className="mobile-compose">{createMenu(<UiButton type="button" aria-label="Create" className="rail-control"><Icon name="edit" /></UiButton>)}</div>
     </header>
+    <HuddleResume />
     <div data-focus={focusMode} className="home-content-shell flex min-h-0 min-w-0 flex-1 overflow-hidden">
     <div className={`rail-switcher-width ${switcherOpen ? 'rail-switcher-width-open' : ''}`} aria-hidden={!switcherOpen} inert={!switcherOpen}>
       <nav aria-label="Spaces" className="on-dark space-switcher-strip" onKeyDown={arrows}>
