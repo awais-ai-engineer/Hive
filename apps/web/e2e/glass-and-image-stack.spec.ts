@@ -16,14 +16,18 @@ test('liquid glass indicator tracks desktop and keyboard tab switches with elast
   const tabs=page.getByRole('tablist',{name:'Channel views'});
   const lens=tabs.locator('.hive-tab-glass');
   await expect(lens).toBeVisible();
-  expect(await lens.evaluate(e=>getComputedStyle(e).borderRadius)).toBe('999px');
+  expect(await lens.evaluate(e=>getComputedStyle(e).borderRadius)).toBe('14px');
   const indicator=tabs.locator('.hive-tab-indicator'); const start=await indicator.boundingBox();
   const posts=tabs.getByRole('tab',{name:'Posts'});await posts.click();
   await expect(posts).toHaveAttribute('aria-selected','true');
   expect(await lens.evaluate(e=>e.getAnimations().length)).toBeGreaterThan(0);
+  await expect.poll(()=>indicator.evaluate(e=>e.getAnimations().some(a=>{const frames=(a.effect as KeyframeEffect)?.getKeyframes();return frames && frames.length>2 && Math.max(...frames.map(f=>Number.parseFloat(String(f.width))))>Math.max(Number.parseFloat(String(frames[0].width)),Number.parseFloat(String(frames.at(-1)?.width)))+8}))).toBeTruthy();
   await expect.poll(async()=>Math.abs((await indicator.boundingBox())!.x-(await posts.boundingBox())!.x)).toBeLessThan(1);
   expect((await indicator.boundingBox())!.x).toBeGreaterThan(start!.x);
-  await posts.press('ArrowRight');await expect(tabs.getByRole('tab',{name:'Docs'})).toHaveAttribute('aria-selected','true');
+  await posts.press('ArrowRight');const docs=tabs.getByRole('tab',{name:'Docs'});await expect(docs).toHaveAttribute('aria-selected','true');
+  // Retarget while in motion; the indicator must settle on the most recent tab.
+  await docs.press('ArrowRight');const tasks=tabs.getByRole('tab',{name:'Tasks'});await expect(tasks).toHaveAttribute('aria-selected','true');
+  await expect.poll(async()=>Math.abs((await indicator.boundingBox())!.x-(await tasks.boundingBox())!.x)).toBeLessThan(1);
   await page.emulateMedia({reducedMotion:'reduce'});
   await tabs.getByRole('tab',{name:'Messages'}).click();await expect(tabs.getByRole('tab',{name:'Messages'})).toHaveAttribute('aria-selected','true');
   expect(await indicator.evaluate(e=>getComputedStyle(e).transitionDuration)).toBe('0s');

@@ -475,7 +475,7 @@ body {
   pointer-events: none; opacity: var(--tab-visible, 0);
 }
 .conversation-heading .hive-tab-glass {
-  display: block; position: relative; width: 100%; height: 100%; border-radius: 999px;
+  display: block; position: relative; width: 100%; height: 100%; border-radius: 14px; overflow: hidden;
   background: linear-gradient(150deg, rgb(255 255 255 / .85), rgb(229 236 242 / .50) 49%, rgb(214 226 235 / .38) 75%, rgb(255 255 255 / .72));
   border: 1px solid rgb(255 255 255 / .94);
   box-shadow: inset 0 1px 1px rgb(255 255 255 / .96), inset 0 -1px 2px rgb(105 132 149 / .14), 0 2px 3px rgb(30 52 67 / .12), 0 5px 12px rgb(30 52 67 / .09);
@@ -487,6 +487,11 @@ body {
   content: ''; position: absolute; inset: 0; border-radius: inherit;
   background: linear-gradient(115deg, rgb(255 255 255 / .7), transparent 23%, transparent 73%, rgb(255 255 255 / .58));
   pointer-events: none;
+}
+.conversation-heading .hive-tab-reflection {
+  position: absolute; inset: 0; opacity: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 27%, rgb(255 255 255 / .12) 38%, rgb(255 255 255 / .9) 49%, rgb(198 224 240 / .28) 56%, transparent 72%);
+  mix-blend-mode: screen;
 }
 .conversation-heading .hive-tab-glass::after {
   content: ''; position: absolute; inset: 1px; border-radius: inherit;
@@ -502,7 +507,7 @@ body {
 .dark .conversation-heading .hive-tab-glass::after { opacity: .5; }
 .conversation-heading .hive-tab-scroll [role=tab] {
   position: relative; z-index: 1; flex-shrink: 0; height: 36px; min-width: 0;
-  gap: 7px; padding: 0 12px; border: 0; border-radius: 999px;
+  gap: 7px; padding: 0 12px; border: 0; border-radius: 14px;
   white-space: nowrap; color: var(--muted);
 }
 .conversation-heading .hive-tab-scroll [role=tab]:hover:not([aria-selected=true]) { background: var(--surface-2); }
@@ -544,7 +549,7 @@ body {
   .hive-home button:is(:hover,:focus-visible) > svg[data-hive-icon=more] circle:nth-child(2) { animation-delay: .06s; }
   .hive-home button:is(:hover,:focus-visible) > svg[data-hive-icon=more] circle:nth-child(3) { animation-delay: .12s; }
   .hive-home button[aria-pressed=true] > svg[data-hive-icon=star] { animation: hive-star-in .32s cubic-bezier(.2,.8,.2,1) both; }
-  .hive-tab-indicator { transition: transform .37s cubic-bezier(.22,.85,.22,1), width .37s cubic-bezier(.22,.85,.22,1), opacity .18s ease; }
+  .hive-tab-indicator { transition: opacity .12s ease; }
   @keyframes hive-dot-wave { 50% { transform: translateY(-4px); } }
   @keyframes hive-bell { 25% { transform: rotate(-13deg); } 65% { transform: rotate(10deg); } 100% { transform: none; } }
   @keyframes hive-star-in { 0% { transform: scale(.75); } 65% { transform: scale(1.17); } 100% { transform: none; } }
