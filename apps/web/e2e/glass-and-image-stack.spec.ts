@@ -6,6 +6,7 @@ async function prepare(page: import('@playwright/test').Page) {
   const base={channel_id:'studio-channel',parent_id:null,author:{id:'maya',username:'Maya',avatar_url:null},client_msg_id:null,created_at:'2026-12-25T04:00:00Z',edited_at:null,deleted:false,reply_count:0,reactions:[],body:'Design concepts for review.'};
   const image=(n:number)=>({kind:'image',id:`image-${n}`,url:`http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || '3000'}/avatars/space-${n}.svg`,filename:`concept-${n}.svg`,content_type:'image/svg+xml',size:100});
   await page.route('**/api/channels/studio-channel/messages',r=>r.fulfill({json:{items:[{...base,id:'m1',attachments:[image(1),image(2),image(3),{...image(4),viewOnce:true,viewState:'unopened',url:''}]},{...base,id:'m2',created_at:'2026-12-25T04:03:00Z',body:'Single image',attachments:[image(5)]}],has_more:false}}));
+  await page.route('**/api/channels/studio-channel/messages/visibility**',r=>r.fulfill({json:{hiddenIds:[]}}));
   await page.route('**/api/channels/studio-channel/draft**',r=>r.fulfill({json:null}));
   await page.goto('/home?s=studio&c=studio-channel');
 }
@@ -26,6 +27,7 @@ test('liquid glass indicator tracks desktop and keyboard tab switches with elast
   await page.emulateMedia({reducedMotion:'reduce'});
   await tabs.getByRole('tab',{name:'Messages'}).click();await expect(tabs.getByRole('tab',{name:'Messages'})).toHaveAttribute('aria-selected','true');
   expect(await indicator.evaluate(e=>getComputedStyle(e).transitionDuration)).toBe('0s');
+  await expect(page.getByRole('button',{name:'Open 3 images'})).toBeVisible();
 });
 
 test('stack displays ordinary images only; gallery keyboard, touch targets and single image remain usable',async({page})=>{
