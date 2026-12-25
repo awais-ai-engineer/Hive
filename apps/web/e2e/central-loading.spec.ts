@@ -109,6 +109,8 @@ test('Opening Hive is centered in the entire viewport while auth is pending', as
       const box=(await opening.boundingBox())!;
       expect(Math.abs(box.x+box.width/2-viewport.width/2)).toBeLessThan(2);
       expect(Math.abs(box.y+box.height/2-viewport.height/2)).toBeLessThan(2);
+      await expect(opening.locator('.ui-spinner')).toHaveCSS('background-image', /icon\.svg/);
+      await page.screenshot({path:'../../output/playwright/blue-opening'+viewport.width+'.png',animations:'disabled',style:'nextjs-portal{display:none}'});
       const spinner=(await opening.locator('.ui-spinner').boundingBox())!;
       expect(Math.abs(spinner.x+spinner.width/2-viewport.width/2)).toBeLessThan(2);
       expect(Math.abs(spinner.y+spinner.height/2-viewport.height/2)).toBeLessThan(25);

@@ -123,8 +123,8 @@ test('390px mobile sheet switches spaces and the five-tab bar includes More', as
   await page.goto('/home');
   await expect(page.locator('.rail-shell')).toBeHidden();
   await expect(page.locator('.rail-switcher-width')).toBeHidden();
-  await expect(page.locator('.rail-mobile-trigger .hive-wordmark')).toHaveText('hive');
-  await expect(page.locator('.rail-mobile-trigger .workspace-mark')).toBeVisible();
+  await expect(page.locator('.rail-mobile-trigger')).toHaveText('Studio Team');
+  await expect(page.locator('.rail-mobile-trigger img')).toHaveCount(0);
   await page.getByRole('button', { name: 'Current space: Studio Team' }).click();
   const sheet = page.getByRole('dialog', { name: 'Your spaces' });
   await expect(sheet).toBeVisible();
