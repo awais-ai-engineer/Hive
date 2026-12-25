@@ -9,13 +9,13 @@ import { Tooltip } from './tooltip';
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   /** Visual emphasis and control size. */
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger'; size?: 'sm' | 'md' | 'lg'; loading?: boolean; tooltip?: ReactNode;
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger'; size?: 'sm' | 'md' | 'lg'; loading?: boolean; tooltip?: ReactNode; tooltipSide?: 'top' | 'right' | 'bottom' | 'left'; tooltipOffset?: number;
 } & ({ iconOnly: true; 'aria-label': string } | { iconOnly?: false });
 
 /** Themed action with a busy state and an optional focus/hover tooltip. */
-export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ variant = 'ghost', size = 'md', loading, tooltip, title, iconOnly, children, className = '', disabled, ...props }, ref) {
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ variant = 'ghost', size = 'md', loading, tooltip, tooltipSide = 'bottom', tooltipOffset, title, iconOnly, children, className = '', disabled, ...props }, ref) {
   const button = <button ref={ref} className={`ui-button ${className}`} data-variant={variant} data-size={size} data-icon-only={iconOnly || undefined} aria-busy={loading || undefined} disabled={disabled || loading} {...props}>{loading && <span aria-hidden className="ui-spinner" />}{children}</button>;
-  return tooltip || title ? <Tooltip content={tooltip || title}>{button}</Tooltip> : button;
+  return tooltip || title ? <Tooltip content={tooltip || title} side={tooltipSide} sideOffset={tooltipOffset}>{button}</Tooltip> : button;
 });
 
 type FieldProps = { /** Optional field text; existing wrapping labels also work. */ label?: ReactNode; helpText?: string; error?: string; leadingIcon?: ReactNode };

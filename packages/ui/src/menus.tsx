@@ -16,14 +16,14 @@ function MenuLabel({ item }: { item: MenuAction }) {
   </span>;
 }
 
-export const DropdownMenu = forwardRef<ComponentRef<typeof Dropdown.Content>, { trigger: ReactNode; items: MenuAction[]; label: string; header?: ReactNode; triggerTooltip?: ReactNode; className?: string }>(function DropdownMenu({ trigger, items, label, header, triggerTooltip, className = '' }, ref) {
+export const DropdownMenu = forwardRef<ComponentRef<typeof Dropdown.Content>, { trigger: ReactNode; items: MenuAction[]; label: string; header?: ReactNode; triggerTooltip?: ReactNode; triggerTooltipSide?: 'top' | 'right' | 'bottom' | 'left'; className?: string }>(function DropdownMenu({ trigger, items, label, header, triggerTooltip, triggerTooltipSide = 'bottom', className = '' }, ref) {
   const renderItem = (item: MenuAction, index: number) => item.separator
     ? <Dropdown.Separator key={index} className="ui-separator" />
     : item.children
       ? <Dropdown.Sub key={index}><Dropdown.SubTrigger disabled={item.disabled} data-danger={item.danger} aria-label={item.label} className="ui-menu-item"><MenuLabel item={item} /><Chevron right /></Dropdown.SubTrigger><Dropdown.Portal><Dropdown.SubContent sideOffset={6} className="ui-menu">{item.children.map(renderItem)}</Dropdown.SubContent></Dropdown.Portal></Dropdown.Sub>
       : <Dropdown.Item key={index} disabled={item.disabled} onSelect={() => item.onSelect?.()} data-danger={item.danger} aria-label={item.label} className="ui-menu-item"><MenuLabel item={item} /></Dropdown.Item>;
   const triggerElement = <Dropdown.Trigger asChild>{trigger}</Dropdown.Trigger>;
-  return <Dropdown.Root>{triggerTooltip ? <Tooltip content={triggerTooltip}>{triggerElement}</Tooltip> : triggerElement}<Dropdown.Portal><Dropdown.Content ref={ref} aria-label={label} sideOffset={7} collisionPadding={10} className={`ui-menu ${className}`}>{header && <Dropdown.Label className="ui-menu-header">{header}</Dropdown.Label>}{items.map(renderItem)}</Dropdown.Content></Dropdown.Portal></Dropdown.Root>;
+  return <Dropdown.Root>{triggerTooltip ? <Tooltip content={triggerTooltip} side={triggerTooltipSide}>{triggerElement}</Tooltip> : triggerElement}<Dropdown.Portal><Dropdown.Content ref={ref} aria-label={label} sideOffset={7} collisionPadding={10} className={`ui-menu ${className}`}>{header && <Dropdown.Label className="ui-menu-header">{header}</Dropdown.Label>}{items.map(renderItem)}</Dropdown.Content></Dropdown.Portal></Dropdown.Root>;
 });
 /** Pointer right-click and keyboard context menu using the same action model. */
 export const ContextMenu = forwardRef<ComponentRef<typeof Context.Content>, { children: ReactNode; items: MenuAction[]; label: string; className?: string; disabled?: boolean }>(function ContextMenu({ children, items, label, className = '', disabled }, ref) {

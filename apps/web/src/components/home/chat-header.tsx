@@ -7,7 +7,7 @@ import { LiveHuddleBanner } from '../call/live-huddle-banner';
 import { OPEN_SEARCH } from '../search/search-palette';
 import { useT } from '../../lib/i18n';
 import Link from 'next/link';
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { conversationTitle, type Conversation } from '../../lib/dms';
 import { apiData, type Channel, type Member, type Space } from '../../lib/spaces';
 import { LEVEL_LABELS, type NotifyLevel } from '../../lib/sidebar';
@@ -17,7 +17,8 @@ import { ChannelMembers } from './channel-members';
 import { HuddleButton } from '../call/huddle-button';
 import { PopupMenu } from './popup-menu';
 import { Avatar } from '../ui/avatar';
-import { Icon, type IconName } from '../ui/icons';
+import { Icon } from '../ui/icons';
+import { LiquidShifter } from '../ui/liquid-shifter';
 import { CatchUp } from '../ai/catch-up';
 import { TranslateAllToggle } from '../ai/translate';
 import { TimerBanner, TimerButton } from './disappearing';
@@ -71,103 +72,6 @@ function Controls({ starred, onStar, level = 'all', onLevel }: Pick<Props, 'star
   </div>;
 }
 
-/** Sliding frosted-glass shifter with roving keyboard focus. Native scroll keeps mobile tabs usable. */
-function ConversationTabs({ label, current, items, onTab }: {
-  label: string; current: ChatTab; items: { value: ChatTab; icon: IconName; label: string }[]; onTab: (value: ChatTab) => void;
-}) {
-  const list = useRef<HTMLDivElement>(null);
-  const indicator = useRef<HTMLSpanElement>(null);
-  const glass = useRef<HTMLSpanElement>(null);
-  const reflection = useRef<HTMLSpanElement>(null);
-  const previousTab = useRef<ChatTab | null>(null);
-  const targetGeometry = useRef<{ left: number; width: number } | null>(null);
-  useLayoutEffect(() => {
-    const root = list.current;
-    const pill = indicator.current;
-    if (!root || !pill) return;
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const stop = () => [pill, glass.current, reflection.current].forEach(element => element?.getAnimations().forEach(animation => animation.cancel()));
-    const measure = (animate: boolean) => {
-      const active = root.querySelector<HTMLButtonElement>('[aria-selected="true"]');
-      if (!active) { stop(); root.style.setProperty('--tab-visible', '0'); return; }
-      const next = { left: active.offsetLeft, width: active.offsetWidth };
-      if (targetGeometry.current?.left === next.left && targetGeometry.current.width === next.width) return;
-      // Sample the currently visible lens before cancelling, so a rapid retarget never snaps.
-      const oldBox = pill.getBoundingClientRect();
-      const old = { left: oldBox.left - root.getBoundingClientRect().left + root.scrollLeft, width: oldBox.width };
-      const hadTarget = targetGeometry.current !== null;
-      stop();
-      targetGeometry.current = next;
-      root.style.setProperty('--tab-left', `${next.left}px`);
-      root.style.setProperty('--tab-width', `${next.width}px`);
-      root.style.setProperty('--tab-visible', '1');
-      if (!hadTarget || !animate || motion.matches || old.width < 1) return;
-      const distance = next.left + next.width / 2 - (old.left + old.width / 2);
-      if (Math.abs(distance) < 1 && Math.abs(old.width - next.width) < 1) return;
-      const direction = distance < 0 ? -1 : 1;
-      const travel = Math.abs(distance);
-      const stretch = Math.min(38, Math.max(12, travel * .28));
-      const interpolate = (a: number, b: number, t: number) => a + (b - a) * t;
-      const geometry = (progress: number, extra: number) => {
-        // The leading edge accelerates first; the tail catches up into the final shape.
-        const width = interpolate(old.width, next.width, progress) + extra;
-        const center = interpolate(old.left + old.width / 2, next.left + next.width / 2, progress) + direction * extra * .16;
-        const left = Math.max(0, Math.min(root.scrollWidth - width, center - width / 2));
-        return { transform: `translateX(${left}px)`, width: `${width}px` };
-      };
-      const options = { duration: 520, easing: 'cubic-bezier(.18,.68,.25,1)' };
-      pill.animate([
-        { transform: `translateX(${old.left}px)`, width: `${old.width}px`, offset: 0 },
-        { ...geometry(.32, stretch), offset: .30 },
-        { ...geometry(.88, stretch * .65), offset: .62 },
-        { ...geometry(1, 0), offset: .86 },
-        { transform: `translateX(${next.left}px)`, width: `${next.width}px`, offset: 1 },
-      ], options);
-      glass.current?.animate([
-        { transform: 'scaleY(1)', offset: 0 },
-        { transform: 'scaleY(.84)', offset: .30 },
-        { transform: 'scaleY(.94)', offset: .62 },
-        { transform: 'scaleY(1.035)', offset: .86 },
-        { transform: 'scaleY(1)', offset: 1 },
-      ], options);
-      reflection.current?.animate([
-        { transform: `translateX(${-direction * 75}%)`, opacity: .15 },
-        { opacity: .85, offset: .36 },
-        { transform: `translateX(${direction * 85}%)`, opacity: 0 },
-      ], options);
-    };
-    measure(previousTab.current !== null && previousTab.current !== current);
-    previousTab.current = current;
-    const observer = new ResizeObserver(() => measure(false));
-    observer.observe(root);
-    root.querySelectorAll('[role=tab]').forEach(item => observer.observe(item));
-    const onMotion = () => { if (motion.matches) stop(); };
-    motion.addEventListener('change', onMotion);
-    return () => { observer.disconnect(); motion.removeEventListener('change', onMotion); };
-  }, [current, items.length]);
-  function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    let next: number;
-    if (event.key === 'ArrowRight') next = (index + 1) % items.length;
-    else if (event.key === 'ArrowLeft') next = (index + items.length - 1) % items.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = items.length - 1;
-    else return;
-    event.preventDefault();
-    onTab(items[next].value);
-    const target = list.current?.querySelectorAll<HTMLButtonElement>('[role=tab]')[next];
-    target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }
-  return <div ref={list} role="tablist" aria-label={label} className="hive-tab-scroll">
-    <span ref={indicator} aria-hidden className="hive-tab-indicator"><span ref={glass} className="hive-tab-glass"><span ref={reflection} className="hive-tab-reflection" /></span></span>
-    {items.map((item, index) => <UiButton key={item.value} type="button" role="tab" aria-selected={current === item.value}
-      tabIndex={current === item.value ? 0 : -1} onKeyDown={event => navigate(event, index)} onClick={() => onTab(item.value)}
-      className="flex items-center gap-2 text-sm font-medium">
-      <Icon name={item.icon} size={16} className="hidden sm:block" />{item.label}
-    </UiButton>)}
-  </div>;
-}
-
 /** Top of the main area: what is open, who is in it, and the Messages/Posts tabs for space channels. */
 export function ChatHeader({ onHome, title, channel, space, conversation, tab = 'messages', onTab, onLeft, onTimerChanged, onError, ...controls }: Props) {
   const { t } = useT();
@@ -212,7 +116,7 @@ export function ChatHeader({ onHome, title, channel, space, conversation, tab = 
         <Stack people={conversation.participants} total={conversation.participants.length} />
       </div>
     </div>
-      {onTab && <ConversationTabs label="Conversation views" current={tab} onTab={onTab} items={[
+      {onTab && <LiquidShifter<ChatTab> label="Conversation views" current={tab} onTab={onTab} items={[
         { value: 'messages', icon: 'message', label: t('tabs.messages') },
         { value: 'docs', icon: 'file', label: t('tabs.docs') },
         { value: 'todos', icon: 'checkSquare', label: t('tabs.todos') },
@@ -250,7 +154,7 @@ export function ChatHeader({ onHome, title, channel, space, conversation, tab = 
           <Stack people={members.map(member => member.user)} total={space.member_count} href={`/s/${space.slug}/members`} />
         </div>
       </div>
-      {onTab && channel.type !== 'voice' && <ConversationTabs label="Channel views" current={tab} onTab={onTab} items={[
+      {onTab && channel.type !== 'voice' && <LiquidShifter<ChatTab> label="Channel views" current={tab} onTab={onTab} items={[
         { value: 'messages', icon: 'message', label: t('tabs.messages') },
         { value: 'posts', icon: 'layers', label: t('tabs.posts') },
         { value: 'docs', icon: 'file', label: t('tabs.docs') },

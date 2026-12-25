@@ -33,7 +33,7 @@ const paths: Record<string, string> = {
   chevronDown: 'm6 9 6 6 6-6',
   chevronRight: 'm9 18 6-6-6-6',
   message: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z',
-  sectionAdd: 'M3 5h18v14H3ZM3 10h18M12 12v5m-2.5-2.5h5',
+  sectionAdd: 'M4.5 4.5h10a2 2 0 0 1 2 2v2H4.5a2 2 0 0 1 0-4ZM4.5 13h7a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2Z',
   layers: 'm12 2 10 5-10 5L2 7Zm-10 10 10 5 10-5M2 17l10 5 10-5',
   home: 'm3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM9 22V12h6v10',
   compass: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm4.2-14.2-2.1 6.3-6.3 2.1 2.1-6.3Z',
@@ -93,7 +93,7 @@ export function Icon({ name, size = 18, ...props }: { name: IconName; size?: num
   return <svg aria-hidden data-hive-icon={name} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
     strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}
     style={{ flexShrink: 0, aspectRatio: '1 / 1', ...props.style }}>
-    {name === 'more' ? <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></> : <path d={paths[name]} />}
+    {name === 'sectionAdd' ? <><path d={paths.sectionAdd}/><path className="section-add-mark" d="M19 12v8m-4-4h8"/></> : name === 'more' ? <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></> : <path d={paths[name]} />}
   </svg>;
 }
 

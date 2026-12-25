@@ -65,7 +65,7 @@ function NavItem({ icon, label, active, count, onClick, href }: {
 }) {
   const body = <><Icon name={icon} size={17} className="shrink-0 opacity-80" /><span className="truncate">{label}</span><Count value={count ?? 0} /></>;
   const style = `hive-sidebar-shortcut flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left justify-start text-[14px] transition ${active ? 'hive-sidebar-selected font-semibold' : 'text-white/80 hover:bg-white/10 hover:text-white'}`;
-  return <li>{href ? <Link href={href} className={style}>{body}</Link> : <UiButton type="button" tooltip={count ? `${label} · ${count} unread` : label} onClick={onClick} className={style} aria-current={active ? 'page' : undefined}>{body}</UiButton>}</li>;
+  return <li>{href ? <Link href={href} className={style}>{body}</Link> : <UiButton type="button" tooltipSide="right" tooltip={count ? `${label} · ${count} unread` : label} onClick={onClick} className={style} aria-current={active ? 'page' : undefined}>{body}</UiButton>}</li>;
 }
 
 const hint = (text: string) => <li className="px-2.5 py-0.5 text-xs text-white/50">{text}</li>;
@@ -188,7 +188,7 @@ export function Sidebar(props: Props) {
     return <li key={entry.id} onContextMenu={event => { event.preventDefault(); openMenu({ x: event.clientX, y: event.clientY }, `Actions for ${entry.label}`, entryMenu(entry)); }}
       className={`group flex items-center rounded-lg transition ${active ? 'hive-sidebar-selected font-semibold' : 'hover:bg-white/[0.06]'} ${quiet && !active ? 'opacity-60' : ''}`}>
       <UiButton type="button" onClick={() => { props.onOpen(entry.id); if (entry.channel?.type === 'voice') void calls.join(entry.id, entry.label); }} aria-current={active ? 'page' : undefined}
-        tooltip={quiet ? `${entry.label} · Notifications: ${LEVEL_LABELS[level]}` : entry.unread ? `${entry.label} · ${entry.unread} unread` : entry.label}
+        tooltipSide="right" tooltipOffset={36} tooltip={quiet ? `${entry.label} · Notifications: ${LEVEL_LABELS[level]}` : entry.unread ? `${entry.label} · ${entry.unread} unread` : entry.label}
         className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left justify-start text-[14px] ${active ? '' : entry.unread && !quiet ? 'font-semibold text-white' : 'text-white/75 hover:text-white'}`}>
         {entry.kind === 'channel' && <Icon name={entry.channel?.type === 'voice' ? 'volume' : entry.channel?.is_private ? 'lock' : 'hash'} size={16} className="shrink-0 opacity-70" />}
         {entry.kind === 'group' && <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white/15 text-[11px] font-semibold">{(entry.conversation?.participants.length ?? 0) + 1}</span>}
@@ -202,7 +202,7 @@ export function Sidebar(props: Props) {
         {drafts.has(entry.id) && !active && <Icon name="edit" size={13} aria-label="Unsent draft" className="ml-auto shrink-0 opacity-70" />}
         <Count value={active ? 0 : entry.unread} />
       </UiButton>
-      <UiButton type="button" aria-label={`More actions for ${entry.label}`} aria-haspopup="menu" tooltip="Star, move to a section, or change notifications"
+      <UiButton type="button" aria-label={`More actions for ${entry.label}`} aria-haspopup="menu" tooltip="Star, move to a section, or change notifications" tooltipSide="right"
         onClick={event => openMenu(below(event), `Actions for ${entry.label}`, entryMenu(entry))}
         className="mr-1 shrink-0 rounded p-1 text-white/60 hover:bg-white/10 hover:text-white focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
         <Icon name="more" size={15} />
@@ -223,8 +223,8 @@ export function Sidebar(props: Props) {
       {add && <UiButton type="button" onClick={add} aria-haspopup={key === 'channels' ? 'menu' : undefined} aria-label={addLabel} tooltip={addLabel} className="rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white"><Icon name={key === 'channels' ? 'more' : 'edit'} size={16} /></UiButton>}
     </div>;
   const quickAction = (label: string, onClick: (event: ReactMouseEvent<HTMLElement>) => void) =>
-    <li><UiButton type="button" onClick={onClick} tooltip="Create a personal sidebar section" className="hive-sidebar-new-section flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left justify-start text-[13px] text-white/80 hover:bg-white/10 hover:text-white">
-      <Icon name="sectionAdd" size={17} className="shrink-0" /><span className="truncate">{label}</span></UiButton></li>;
+    <li><UiButton type="button" onClick={onClick} tooltip="Create a personal sidebar section" tooltipSide="right" className="hive-sidebar-new-section flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left justify-start text-[13px] text-white/80 hover:bg-white/10 hover:text-white">
+      <Icon name="sectionAdd" size={20} className="shrink-0" /><span className="truncate">{label}</span></UiButton></li>;
 
   return <nav aria-label="Conversations" className="on-sidebar flex h-full min-h-0 flex-col border-r border-[var(--border)] bg-[var(--sidebar)] px-3 pb-3">
     <div className="space-sidebar-heading">
