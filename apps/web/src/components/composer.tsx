@@ -97,7 +97,11 @@ export function Composer({ channelUploads, preview = false, onSchedule, channelI
     return () => clearTimeout(timer);
   }, [body, owner, channelId, parentId, reason, ready]);
   function stopTyping() { if (idle.current) clearTimeout(idle.current); idle.current = null; if (sendTyping && lastTyping.current && socket.connected) socket.emit('typing:stop', { channelId }); lastTyping.current = 0; }
-  useEffect(() => stopTyping, [channelId]);
+  useEffect(() => {
+    const reset = () => { if (idle.current) clearTimeout(idle.current); idle.current = null; lastTyping.current = 0; };
+    socket.on('disconnect', reset);
+    return () => { socket.off('disconnect', reset); stopTyping(); };
+  }, [channelId, owner, sendTyping]);
   function rememberCaret() {
     const current = window.getSelection();
     if (box.current && current?.rangeCount && box.current.contains(current.anchorNode)) lastRange.current = current.getRangeAt(0).cloneRange();
@@ -124,7 +128,7 @@ export function Composer({ channelUploads, preview = false, onSchedule, channelI
   }
   function change(value: string) {
     setBody(value); setNotice(''); setDismissed('');
-    if (!sendTyping) return;
+    if (!sendTyping || !owner || reason || textBlocked || !value.trim()) { stopTyping(); return; }
     if (socket.connected && Date.now()-lastTyping.current >= 3000) { socket.emit('typing:start', { channelId }); lastTyping.current = Date.now(); }
     if (idle.current) clearTimeout(idle.current); idle.current = setTimeout(stopTyping, 4000);
   }

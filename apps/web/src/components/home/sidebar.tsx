@@ -15,6 +15,7 @@ import { useDraftChannels } from '../../lib/composer-drafts';
 import { Avatar } from '../ui/avatar';
 import { Icon, type IconName } from '../ui/icons';
 import { StatusMark } from '../ui/status-mark';
+import { presenceStatus, presenceLabel } from '../../lib/status';
 import { CallBar } from '../call/call-bar';
 import { HuddlesSection } from './sidebar-extras';
 import { calls } from '../../lib/call';
@@ -188,6 +189,7 @@ export function Sidebar(props: Props) {
     const level = data.prefs[entry.id] ?? 'all';
     const quiet = level !== 'all';
     const person = entry.conversation?.participants[0];
+    const presence = person ? presenceStatus(person) : 'offline';
     return <li key={entry.id} onContextMenu={event => { event.preventDefault(); openMenu({ x: event.clientX, y: event.clientY }, `Actions for ${entry.label}`, entryMenu(entry)); }}
       className={`group flex items-center rounded-lg transition ${active ? 'hive-sidebar-selected font-semibold' : 'hover:bg-white/[0.06]'} ${quiet && !active ? 'opacity-60' : ''}`}>
       <UiButton type="button" onClick={() => { setFilter(''); props.onOpen(entry.id); if (entry.channel?.type === 'voice') void calls.join(entry.id, entry.label); }} aria-current={active ? 'page' : undefined}
@@ -195,9 +197,10 @@ export function Sidebar(props: Props) {
         className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left justify-start text-[14px] ${active ? '' : entry.unread && !quiet ? 'font-semibold text-white' : 'text-white/75 hover:text-white'}`}>
         {entry.kind === 'channel' && <Icon name={entry.channel?.type === 'voice' ? 'volume' : entry.channel?.is_private ? 'lock' : 'hash'} size={16} className="shrink-0 opacity-70" />}
         {entry.kind === 'group' && <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white/15 text-[11px] font-semibold">{(entry.conversation?.participants.length ?? 0) + 1}</span>}
-        {entry.kind === 'dm' && <Avatar name={person?.username ?? '?'} src={person?.avatar_url} size={22} online={!!person?.online} />}
+        {entry.kind === 'dm' && <Avatar name={person?.username ?? '?'} src={person?.avatar_url} size={22} status={presence} statusBorder="var(--workspace-sidebar)" />}
         <span className="truncate">{entry.kind === 'dm' ? person?.username ?? 'Unknown' : entry.label}</span>
         {entry.kind === 'dm' && person && <StatusMark person={person} className="text-[13px]" />}
+        {entry.kind === 'dm' && person && !entry.unread && !huddles[entry.id] && !drafts.has(entry.id) && <span className="ml-auto shrink-0 text-[10px] opacity-80" data-testid="dm-presence">{presenceLabel(presence)}</span>}
         {entry.conversation?.encrypted && <Icon name="lock" size={13} className="shrink-0 opacity-80" aria-label="Secret conversation" />}
         {huddles[entry.id] && <UiTooltip content={`In the huddle: ${huddles[entry.id].users.map(user => user.username).join(', ')}`}><span className="ml-1 flex shrink-0 items-center gap-1 text-xs font-medium text-emerald-300">
           <Icon name="headphones" size={14} /><span aria-label={`${huddles[entry.id].count} in huddle`}>{huddles[entry.id].count}</span></span></UiTooltip>}

@@ -118,7 +118,7 @@ async def test_typing_and_eviction(client, setup_chat, live_server):
             await call(peer, "channel:join", {"channelId": channel})
         await call(a, "typing:start", {"channelId": channel})
         typing = await event(bq["typing"])
-        assert typing == {"channelId": channel, "user": {"id": alice["user"]["id"], "username": "alice"}, "typing": True}
+        assert typing == {"channelId": channel, "user": {"id": alice["user"]["id"], "username": "alice", "avatar_url": alice["user"]["avatar_url"]}, "typing": True}
         await quiet(aq["typing"])
         await call(a, "typing:start", {"channelId": channel})
         await quiet(bq["typing"])

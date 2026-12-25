@@ -18,6 +18,7 @@ import { useSecretChat } from '../lib/secret';
 import { requestError } from '../lib/spaces';
 import { EmptyState, LoadingState } from '@hive/ui';
 import styles from './chat-surface.module.css';
+import { Avatar } from './ui/avatar';
 
 type Props = {
   channel: { id: string; name: string };
@@ -89,7 +90,7 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
   const [ownThreadId, setOwnThreadId] = useState<string | null>(null);
   const threadId = thread.onThreadChange ? thread.threadId ?? null : ownThreadId;
   const setThreadId = thread.onThreadChange ?? setOwnThreadId;
-  const [typers, setTypers] = useState<Record<string, { name: string; until: number }>>({});
+  const [typers, setTypers] = useState<Record<string, { name: string; avatarUrl?: string | null; until: number }>>({});
   const channelUploads = useRef<UploadControls | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const [pinJumpTarget, setPinJumpTarget] = useState<{
@@ -164,21 +165,36 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', markRead); };
   }, [markRead]);
 
-  useEffect(() => {
-    const onTyping = (data: { channelId: string; user: { id: string; username: string }; typing: boolean }) => {
-      if (data.channelId !== channel.id || data.user.id === user?.id) return;
-      setTypers(previous => {
-        const next = { ...previous };
-        if (data.typing) next[data.user.id] = { name: data.user.username, until: Date.now() + 5000 };
-        else delete next[data.user.id];
-        return next;
-      });
+  useLayoutEffect(() => {
+    setTypers({});
+    if (!user) return;
+    const removeTyper = (id: string) => setTypers(previous => {
+      if (!previous[id]) return previous;
+      const next = { ...previous };
+      delete next[id];
+      return next;
+    });
+    const onTyping = (data: { channelId: string; user: { id: string; username: string; avatar_url?: string | null }; typing: boolean }) => {
+      if (data.channelId !== channel.id || data.user.id === user.id) return;
+      if (!data.typing) { removeTyper(data.user.id); return; }
+      setTypers(previous => ({ ...previous, [data.user.id]: {
+        name: data.user.username, avatarUrl: data.user.avatar_url, until: Date.now() + 5000,
+      } }));
     };
-    socket.on('typing', onTyping);
-    const timer = setInterval(() => setTypers(previous => Object.fromEntries(
-      Object.entries(previous).filter(([, value]) => value.until > Date.now())
-    )), 1000);
-    return () => { socket.off('typing', onTyping); clearInterval(timer); };
+    const onMessage = (message: ChatMessage) => {
+      if (message.channel_id === channel.id && !message.parent_id) removeTyper(message.author.id);
+    };
+    const reset = () => setTypers({});
+    socket.on('typing', onTyping).on('message:new', onMessage).on('disconnect', reset);
+    const timer = setInterval(() => setTypers(previous => {
+      const now = Date.now();
+      if (!Object.values(previous).some(value => value.until <= now)) return previous;
+      return Object.fromEntries(Object.entries(previous).filter(([, value]) => value.until > now));
+    }), 500);
+    return () => {
+      socket.off('typing', onTyping).off('message:new', onMessage).off('disconnect', reset);
+      clearInterval(timer);
+    };
   }, [channel.id, user?.id]);
     useLayoutEffect(() => {
     if (!pinJumpTarget || pinJumpTarget.channelId !== channel.id) {
@@ -242,7 +258,8 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
   }
   const retry = (message: ChatMessage) => encrypted ? void sendSecret(message.plain ?? '') : void chat.send(message.body ?? '', message.client_msg_id!, message.attachments, { kind: message.kind === 'huddle' || message.kind === 'system' ? 'text' : message.kind ?? 'text', ...(message.poll ? { poll: { question: message.poll.question, options: message.poll.options.map(option => option.label) } } : {}) });
   const closeThread = useCallback(() => setThreadId(null), [setThreadId]);
-  const names = Object.values(typers).map(value => value.name);
+  const typingPeople = Object.entries(typers);
+  const names = typingPeople.map(([, value]) => value.name);
   const typingText = names.length > 2 ? 'Several people are typing…'
     : names.length === 2 ? `${names[0]} and ${names[1]} are typing…`
     : names.length === 1 ? `${names[0]} is typing…` : '';
@@ -333,7 +350,16 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
       if (list.current) list.current.scrollTop = list.current.scrollHeight;
       nearBottom.current = true; setNewMessages(false);
     }}>New messages ↓</UiButton>}
-    {typingText && <p role="status" aria-live="polite" className="py-1 text-xs text-white/50">{typingText}</p>}
+    <div className={styles.typingSlot} role="status" aria-live="polite" aria-atomic="true" data-testid="typing-indicator">
+      {typingText && <div className={styles.typingSignal}>
+        <span className={styles.typingDots} aria-hidden="true"><i/><i/><i/></span>
+        <span className={styles.typingAvatars} aria-hidden="true">
+          {typingPeople.slice(0, 3).map(([id, person]) => <Avatar key={id} name={person.name}
+            src={person.avatarUrl ?? chat.messages.find(message => message.author.id === id)?.author.avatar_url} size={22} />)}
+        </span>
+        <span className={styles.typingLabel}>{typingText}</span>
+      </div>}
+    </div>
     {encrypted && <SecretNotice name={secret.other?.username ?? 'them'} safety={secret.safety} ready={secret.ready} peerReady={secret.peerReady} error={secret.error} />}
     {unavailable && <p role="status" className="mx-3 mb-2 rounded-xl border border-white/10 bg-brand-soft p-3 text-sm">{availabilityMessage(unavailable)}</p>}
     <Composer channelUploads={channelUploads} channelId={channel.id} channels={channels} secret={encrypted} allowViewOnce={allowViewOnce} placeholder={placeholder} reason={reason || (encrypted && !!secret.error ? secret.error : '')} sendTyping onEditLast={() => { const last=chat.messages.filter(item=>item.author.id===user?.id&&!item.deleted&&!item.status&&(!item.kind||item.kind==='text')).at(-1);if(last)window.dispatchEvent(new CustomEvent('hive:edit-message',{detail:{id:last.id}})); }}

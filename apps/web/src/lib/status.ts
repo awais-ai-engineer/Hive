@@ -40,3 +40,9 @@ export function statusTitle(person: StatusFields) {
   if (status.away) parts.push(`Out of office until ${dayText(status.away)}`);
   return parts.filter(Boolean).join('\n') || undefined;
 }
+
+/** Online comes from the authorized presence feed; away is an explicit out-of-office status. */
+export function presenceStatus(person: StatusFields & { online: boolean }): 'active' | 'away' | 'offline' {
+  return !person.online ? 'offline' : activeStatus(person).away ? 'away' : 'active';
+}
+export const presenceLabel = (status: 'active' | 'away' | 'offline') => ({ active: 'Online', away: 'Away', offline: 'Offline' })[status];
