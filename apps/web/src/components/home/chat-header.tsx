@@ -4,6 +4,7 @@ import { Button as UiButton } from '@hive/ui';
 
 import { AskHive } from '../ai/ask-panel';
 import { LiveHuddleBanner } from '../call/live-huddle-banner';
+import { OPEN_SEARCH } from '../search/search-palette';
 import { useT } from '../../lib/i18n';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -24,6 +25,7 @@ import { TimerBanner, TimerButton } from './disappearing';
 export type ChatTab = 'messages' | 'posts' | 'docs' | 'todos' | 'files';
 
 type Props = {
+  onHome: () => void;
   title?: string;
   channel?: Channel | null;
   space?: Space | null;
@@ -77,7 +79,7 @@ function Tab({ active, icon, label, onClick }: { active: boolean; icon: IconName
 }
 
 /** Top of the main area: what is open, who is in it, and the Messages/Posts tabs for space channels. */
-export function ChatHeader({ title, channel, space, conversation, tab = 'messages', onTab, onLeft, onTimerChanged, onError, ...controls }: Props) {
+export function ChatHeader({ onHome, title, channel, space, conversation, tab = 'messages', onTab, onLeft, onTimerChanged, onError, ...controls }: Props) {
   const { t } = useT();
   const [members, setMembers] = useState<Member[]>([]);
   const [panel, setPanel] = useState(false);
@@ -90,13 +92,21 @@ export function ChatHeader({ title, channel, space, conversation, tab = 'message
     return () => { active = false; };
   }, [space?.slug, channel?.id]);
 
-  const shell = 'mb-1 border-b border-white/10';
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => setExpanded(false), [channel?.id, conversation?.id]);
+  const shell = 'conversation-heading mb-1 border-b border-white/10';
+  const back = <UiButton type="button" className="chat-mobile-control" aria-label="Back to conversations" onClick={onHome}><Icon name="back" /></UiButton>;
+  const mobileTools = <>
+    <UiButton type="button" aria-label="Search (Ctrl+K)" aria-haspopup="dialog" className="chat-mobile-control" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}><Icon name="search" /></UiButton>
+    <UiButton type="button" className="chat-mobile-control" aria-label="Conversation options" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}><Icon name="more" /></UiButton>
+  </>;
 
   if (conversation) {
     const online = conversation.participants.filter(person => person.online).length;
     const partner = conversation.is_group ? null : conversation.participants[0];
     const away = partner ? activeStatus(partner).away : null;
-    return <><header className={shell}><div className="flex items-center gap-3 pb-3">
+    return <><header className={shell}><div className="conversation-title flex items-center gap-3 pb-3">
+      {back}
       {conversation.is_group ? <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft font-semibold text-brand">{conversation.participants.length + 1}</span>
         : <Avatar name={conversation.participants[0]?.username ?? '?'} src={conversation.participants[0]?.avatar_url} size={40} online={!!conversation.participants[0]?.online} />}
       <div className="min-w-0 flex-1">
@@ -105,9 +115,12 @@ export function ChatHeader({ title, channel, space, conversation, tab = 'message
           : conversation.participants[0]?.online ? 'Active now' : 'Offline'}</p>
       </div>
       <HuddleButton channelId={conversation.id} title={conversationTitle(conversation)} ring />
-      {onTimerChanged && !conversation.read_only && <TimerButton channelId={conversation.id} seconds={conversation.disappear_after} onChanged={onTimerChanged} onError={onError ?? (() => {})} />}
-      <Controls {...controls} />
-      <Stack people={conversation.participants} total={conversation.participants.length} />
+      {mobileTools}
+      <div className="conversation-options" data-expanded={expanded}>
+        {onTimerChanged && !conversation.read_only && <TimerButton channelId={conversation.id} seconds={conversation.disappear_after} onChanged={onTimerChanged} onError={onError ?? (() => {})} />}
+        <Controls {...controls} />
+        <Stack people={conversation.participants} total={conversation.participants.length} />
+      </div>
     </div>
       {onTab && <div role="tablist" aria-label="Conversation views" className="flex gap-6 overflow-x-auto">
         <Tab active={tab === 'messages'} icon="message" label={t('tabs.messages')} onClick={() => onTab('messages')} />
@@ -125,23 +138,27 @@ export function ChatHeader({ title, channel, space, conversation, tab = 'message
 
   if (channel && space) {
     return <><header className={shell}>
-      <div className="flex items-center gap-1 sm:gap-3">
+      <div className="conversation-title flex items-center gap-1 sm:gap-3">
+        {back}
         <div className="min-w-0 flex-1">
           <h1 className="flex items-center gap-1.5 truncate text-lg font-bold">
-            <Icon name={channel.type === 'voice' ? 'volume' : channel.is_private ? 'lock' : 'hash'} size={20} className="shrink-0 text-white/45" />{channel.name}</h1>
+            <Icon name={channel.type === 'voice' ? 'volume' : channel.is_private ? 'lock' : 'hash'} size={20} className="shrink-0 text-white/45" /><span className="truncate">{channel.name}</span></h1>
           {(channel.is_private || channel.topic) && <p className="truncate text-sm text-white/55">{channel.is_private && <span className="mr-2 rounded-full bg-brand-soft px-2 py-0.5 text-xs font-medium text-brand">Private channel</span>}{channel.topic}</p>}
         </div>
         {channel.type !== 'voice' && <HuddleButton channelId={channel.id} title={`#${channel.name}`} ring />}
-        {channel.type !== 'voice' && <AskHive spaceId={space.id} inline />}
-        {channel.type !== 'voice' && onTimerChanged && (space.my_role === 'owner' || space.my_role === 'admin') && <TimerButton channelId={channel.id} seconds={channel.disappear_after} onChanged={onTimerChanged} onError={onError ?? (() => {})} />}
-        <Controls {...controls} />
-        {channel.is_private && <div className="relative">
-          <UiButton type="button" onClick={() => setPanel(open => !open)} aria-expanded={panel} className="btn-ghost flex items-center gap-1.5 text-sm">
-            <Icon name="users" size={15} />Members</UiButton>
-          {panel && <ChannelMembers space={space} channel={channel} isAdmin={space.my_role === 'owner' || space.my_role === 'admin'}
-            onLeft={() => { setPanel(false); onLeft?.(); }} />}
-        </div>}
-        <Stack people={members.map(member => member.user)} total={space.member_count} href={`/s/${space.slug}/members`} />
+      {mobileTools}
+      <div className="conversation-options" data-expanded={expanded}>
+          {channel.type !== 'voice' && <AskHive spaceId={space.id} inline />}
+          {channel.type !== 'voice' && onTimerChanged && (space.my_role === 'owner' || space.my_role === 'admin') && <TimerButton channelId={channel.id} seconds={channel.disappear_after} onChanged={onTimerChanged} onError={onError ?? (() => {})} />}
+          <Controls {...controls} />
+          {channel.is_private && <div className="relative">
+            <UiButton type="button" onClick={() => setPanel(open => !open)} aria-expanded={panel} className="btn-ghost flex items-center gap-1.5 text-sm">
+              <Icon name="users" size={15} />Members</UiButton>
+            {panel && <ChannelMembers space={space} channel={channel} isAdmin={space.my_role === 'owner' || space.my_role === 'admin'}
+              onLeft={() => { setPanel(false); onLeft?.(); }} />}
+          </div>}
+          <Stack people={members.map(member => member.user)} total={space.member_count} href={`/s/${space.slug}/members`} />
+      </div>
       </div>
       {onTab && channel.type !== 'voice' && <div role="tablist" aria-label="Channel views" className="mt-1 flex justify-between gap-1 overflow-x-auto sm:justify-start sm:gap-5">
         <Tab active={tab === 'messages'} icon="message" label={t('tabs.messages')} onClick={() => onTab('messages')} />

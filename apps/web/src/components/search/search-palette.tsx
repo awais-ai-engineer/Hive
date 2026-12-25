@@ -49,7 +49,7 @@ export function SearchPalette() {
       setOpen(false);
       setClosing(false);
       before.current?.focus();
-    }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 145);
+    }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 165);
     return () => window.clearTimeout(timer);
   }, [closing]);
 

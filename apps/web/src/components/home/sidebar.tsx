@@ -2,7 +2,7 @@
 
 import { Tooltip as UiTooltip } from '@hive/ui';
 
-import { Button as UiButton, confirmAction as UiConfirm } from '@hive/ui';
+import { Button as UiButton, DropdownMenu, confirmAction as UiConfirm } from '@hive/ui';
 
 import { useT } from '../../lib/i18n';
 import Link from 'next/link';
@@ -40,6 +40,7 @@ type Props = {
   onChanged: () => void;
   onSwitchSpace: (slug: string) => void;
   onOpenSwitcher: () => void;
+  onNewHuddle: () => void;
   switcherOpen?: boolean;
   onToggleSwitcher?: () => void;
   onOpen: (id: string) => void;
@@ -225,26 +226,30 @@ export function Sidebar(props: Props) {
     <li><UiButton type="button" onClick={onClick} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left justify-start text-[13px] text-white/60 hover:bg-white/10 hover:text-white">
       <Icon name="layers" size={15} className="shrink-0" /><span className="truncate">{label}</span></UiButton></li>;
 
-  return <nav aria-label="Conversations" className="on-sidebar flex h-full min-h-0 flex-col border-r border-[var(--border)] bg-[var(--sidebar)] px-3 py-4">
-    <SpaceSwitcher current={space} onOpenSwitcher={props.onOpenSwitcher} spaces={props.spaces} onSwitch={props.onSwitchSpace} stripOpen={props.switcherOpen} onToggleStrip={props.onToggleSwitcher} />
+  return <nav aria-label="Conversations" className="on-sidebar flex h-full min-h-0 flex-col border-r border-[var(--border)] bg-[var(--sidebar)] px-3 pb-3">
+    <div className="space-sidebar-heading">
+      <SpaceSwitcher current={space} onOpenSwitcher={props.onOpenSwitcher} spaces={props.spaces} onSwitch={props.onSwitchSpace} stripOpen={props.switcherOpen} onToggleStrip={props.onToggleSwitcher}
+        menuTrigger={<UiButton type="button" aria-label={space ? `Current space: ${space.name}` : 'No space yet'} className="workspace-title">
+          <span className="truncate">{space?.name ?? 'No space yet'}</span>
+        </UiButton>} />
+      <DropdownMenu label="Create menu" trigger={<UiButton type="button" aria-label="Create" className="workspace-edit"><Icon name="edit" size={18} /></UiButton>}
+        items={[
+          { label: 'New message', onSelect: () => props.onView('directory') },
+          ...(space && isAdmin ? [{ label: 'New channel', onSelect: () => setCreatingChannel(true) }] : []),
+          { label: 'New huddle', disabled: !space, onSelect: props.onNewHuddle },
+        ]} />
+    </div>
     {!space && <div className="my-4 rounded-xl border border-white/15 p-4">
       <p className="mb-3 text-sm text-white/70">Bring your team together or find a community.</p>
       <Link href="/spaces/new" className="auth-button mb-2 min-h-11 w-full justify-center">Create a space</Link>
       <Link href="/spaces" className="btn-ghost min-h-11 w-full justify-center">Browse communities</Link>
     </div>}
-    <div className="mt-2 min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-width:thin]">
+    <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">
       <ul className="space-y-0.5">
         <NavItem icon="threads" label={t('nav.threads')} active={view === 'threads'} count={props.threadsUnread} onClick={() => props.onView('threads')} />
         <NavItem icon="inbox" label={t('nav.unreads')} active={view === 'unreads'} count={props.unreadTotal} onClick={() => props.onView('unreads')} />
         <NavItem icon="send" label={t('nav.drafts')} active={view === 'drafts'} onClick={() => props.onView('drafts')} />
         <NavItem icon="bookmark" label={t('nav.saved')} active={view === 'saved'} onClick={() => props.onView('saved')} />
-        <li className="min-[760px]:hidden">
-          <ul>
-            <NavItem icon="folder" label={t('nav.allFiles')} active={view === 'files'} onClick={() => props.onView('files')} />
-            <NavItem icon="layers" label="Feed" href="/feed" />
-            <NavItem icon="compass" label="Explore" href="/spaces" />
-          </ul>
-        </li>
       </ul>
 
       {starred.length > 0 && <>

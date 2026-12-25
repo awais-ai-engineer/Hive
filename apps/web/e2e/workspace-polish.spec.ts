@@ -21,11 +21,20 @@ test('mobile More keeps workspace destinations available', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockApi(page, undefined, true);
   await page.goto('/home?s=studio&c=studio-channel');
-  await page.getByRole('navigation', { name: 'Global navigation' }).getByRole('button', { name: 'More' }).click();
+  const globalNav = page.getByRole('navigation', { name: 'Global navigation' });
+  await expect(globalNav).toBeHidden();
+  await page.getByRole('button', { name: 'Back to conversations' }).click();
+  await expect(globalNav).toBeVisible();
+  await page.screenshot({ animations:'disabled', style:'nextjs-portal { display:none }', path:'../../output/playwright/hive-redesigned-home.png' });
+  await globalNav.getByRole('button', { name: 'More' }).click();
   const sidebar = page.getByRole('navigation', { name: 'Conversations' });
   for (const label of ['All files', 'Feed', 'Explore']) {
-    await expect(sidebar.getByText(label, { exact: true })).toBeVisible();
+    await expect(page.getByRole('menuitem', {name:label, exact:true})).toBeVisible();
   }
+  await page.keyboard.press('Escape');
+  await sidebar.getByRole('button', {name:'general',exact:true}).click();
+  await expect(page.getByRole('textbox', {name:'Message'})).toBeVisible();
+  await expect(globalNav).toBeHidden();
 });
 
 test('DMs opens recent chats and keeps the people directory accessible', async ({ page }) => {

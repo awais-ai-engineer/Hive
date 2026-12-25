@@ -7,14 +7,12 @@ import { apiData, requestError, SPACES_CHANGED, type Space } from '../../lib/spa
 import { Icon } from '../ui/icons';
 import { SpaceIcon } from './space-tiles';
 
-/** Static sidebar identity; the existing main-navigation tile owns workspace actions. */
-export function SpaceSwitcher({ current, onOpenSwitcher, compact = false, spaces = [], onSwitch, stripOpen, onToggleStrip, menuTrigger }: {
+/** Shared membership menu for the desktop heading and the selected mobile tile. */
+export function SpaceSwitcher({ current, onOpenSwitcher, spaces = [], onSwitch, stripOpen, onToggleStrip, menuTrigger }: {
   /** The current membership, or null when the account has no spaces. */
   current: Space | null;
   /** Opens the space switcher strip. */
   onOpenSwitcher?: () => void;
-  /** Renders the compact square trigger used in the main rail. */
-  compact?: boolean;
   /** Reuse the selected workspace tile in the existing mobile navigation sheet. */
   menuTrigger?: ReactNode;
   /** Every space the account belongs to, for the "Switch to" list. */
@@ -30,10 +28,6 @@ export function SpaceSwitcher({ current, onOpenSwitcher, compact = false, spaces
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const manage = current?.my_role === 'owner' || current?.my_role === 'admin';
-  if (!compact) return <div className="space-sidebar-heading flex min-w-0 flex-col gap-1 border-b border-white/10 px-2.5 pb-3">
-    <h2 className="text-base font-semibold tracking-tight">{current ? 'Conversations' : 'No space yet'}</h2>
-    {current && <div className="flex items-center gap-1.5 text-xs text-white/60"><Icon name={current.kind === 'work' ? 'lock' : 'globe'} size={13} />{current.kind === 'work' ? 'Private workspace' : 'Public community'}</div>}
-  </div>;
   const trigger = menuTrigger ?? <UiButton type="button" aria-label={current ? `Current space: ${current.name}` : 'No space yet'} aria-current={current ? 'page' : undefined} className={`rail-current-trigger ${current ? 'space-current' : ''}`} disabled={!current}>
     {current ? <SpaceIcon space={current} /> : <Icon name="layers" size={20} />}
   </UiButton>;

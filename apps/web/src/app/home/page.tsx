@@ -100,7 +100,7 @@ function Home() {
   const [threadsVersion, setThreadsVersion] = useState(0);
   const [todoCount, setTodoCount] = useState(() => initialSnapshot?.todoCount ?? 0);
   const [error, setError] = useState('');
-  const [drawer, setDrawer] = useState(false);
+
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const switcherInitialized = useRef(false);
   const keyboardOpenedSwitcher = useRef(false);
@@ -174,7 +174,6 @@ function Home() {
     const merged = { s: slug, ...params };
     for (const [key, value] of Object.entries(merged)) if (value) next.set(key, value);
     router.push(`/home?${next}`);
-    setDrawer(false);
   }, [router, slug]);
 
   // Opening Hive returns you to the last channel or conversation you had open in this space
@@ -184,6 +183,8 @@ function Home() {
     if (channels.some(item => item.id === selected) || conversations.some(item => item.id === selected)) saveSetting(`hive:last-open:${slug}`, selected);
   }, [slug, selected, channels, conversations]);
   useEffect(() => {
+    // On phones the root route is the conversation list, not the last open chat.
+    if (window.matchMedia('(width < 760px)').matches) return;
     if (selected || view || !slug || channelsFor !== slug || !conversationsReady) return;
     const last = loadSetting<string | null>(`hive:last-open:${slug}`, null);
     const known = (id: string | null) => !!id && (channels.some(item => item.id === id) || conversations.some(item => item.id === id));
@@ -367,13 +368,6 @@ function Home() {
   }, [refreshUnreads]);
 
   useEffect(() => { if (threadParam) refreshThreads(); }, [threadParam, refreshThreads]);
-  useEffect(() => {
-    if (!drawer) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setDrawer(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [drawer]);
-
   const toggleStar = (id: string) => {
     const on = !sidebar.data.stars.includes(id);
     sidebar.setData(current => ({ ...current, stars: on ? [...current.stars, id] : current.stars.filter(item => item !== id) }));
@@ -409,7 +403,6 @@ function Home() {
   }
   function openPlace(place: Place, threadId?: string) {
     router.push(placeHref(place, slug, threadId));
-    setDrawer(false);
   }
   function markUnreadItem(item: UnreadItem) {
     const newest = item.items.at(-1)?.id;
@@ -433,7 +426,7 @@ function Home() {
   const showView = view === 'unreads' || view === 'threads' || view === 'directory' || view === 'todos' || view === 'drafts' || view === 'inbox' || view === 'saved' || view === 'files' || (!conversation && !channel);
   const activeView = view === 'directory' || view === 'todos' || view === 'drafts' || view === 'saved' || view === 'files' || view === 'inbox' ? view : showView && view !== 'threads' ? 'unreads' : view;
   const threadChange = (id: string | null) => go({ c: selected, t: id });
-  const headerProps = {};
+  const headerProps = { onHome: () => go({}) };
 
   let main;
   if (view === 'todos' && user) {
@@ -516,14 +509,13 @@ function Home() {
   }
 
   // Full-screen app shell: workspace rail, conversation sidebar, then the open conversation.
-  return <main className="hive-home flex h-dvh flex-col overflow-hidden bg-canvas">
-    {drawer && <UiButton tooltip="Close sidebar" type="button" aria-label="Close sidebar" onClick={() => setDrawer(false)} className="sidebar-backdrop fixed inset-0 z-30 bg-[rgb(0_0_0/0.5)]" />}
+  return <main data-mobile-screen={selected && !view ? 'chat' : view ? 'view' : 'home'} className="hive-home flex h-dvh flex-col overflow-hidden bg-canvas">
     <Rail spaces={spaces} current={space?.slug ?? null} onSwitch={next => go({ s: next })} unread={notifications} todos={todoCount}
-      switcherOpen={switcherOpen} onToggleSwitcher={toggleSwitcher} onOpenSwitcher={openSwitcher} onMore={() => setDrawer(true)} onNewHuddle={startHuddle}>
-    <div className={`home-sidebar ${drawer ? 'home-sidebar-open' : ''}`}>
-      <aside className="h-full w-[min(80vw,280px)] min-[760px]:w-[256px]">
+      switcherOpen={switcherOpen} onToggleSwitcher={toggleSwitcher} onNewHuddle={startHuddle}>
+    <div className="home-sidebar">
+      <aside className="h-full w-full min-[760px]:w-[257px]">
         <Sidebar spaces={spaces} space={space} channels={channels} conversations={conversations}
-          selected={selected} view={activeView}
+          selected={selected} view={view || selected ? activeView : null} onNewHuddle={startHuddle}
           unreadTotal={unreadTotal} threadsUnread={threadsUnread}
           data={sidebar.data} update={sidebar.setData} onChanged={sidebar.reload}
           onBrowseChannels={() => go({ view: 'directory', dir: 'channels' })}
@@ -532,7 +524,7 @@ function Home() {
           onChannelCreated={channel => void channelCreated(channel)} />
       </aside>
     </div>
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface px-3 py-3 sm:px-6 sm:py-4">
+    <section className="conversation-canvas flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface px-3 py-3 sm:px-6 sm:py-4">
       {error && <p role="alert" className="mb-2 text-sm text-rose-500">{error}</p>}
       {main}
     </section>

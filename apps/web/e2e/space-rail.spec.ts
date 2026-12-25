@@ -21,7 +21,7 @@ test('two-space strip toggles, switches by tile and Cmd+2, and remains in sync w
   const { errors } = await mockApi(page);
   await page.goto('/home');
   const strip = page.locator('.rail-switcher-width nav[aria-label="Spaces"]');
-  const rail = page.getByRole('region', { name: 'Workspace toolbar' });
+  const rail = page.getByRole('navigation', { name: 'Conversations' });
   await expect(page.locator('.rail-switcher-width')).toHaveAttribute('aria-hidden', 'true');
   await page.getByRole('button', { name: 'Show space switcher' }).click();
   await expect(strip).toBeVisible();
@@ -29,7 +29,7 @@ test('two-space strip toggles, switches by tile and Cmd+2, and remains in sync w
   await strip.getByRole('button', { name: 'Garden Club', exact: true }).click();
   await expect(page).toHaveURL(/s=garden/);
   await expect(rail.getByRole('button', { name: 'Current space: Garden Club' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Conversations' }).getByRole('heading', { name: 'Conversations' })).toBeVisible();
+  await expect(page.getByText('Garden Club', { exact: true }).filter({visible:true}).last()).toBeVisible();
   await page.keyboard.press('Meta+2');
   await expect(page).toHaveURL(/s=design/);
   await expect(rail.getByRole('button', { name: 'Current space: Design Team' })).toBeVisible();
@@ -62,15 +62,15 @@ test('space shortcuts do not steal key presses from text fields', async ({ page 
   await expect(page).toHaveURL(/s=design/);
 });
 
-test('compact sidebar identity keeps actions in the existing main-navigation menu', async ({ page }) => {
+test('workspace actions live beside a single sidebar title', async ({ page }) => {
   await mockApi(page);
   await page.goto('/home');
   const header = page.locator('.space-sidebar-heading');
-  await expect(header.getByRole('heading', { name: 'Conversations' })).toBeVisible();
-  await expect(header.getByRole('button')).toHaveCount(0);
+  await expect(header.getByRole('button', { name: 'Current space: Studio Team' })).toBeVisible();
+  await expect(header.getByRole('button', { name: 'Create' })).toBeVisible();
   const toolbar = page.getByRole('region', { name: 'Workspace toolbar' });
   await expect(toolbar.getByRole('button', { name: 'Search (Ctrl+K)', exact: true })).toHaveCount(1);
-  await expect(header.locator('[aria-haspopup]')).toHaveCount(0);
+  await expect(toolbar.getByText('Studio Team', {exact:true})).toHaveCount(0);
   await page.getByRole('button', { name: 'Show space switcher' }).click();
   await page.getByRole('button', { name: 'Hide space switcher' }).click();
   await expect(page.locator('.rail-switcher-width')).toHaveAttribute('aria-hidden', 'true');
@@ -88,7 +88,7 @@ test('compact sidebar identity keeps actions in the existing main-navigation men
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   for (const dark of [false, true]) {
     await page.evaluate(value => document.documentElement.classList.toggle('dark', value), dark);
-    await expect(header.getByRole('heading', { name: 'Conversations' })).toBeVisible();
+    await expect(header.getByRole('button', { name: 'Current space: Studio Team' })).toBeVisible();
     await toolbar.screenshot({ path: `../../output/playwright/workspace-header-${dark ? 'dark' : 'light'}.png` });
   }
 });
@@ -142,7 +142,7 @@ test('390px mobile sheet switches spaces and the five-tab bar includes More', as
 test('zero spaces still has useful empty-state actions', async ({ page }) => {
   await mockApi(page, []);
   await page.goto('/home');
-  await expect(page.getByRole('region', { name: 'Workspace toolbar' }).getByRole('button', { name: 'No space yet' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'No space yet' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Create a space', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Browse communities', exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -184,7 +184,7 @@ test('toolbar spans the shell and search remains available on mobile without dup
   await expect(page.getByText(messages[0].body)).toBeVisible();
   await expect(page.getByText('Reconnecting…')).toBeHidden();
   const toolbar = page.getByRole('region', { name: 'Workspace toolbar' });
-  const search = toolbar.getByRole('button', { name: 'Search (Ctrl+K)', exact: true });
+  const search = page.getByRole('button', { name: 'Search (Ctrl+K)', exact: true });
   await expect(search).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Conversations' }).getByRole('button', { name: 'Search', exact: true })).toHaveCount(0);
   const bounds = await toolbar.boundingBox();
@@ -201,8 +201,9 @@ test('toolbar spans the shell and search remains available on mobile without dup
   await screenshot('desktop');
   await page.evaluate(() => document.documentElement.classList.remove('dark'));
   await screenshot('light');
-  await page.evaluate(() => document.documentElement.classList.add('dark'));
   await page.setViewportSize({width:390,height:844});
+  await expect(toolbar).toBeHidden();
+  await expect(page.getByRole('button',{name:'Back to conversations'})).toBeVisible();
   await expect(search).toBeVisible();
   await expect(page.locator('.rail-shell')).toBeHidden();
   await search.click();
@@ -214,6 +215,9 @@ test('toolbar spans the shell and search remains available on mobile without dup
   await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   await screenshot('mobile');
+  await page.getByRole('button', {name:'Conversation options'}).click();
+  await expect(page.getByRole('button', {name:'Star this conversation'})).toBeVisible();
+  await page.getByRole('button', {name:'Conversation options'}).click();
   await page.getByRole('button', { name: 'Message actions', exact: true }).first().click();
   await expect(page.getByRole('menuitem', { name: 'Reply in thread' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Save', exact: true })).toBeVisible();
