@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     # AI features: "disabled" or "anthropic". Everything AI stays off until a key is set.
     ai_provider: str = "disabled"
     anthropic_api_key: str = ""
+    # Separate optional, free-only router for consented shared Huddle notes.
+    openrouter_api_key: str = ""
     ai_model: str = "claude-sonnet-5-5"
     ai_rate_limit_per_hour: int = 60
     ai_max_input_chars: int = 24000

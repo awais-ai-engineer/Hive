@@ -202,17 +202,17 @@ class CallManager {
   setStageOpen(stageOpen: boolean) { this.emit({ stageOpen }); }
 
   /** Set by the pre-join screen: resolves with the chosen mic and camera state, or null to stay out. */
-  beforeJoin: ((channelId: string, title: string) => Promise<{ muted: boolean; camera: boolean; notesUser?: string } | null>) | null = null;
+  beforeJoin: ((channelId: string, title: string) => Promise<{ muted: boolean; camera: boolean; notesUser?: string; notesOpenRouter?: boolean } | null>) | null = null;
 
   async join(channelId: string, title = '', invitationId?: string) {
     if (this.state.channelId === channelId && !['idle', 'error', 'reconnecting'].includes(this.state.status)) return;
-    const choice = this.beforeJoin ? await this.beforeJoin(channelId, title) : { muted: false, camera: false, notesUser: undefined };
+    const choice = this.beforeJoin ? await this.beforeJoin(channelId, title) : { muted: false, camera: false, notesUser: undefined, notesOpenRouter: false };
     if (!choice) return;
     if (invitationId) await chatRequest('call:respond', { invitationId, action: 'accepted' });
     await this.joinNow(channelId, title, invitationId, choice.muted);
     if (!['waiting', 'connecting', 'connected'].includes(this.state.status)) return;
     if (choice.notesUser && this.state.channelId === channelId && !this.state.captionsOn) {
-      void this.toggleTranscription(choice.notesUser, true);
+      void this.toggleTranscription(choice.notesUser, true, choice.notesOpenRouter ?? false);
     }
     if (choice.camera && !this.state.camera) await this.toggleCamera();
   }
@@ -328,18 +328,18 @@ class CallManager {
   }
   setCaptionsVisible() { this.emit({ captionsVisible: !this.state.captionsVisible }); }
   setLanguage(language: string) { if (!['en-US', 'ur-PK', 'auto'].includes(language)) return; this.emit({ language }); this.capture?.restart(); }
-  async shareCurrentTranscript() {
+  async shareCurrentTranscript(openRouterNotes = false) {
     const { sessionId, channelId, captionsOn } = this.state;
     if (!captionsOn || !sessionId || !channelId) return;
     try {
-      await chatRequest('call:state', { channelId, captions: true, shareNotes: true, notesSessionId: sessionId });
+      await chatRequest('call:state', { channelId, captions: true, shareNotes: true, openRouterNotes, notesSessionId: sessionId });
       if (sessionId === this.state.sessionId) this.emit({ sharingNotes: true });
     } catch (cause) {
       this.emit({ error: cause instanceof Error ? cause.message : 'Could not enable AI meeting notes.' });
     }
   }
 
-  async toggleTranscription(username: string, shareNotes = false) {
+  async toggleTranscription(username: string, shareNotes = false, openRouterNotes = false) {
     if (this.state.captionsOn) { await this.stopTranscription(); return; }
     if (!this.state.channelId || !this.state.sessionId || this.state.muted) { this.emit({ error: 'Join and unmute before starting microphone transcription.' }); return; }
     try {
@@ -348,7 +348,7 @@ class CallManager {
       if (configuration.engine === 'browser' && !recognitionClass()) { this.emit({ error: 'Browser recognition is unavailable. An operator must configure the self-hosted speech worker for this browser.' }); return; }
       if (configuration.engine === 'browser' && this.state.language === 'auto') { this.emit({ error: 'Mixed-language automatic recognition requires the self-hosted speech worker. Select English or Urdu for browser recognition.' }); return; }
       if (target !== this.state.sessionId || this.state.muted) return;
-      await chatRequest('call:state', { channelId: this.state.channelId, captions: true, shareNotes, notesSessionId: target });
+      await chatRequest('call:state', { channelId: this.state.channelId, captions: true, shareNotes, openRouterNotes: shareNotes && openRouterNotes, notesSessionId: target });
       if (target !== this.state.sessionId) return;
       if (shareNotes) this.emit({ sharingNotes: true });
       this.captureName = username;

@@ -4,6 +4,8 @@ import hashlib
 import hmac
 import time
 
+import pytest
+
 from app.calls.service import format_duration, huddle_text, ice_servers, meta_key, room_key, sid_key
 from app.core.config import settings
 from app.db.models import Channel, ChannelType, MemberRole, SpaceMember
@@ -437,3 +439,61 @@ async def test_shared_ai_recap_live_delivery(client, setup_chat, live_server, mo
         assert updated["id"] == posted["id"]
         assert updated["huddle"]["sharedNotes"]["decisions"] == ["alice · Launch on Tuesday"]
         assert not ai.calls
+
+
+@pytest.mark.parametrize("mode", ["old_consent", "remote", "private_speech", "provider_failure"])
+async def test_openrouter_huddle_requires_fresh_consent_for_each_speaker(
+    client, setup_chat, live_server, monkeypatch, mode
+):
+    from app.calls import recap
+
+    requests = []
+
+    async def fake_remote(utterances, api_key):
+        requests.append((utterances, api_key))
+        if mode == "provider_failure":
+            return None
+        return {"points": ["Supported plan"], "decisions": [],
+                "actions": [], "questions": []}
+
+    monkeypatch.setattr(settings, "openrouter_api_key", "synthetic-only")
+    monkeypatch.setattr(recap, "summarize_free", fake_remote)
+    alice, bob, _, _, _, _, _, channel = setup_chat
+    async with connected(live_server, alice) as (a, aq), connected(live_server, bob) as (b, _):
+        await call(a, "channel:join", {"channelId": channel})
+        joined = await call(a, "call:join", {"channelId": channel})
+        assert (await call(b, "call:join", {"channelId": channel}))["ok"]
+        opt = {"channelId": channel, "captions": True, "shareNotes": True,
+               "notesSessionId": joined["sessionId"]}
+        assert not (await call(a, "call:state", {**opt, "shareNotes": False,
+                                                "openRouterNotes": True}))["ok"]
+        assert not (await call(a, "call:state", {**opt, "notesSessionId": "stale",
+                                                "openRouterNotes": True}))["ok"]
+        assert (await call(a, "call:state", {**opt, "openRouterNotes": True}))["ok"]
+        b_opt = ({"channelId": channel, "captions": True} if mode == "private_speech"
+                 else opt if mode == "old_consent" else {**opt, "openRouterNotes": True})
+        assert (await call(b, "call:state", b_opt))["ok"]
+        assert (await call(a, "call:caption", {"channelId": channel, "segmentId": "a",
+                                              "text": "Launch on Tuesday", "final": True}))["ok"]
+        assert (await call(b, "call:caption", {"channelId": channel, "segmentId": "b",
+                                              "text": "I will send it", "final": True}))["ok"]
+        await call(a, "call:leave", {"channelId": channel})
+        await call(b, "call:leave", {"channelId": channel})
+        posted = await event(aq["message:new"])
+        assert await recap.publish_next()
+        updated = await event(aq["message:updated"])
+        assert updated["id"] == posted["id"]
+        notes = updated["huddle"]["sharedNotes"]
+        if mode == "old_consent":
+            assert not requests
+        else:
+            assert len(requests) == 1 and requests[0][1] == "synthetic-only"
+            expected = {("alice", "Launch on Tuesday")}
+            if mode != "private_speech":
+                expected.add(("bob", "I will send it"))
+            assert set(requests[0][0]) == expected
+        if mode in ("remote", "private_speech"):
+            assert notes["engine"] == "openrouter" and notes["points"] == ["Supported plan"]
+        else:
+            assert notes["engine"] == "local"
+            assert notes["decisions"] == ["alice · Launch on Tuesday"]

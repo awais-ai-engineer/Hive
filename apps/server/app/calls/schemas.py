@@ -20,6 +20,7 @@ class SignalIn(CallIn):
 
 class StateIn(CallIn):
     shareNotes: bool = False
+    openRouterNotes: bool = False
     notesSessionId: str | None = None
     muted: bool | None = None
     camera: bool | None = None

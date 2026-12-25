@@ -8,7 +8,9 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.access import message_live
+from app.ai.free_huddle_notes import summarize_free
 from app.ai.local_notes import summarize
+from app.core.config import settings
 from app.db.models import HuddleMember, HuddleSegment, HuddleSession, Message
 from app.db.session import SessionLocal
 from app.messages import service as messages
@@ -39,6 +41,16 @@ async def _generate(session, meeting):
     )
     if not rows:
         return {"state": "empty"}
+    partial = any(not m.share_notes or m.incomplete_reason for m in members)
+    # Older share_notes consent did not authorize an external model. Only route when
+    # each actual contributing speaker independently allowed OpenRouter this Huddle.
+    external = {m.user_id for m in members if m.consented and m.share_notes and m.openrouter_notes}
+    if settings.openrouter_api_key and all(row.user_id in external for row in rows):
+        generated = await summarize_free(
+            [(row.speaker, row.text) for row in rows], settings.openrouter_api_key
+        )
+        if generated:
+            return {"state": "ready", "partial": partial, "engine": "openrouter", **generated}
     ranked = await asyncio.to_thread(summarize, [row.text for row in rows])
     if not any(ranked.values()):
         return {"state": "empty"}
@@ -46,8 +58,7 @@ async def _generate(session, meeting):
         key: [f"{rows[index].speaker} · {text}" for index, text in items]
         for key, items in ranked.items()
     }
-    partial = any(not m.share_notes or m.incomplete_reason for m in members)
-    return {"state": "ready", "partial": partial, **sections}
+    return {"state": "ready", "partial": partial, "engine": "local", **sections}
 
 
 async def publish_next() -> bool:
