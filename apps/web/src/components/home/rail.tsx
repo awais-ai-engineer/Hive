@@ -160,10 +160,10 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
     {navItem('/home?view=todos', 'checkSquare', 'Tasks', todos)}
     {spaces.length <= 1 && navItem('/spaces', 'users', 'Teams')}
     {spaces.length > 1 && <UiButton type="button" onClick={onToggleSwitcher} aria-expanded={switcherOpen}
-      aria-label={switcherOpen ? 'Teams — Hide space switcher' : 'Teams — Show space switcher'} tooltip="Teams · Ctrl Shift S" className="rail-global-link">
+      aria-label={switcherOpen ? 'Teams — Hide space switcher' : 'Teams — Show space switcher'} tooltip="Teams · Ctrl Shift S" tooltipSide="right" className="rail-global-link">
       <Icon name="users" size={20} /><span>Teams</span>
     </UiButton>}
-    <DropdownMenu label="More destinations" triggerTooltip="More destinations" trigger={
+    <DropdownMenu label="More destinations" triggerTooltip="More destinations" triggerTooltipSide="right" trigger={
       <UiButton type="button" aria-label="More" className="rail-global-link"><Icon name="more" size={20} /><span>More</span></UiButton>
     } items={[
       ...destinations,
@@ -254,10 +254,10 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
         <div className="rail-global">{globalNav}</div>
         <div className="rail-personal">
           <UiButton type="button" className="rail-global-link" aria-pressed={focusMode} aria-label="Focus mode"
-            tooltip={focusMode ? 'Manage your Focus session' : 'Start a timed Focus session'} onClick={openFocus}>
+            tooltip={focusMode ? 'Manage your Focus session' : 'Start a timed Focus session'} tooltipSide="right" onClick={openFocus}>
             <Icon name="focus" size={20} /><span>Focus</span>
           </UiButton>
-          <UiButton type="button" className="rail-global-link rail-theme-control" onClick={toggle} aria-label={dark ? 'Use light theme' : 'Use dark theme'} tooltip={dark ? 'Switch to light theme' : 'Switch to dark theme'}><Icon name={dark ? 'sun' : 'moon'} size={20}/><span>Theme</span></UiButton>
+          <UiButton type="button" className="rail-global-link rail-theme-control" onClick={toggle} aria-label={dark ? 'Use light theme' : 'Use dark theme'} tooltip={dark ? 'Switch to light theme' : 'Switch to dark theme'} tooltipSide="right"><Icon name={dark ? 'sun' : 'moon'} size={20}/><span>Theme</span></UiButton>
           {controls}
         </div>
         {error && <p role="alert" className="px-2 text-xs text-rail-muted">{error}</p>}

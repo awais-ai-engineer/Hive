@@ -1,6 +1,6 @@
 'use client';
 
-import { ViewError, secondaryTabs, secondaryTab } from '../ui/secondary-view';
+import { ViewError } from '../ui/secondary-view';
 
 import { Tooltip as UiTooltip } from '@hive/ui';
 
@@ -14,6 +14,7 @@ import { formatSize } from '../message-item';
 import { Avatar } from '../ui/avatar';
 import { Icon } from '../ui/icons';
 import { Lightbox } from './lightbox';
+import { LiquidShifter } from '../ui/liquid-shifter';
 
 const KINDS: [FilterKind, string][] = [['all', 'All'], ['image', 'Images'], ['video', 'Videos'], ['file', 'Documents'], ['audio', 'Audio']];
 
@@ -63,8 +64,8 @@ export function FilesView({ channelId, spaces }: { channelId?: string; spaces?: 
 
   return <div className="min-h-0 flex-1 overflow-y-auto pr-1">
     <div className="mb-4 flex flex-wrap items-center gap-2">
-      <div role="group" aria-label="File type" className={`${secondaryTabs} !mb-0 flex-wrap`}>
-        {KINDS.map(([value, label]) => <UiButton key={value} type="button" aria-pressed={kind === value} className={secondaryTab(kind === value)} onClick={() => setKind(value)}>{label}</UiButton>)}
+      <div className="hive-file-filter-shell">
+        <LiquidShifter mode="filters" label="File type" current={kind} items={KINDS.map(([value, label]) => ({value, label}))} onTab={setKind} />
       </div>
       <div className="ml-auto flex flex-wrap items-center gap-2">
         {spaces && <UiSelect aria-label="Space" className="auth-input !mt-0 !w-auto" value={spaceId} onChange={event => setSpaceId(event.target.value)}>

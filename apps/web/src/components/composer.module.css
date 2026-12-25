@@ -1,9 +1,16 @@
-.sendGroup { margin-inline-start: auto; display: flex; flex: 0 0 auto; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 11px; }
-.scheduleButton { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 8px; color: var(--brand); transition: background-color 150ms ease, color 150ms ease; }
-.scheduleButton:hover, .scheduleButton[aria-expanded=true] { background: var(--brand-soft); }
-.scheduleButton:disabled { color: var(--muted); opacity: .55; }
+/* A single send pill, with a reserved non-interactive reveal surface during a deliberate swipe. */
+.sendGroup { margin-inline-start: auto; position: relative; isolation: isolate; display: flex; flex: 0 0 auto; align-items: center; border-radius: 11px; }
+.sendGesture { z-index: 1; touch-action: pan-y; user-select: none; white-space: nowrap; transition: transform 180ms cubic-bezier(.2,.8,.2,1), background-color 140ms, box-shadow 140ms; }
+.sendGesture[data-schedulable=true] { width: 106px; cursor: grab; justify-content: center; }
+.sendTrack { pointer-events: none; position: absolute; inset: 0 0 0 -78px; z-index: 0; display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 0 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--brand); font-size: 12px; font-weight: 600; border-radius: 10px; opacity: 0; transition: opacity 120ms ease; }
+.sendGroup[data-dragging=true] .sendTrack { opacity: 1; }
+.sendGroup[data-dragging=true] .sendGesture { transform: translateX(calc(-1 * var(--send-drag, 0px))); transition: background-color 120ms, box-shadow 120ms; cursor: grabbing; }
+.sendGroup[data-armed=true] .sendGesture { box-shadow: 0 0 0 3px var(--brand-soft); }
+.sendGroup[data-armed=true] .sendTrack { border-color: var(--brand); }
 .schedulePanel { left: auto; right: 8px; width: min(20rem, calc(100% - 16px)); max-height: min(28rem, 65vh); overflow: auto; }
-@media (prefers-reduced-motion: reduce) { .scheduleButton { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .sendGesture, .sendTrack { transition: none !important; } }
 @media (pointer: coarse), (width < 760px) {
-  .scheduleButton { width: 44px; height: 44px; }
+  .sendGesture { min-width: 44px !important; min-height: 44px; }
+  .sendGesture[data-schedulable=true] { width: 44px; }
+  .sendTrackText { display: none; }
 }

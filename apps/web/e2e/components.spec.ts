@@ -61,8 +61,8 @@ test('schedule message chooses date and time using only the keyboard and shows a
   const composer = page.getByRole('region', { name: 'Schedule message preview' });
   await expect(composer.getByRole('textbox')).toHaveAttribute('contenteditable', 'true');
   await composer.getByRole('textbox').fill('A message for later');
-  const later = composer.getByRole('button', { name: /Send later/ });
-  await later.focus(); await page.keyboard.press('Enter');
+  const later = composer.getByRole('button', { name: 'Send', exact: true });
+  await later.focus(); await page.keyboard.press('Alt+Enter');
   const schedule = composer.getByRole('region', { name: 'Send later', exact: true });
   const date = schedule.getByRole('button', { name: /date: Choose date/i });
   await date.focus(); await page.keyboard.press('Enter');
