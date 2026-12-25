@@ -155,3 +155,27 @@ async def test_concurrent_idempotency(setup_chat, live_server):
         assert all(result["ok"] for result in results)
         assert results[0]["message"]["id"] == results[1]["message"]["id"]
         await redis.delete(f"rl:msg:{alice['user']['id']}")
+
+
+async def test_concurrent_sends_exceed_bounded_pool_without_starvation(setup_chat, live_server):
+    """All concurrent sends must ack even when there are more senders than pool slots."""
+    from contextlib import AsyncExitStack
+
+    alice, bob, _, _, _, _, _, channel = setup_chat
+    async with AsyncExitStack() as stack:
+        receiver, queue = await stack.enter_async_context(connected(live_server, bob))
+        assert (await call(receiver, "channel:join", {"channelId": channel}))["ok"]
+        peers = [(await stack.enter_async_context(connected(live_server, alice)))[0] for _ in range(8)]
+        ids = [str(uuid4()) for _ in peers]
+        outputs = await asyncio.gather(*(send(peer, channel, "pool test", client_id)
+                                         for peer, client_id in zip(peers, ids, strict=True)))
+        assert all(output["ok"] for output in outputs)
+        mids = {output["message"]["id"] for output in outputs}
+        assert len(mids) == 8
+        received = { (await event(queue["message:new"]))["id"] for _ in peers }
+        assert received == mids
+        retry = await send(peers[0], channel, "pool test", ids[0])
+        assert retry["message"]["id"] == outputs[0]["message"]["id"]
+        await quiet(queue["message:new"])
+        async with SessionLocal() as session:
+            assert await session.scalar(select(func.count()).select_from(Message)) == 8

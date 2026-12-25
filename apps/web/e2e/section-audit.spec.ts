@@ -101,3 +101,44 @@ test('mobile footer returns to actual profile; anonymous visitors get only publi
  await page.route('**/api/auth/refresh',r=>r.fulfill({status:401,json:{detail:'Session expired'}}));await page.goto('/guide');
  await expect(footer.getByRole('link',{name:'Guide'})).toBeVisible();await expect(footer.getByRole('link',{name:'Policies'})).toBeVisible();await expect(footer.getByRole('link',{name:'Feed'})).toHaveCount(0);
 });
+
+test('channel and workspace views resolve through real links and tabs', async ({page}) => {
+ test.setTimeout(120000);
+ const {errors} = await setup(page);
+ // Delay the initial channel list. Opening a direct chat link must show the
+ // existing loading state instead of briefly painting an unrelated Unreads view.
+ let release!: () => void;
+ const gate = new Promise<void>(resolve => { release = resolve; });
+ await page.route(url => url.pathname === '/api/spaces/studio/channels', async route => {
+  await gate; return route.fallback();
+ });
+ try {
+  await page.goto('/home?s=studio&c=studio-channel');
+  await expect(page.getByText('Opening conversation', {exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Unreads',exact:true})).toHaveCount(0);
+ } finally { release(); }
+ await expect(page.getByRole('textbox',{name:'Message',exact:true})).toBeVisible();
+ const tabs=page.getByRole('tablist',{name:'Channel views'});
+ for(const [tab,content] of [['Posts','No posts yet'],['Docs','No docs yet'],['Tasks','No to-dos here yet'],['Files','No files yet']] as const){
+  await tabs.getByRole('tab',{name:tab,exact:true}).click();
+  await expect(page.getByText(content,{exact:true})).toBeVisible();
+ }
+ await tabs.getByRole('tab',{name:'Messages',exact:true}).click();
+ await expect(page.getByRole('textbox',{name:'Message',exact:true})).toBeVisible();
+ // Every global view must render its contents rather than just a header.
+ for(const [path,content] of [
+  ['threads','No threads yet'],['directory&dir=recent','No conversations yet'],['drafts','No drafts'],
+  ['inbox','No work activity yet'],['saved','No saved messages'],['files','No files yet'],
+  ['todos','My tasks']
+ ] as const){
+  await page.goto('/home?view='+path);
+  await expect(page.locator('.conversation-canvas').getByText(content,{exact:true}).first()).toBeVisible();
+ }
+ await page.goto('/home?s=studio&c=studio-channel&tab=docs');
+ await expect(page.getByText('No docs yet',{exact:true})).toBeVisible();
+ await page.setViewportSize({width:390,height:844});
+ await tabs.getByRole('tab',{name:'Messages',exact:true}).click();
+ await expect(page.getByRole('textbox',{name:'Message',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBeTruthy();
+ expect(errors.filter(error=>!error.includes('Failed to load resource')&&!error.includes('WebSocket')&&!error.includes('Socket'))).toEqual([]);
+});

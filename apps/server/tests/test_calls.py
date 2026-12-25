@@ -573,3 +573,19 @@ async def test_groq_huddle_requires_distinct_fresh_speaker_consent(
             else:
                 assert notes["engine"] == "local"
                 assert notes["decisions"] == ["alice · Launch on Tuesday"]
+
+
+async def test_concurrent_huddle_join_and_leave_full_room_bounded_pool(client, setup_chat, live_server):
+    from contextlib import AsyncExitStack
+
+    alice, _, _, _, _, _, space, _ = setup_chat
+    lounge = await voice_channel(space["id"])
+    async with AsyncExitStack() as stack:
+        peers = [(await stack.enter_async_context(connected(live_server, alice)))[0] for _ in range(6)]
+        joined = await asyncio.gather(*(call(peer, "call:join", {"channelId": lounge}) for peer in peers))
+        assert all(result["ok"] for result in joined)
+        assert len({result["sessionId"] for result in joined}) == 1
+        assert await redis.hlen(room_key(lounge)) == 6
+        left = await asyncio.gather(*(call(peer, "call:leave", {"channelId": lounge}) for peer in peers))
+        assert all(result["ok"] for result in left)
+        assert not await redis.hlen(room_key(lounge))

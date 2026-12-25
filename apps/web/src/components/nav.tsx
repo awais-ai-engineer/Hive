@@ -28,7 +28,8 @@ export default function Nav() {
   const install = useInstall();
   const menuRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
-  const notifications = useNotificationCount();
+  const hiddenInHome = pathname?.startsWith('/home');
+  const notifications = useNotificationCount(!hiddenInHome);
 
   // Total unread direct messages, refreshed on new DM activity and after reading.
   useEffect(() => {
@@ -43,7 +44,9 @@ export default function Nav() {
           .catch(() => {});
       }, 400);
     };
-    refresh();
+    // /home has its own unread badge and conversation model. Avoid the
+    // duplicate background read from this hidden navigation header.
+    if (!hiddenInHome) refresh();
     const notificationSound = (data: { id: string; type: string; sound?: boolean; channelId?: string; messageId?: string; actor?: { id: string } }) => {
       if (data.sound === false || data.actor?.id === user.id || !conversationAudible(data.channelId)) return;
       const mapping: Record<string, SoundEvent> = { dm: 'incoming', mention: 'mention', reply: 'reply', post_comment: 'reply', invite_accepted: 'invite_accepted' };
@@ -58,8 +61,10 @@ export default function Nav() {
     socket.on('audio:event', assignedSound);
     socket.on('reminder:due', reminderSound).on('scheduled:failed', scheduledFailed);
     socket.on('notification:new', notificationSound);
-    socket.on('dm:activity', refresh).on('space:activity', refresh).on('spaces:updated', refresh).on('read:updated', refresh).on('connect', refresh);
-    window.addEventListener(DMS_CHANGED, refresh);
+    if (!hiddenInHome) {
+      socket.on('dm:activity', refresh).on('space:activity', refresh).on('spaces:updated', refresh).on('read:updated', refresh).on('connect', refresh);
+      window.addEventListener(DMS_CHANGED, refresh);
+    }
     return () => {
       active = false; clearTimeout(timer);
       socket.off('notification:new', notificationSound);
@@ -68,7 +73,7 @@ export default function Nav() {
       socket.off('dm:activity', refresh).off('space:activity', refresh).off('spaces:updated', refresh).off('read:updated', refresh).off('connect', refresh);
       window.removeEventListener(DMS_CHANGED, refresh);
     };
-  }, [user, pathname, focus?.allow_mentions]);
+  }, [user, hiddenInHome, focus?.allow_mentions]);
 
   useEffect(() => { setMenu(false); }, [pathname]);
   useEffect(() => {
