@@ -1,6 +1,8 @@
 'use client';
 
-import { ViewError, secondaryTabs, secondaryTab } from '../ui/secondary-view';
+import { SegmentedShifter } from '../ui/liquid-shifter';
+
+import { ViewError } from '../ui/secondary-view';
 
 import { Button as UiButton, Checkbox as UiCheckbox, EmptyState, LoadingState } from '@hive/ui';
 
@@ -150,11 +152,9 @@ export function InboxView() {
 
   return <div className="relative flex min-h-0 flex-1 gap-5">
     <aside aria-label="Activity filters" className="hidden w-56 shrink-0 flex-col lg:flex">
-      <div role="tablist" aria-label="Work or social" className={`${secondaryTabs} !mb-3 !w-full grid grid-cols-2`}>
-        {(['work', 'social'] as const).map(value => <UiButton key={value} type="button" role="tab" aria-selected={side === value} onClick={() => { setSide(value); setSelected(null); }}
-          className={`${secondaryTab(side === value)} justify-center capitalize`}>
-          {value} · {counts[value]}</UiButton>)}
-      </div>
+      <SegmentedShifter className="mb-3 hive-shifter-fill" label="Work or social" current={side}
+        items={[{value:'work',label:`Work · ${counts.work}`},{value:'social',label:`Social · ${counts.social}`}]}
+        onTab={value=>{setSide(value);setSelected(null);}} />
       <ul className="space-y-0.5">{FILTERS.map(filterButton)}</ul>
     </aside>
 
@@ -167,10 +167,9 @@ export function InboxView() {
         <label className="btn-ghost cursor-pointer"><UiCheckbox className="accent-[var(--brand)]" checked={unreadOnly} onChange={event => setUnreadOnly(event.target.checked)} />Unread only</label>
         <UiButton type="button" className="btn-ghost" disabled={!unreadIn(items)} onClick={() => void readAll()}><Icon name="check" size={15} />Mark all read</UiButton>
       </div>
-      <div className="mb-3 flex gap-1 overflow-x-auto lg:hidden">
-        {(['work', 'social'] as const).map(value => <UiButton key={value} type="button" onClick={() => setSide(value)} aria-pressed={side === value}
-          className={`shrink-0 rounded-full px-3 py-1 text-sm capitalize ${side === value ? 'bg-brand font-semibold text-white' : 'bg-[var(--surface-2)]'}`}>{value} · {counts[value]}</UiButton>)}
-      </div>
+      <SegmentedShifter className="mb-3 lg:hidden" mode="filters" label="Work or social" current={side}
+        items={[{value:'work',label:`Work · ${counts.work}`},{value:'social',label:`Social · ${counts.social}`}]}
+        onTab={value=>{setSide(value);setSelected(null);}} />
       {needsYou.length > 0 && <div className="mb-3 flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--rail)] text-brand dark:bg-[var(--call-foreground)]"><Icon name="sparkles" size={16} /></span>
         <p className="min-w-0 flex-1 text-sm"><strong>{needsYou.length} {needsYou.length === 1 ? 'item needs' : 'items need'} you.</strong> Mentions, direct messages and replies come first when sorted by priority.</p>

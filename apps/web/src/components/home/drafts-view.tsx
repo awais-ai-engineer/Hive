@@ -1,6 +1,8 @@
 'use client';
 
-import { ViewError, secondaryTabs, secondaryTab } from '../ui/secondary-view';
+import { SegmentedShifter } from '../ui/liquid-shifter';
+
+import { ViewError } from '../ui/secondary-view';
 
 import { Button as UiButton, Textarea as UiTextarea, DateTimePicker as UiDateTimePicker, EmptyState, LoadingState } from '@hive/ui';
 
@@ -65,11 +67,8 @@ export function DraftsView({ onOpen }: { onOpen: (place: Place, threadId: string
   const count = tab === 'drafts' ? drafts.length : tab === 'scheduled' ? scheduled.length : reminders.length;
 
   return <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-    <div role="tablist" aria-label="Drafts and scheduled" className={secondaryTabs}>
-      {tabs.map(([id, label, total]) => <UiButton key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => setTab(id)}
-        className={secondaryTab(tab === id)}>
-        {label}{total > 0 && <span className="ml-1.5 rounded-full bg-brand-soft px-1.5 text-xs text-brand">{total}</span>}</UiButton>)}
-    </div>
+    <SegmentedShifter className="mb-4" label="Drafts and scheduled" current={tab} onTab={setTab}
+      items={tabs.map(([value,label,badge])=>({value,label,badge}))} />
     {error && <ViewError title={failed ? "Couldn’t load drafts, scheduled messages and reminders" : "Couldn’t complete the request"} detail={error} retry={failed ? () => void load() : undefined} />}
     {!ready ? <LoadingState label={`Loading ${tab}`} /> : failed && !count ? null : !count ? <EmptyState title={tab === 'drafts' ? 'No drafts' : tab === 'scheduled' ? 'Nothing scheduled' : 'No reminders'} description={empty[tab]} /> : <ul className="space-y-3">
       {tab === 'drafts' && drafts.map(draft => <li key={`${draft.channelId}:${draft.parentId ?? ''}`} className="card p-4">

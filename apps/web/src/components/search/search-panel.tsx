@@ -1,5 +1,7 @@
 'use client';
 
+import { SegmentedShifter } from '../ui/liquid-shifter';
+
 import { Button as UiButton, Input as UiInput, Select as UiSelect, DatePicker as UiDatePicker } from '@hive/ui';
 
 import { useRouter } from 'next/navigation';
@@ -189,10 +191,8 @@ export function SearchPanel({ variant, initialQuery = '', onDone }: { variant: '
       <UiButton type="button" className={`btn-ghost ${filtered ? '!text-brand' : ''}`} aria-expanded={showFilters} aria-controls="search-filters" onClick={() => setShowFilters(value => !value)}>Filters</UiButton>
       {variant === 'palette' && <UiButton type="button" className="btn-ghost !px-2" aria-label="Close search" tooltip="Close" onClick={finish}><Icon name="x" size={16} /></UiButton>}
     </div>
-    <div role="tablist" aria-label="Result type" className="mt-3 flex gap-1 overflow-x-auto">
-      {TYPE_TABS.map(([value, label]) => <UiButton key={value} type="button" role="tab" aria-selected={type === value} onClick={() => setType(value)}
-        className={`whitespace-nowrap rounded-full px-3 py-1 text-sm font-medium ${type === value ? 'bg-brand-soft text-brand' : 'text-white/60 hover:bg-[var(--surface-2)]'}`}>{label}</UiButton>)}
-    </div>
+    <SegmentedShifter className="mt-3" label="Result type" current={type} onTab={setType}
+      items={TYPE_TABS.map(([value,label])=>({value,label}))} />
     {showFilters && <div id="search-filters" className="mt-3 grid gap-2 sm:grid-cols-4">
       <label className="text-xs font-medium">Space
         <UiSelect aria-label="Space" className={field} value={filters.spaceId} onChange={event => setFilters({ ...filters, spaceId: event.target.value })}>

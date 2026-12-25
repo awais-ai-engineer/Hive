@@ -1,6 +1,8 @@
 'use client';
 
-import { ViewError, secondaryTabs, secondaryTab } from '../ui/secondary-view';
+import { SegmentedShifter } from '../ui/liquid-shifter';
+
+import { ViewError } from '../ui/secondary-view';
 
 import { Button as UiButton, Input as UiInput, LoadingState, EmptyState } from '@hive/ui';
 
@@ -92,16 +94,10 @@ export function DirectoryView({ conversations, ready, space, tab, onTab, onMessa
   const channels = useDirectory<DirectoryChannel>(tab === 'channels' && space ? `/api/directory/channels?space=${encodeURIComponent(space.slug)}` : null, query);
   const list = tab === 'people' ? people : channels;
 
-  const tabButton = (value: DirectoryTab, label: string, icon: 'users' | 'hash' | 'message') =>
-    <UiButton type="button" role="tab" aria-selected={tab === value} onClick={() => onTab(value)}
-      className={secondaryTab(tab === value)}>
-      <Icon name={icon} size={16} />{label}</UiButton>;
-
   return <div className="flex min-h-0 flex-1 flex-col">
     <p className="mb-3 text-sm text-white/60">{tab === 'recent' ? 'Your individual and group conversations.' : tab === 'people' ? 'Everyone who shares a space with you.' : space ? `All channels you can open in ${space.name}.` : 'Choose a space to see its channels.'}</p>
-    <div role="tablist" aria-label="Directory" className={`${secondaryTabs} !mb-0`}>
-      {tabButton('recent', 'Recent', 'message')}{tabButton('people', 'People', 'users')}{tabButton('channels', 'Channels', 'hash')}
-    </div>
+    <SegmentedShifter label="Directory" current={tab} onTab={onTab}
+      items={[{value:'recent',label:'Recent',icon:'message'},{value:'people',label:'People',icon:'users'},{value:'channels',label:'Channels',icon:'hash'}]} />
     {tab === 'recent' ? <div className="min-h-0 flex-1 overflow-y-auto py-3">
       {!ready ? <LoadingState label="Loading conversations" /> : conversations.length ? (
         <ul className="space-y-1">

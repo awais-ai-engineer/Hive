@@ -1,6 +1,8 @@
 'use client';
 
-import { ViewError, secondaryTabs, secondaryTab } from '../ui/secondary-view';
+import { SegmentedShifter } from '../ui/liquid-shifter';
+
+import { ViewError } from '../ui/secondary-view';
 
 import { Button as UiButton, EmptyState, LoadingState } from '@hive/ui';
 
@@ -69,11 +71,8 @@ export function SavedView() {
 
   const shown = items.filter(item => (tab === 'message' ? item.type === 'message' : item.type !== 'message'));
   return <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-    <div role="tablist" aria-label="Saved items" className={secondaryTabs}>
-      {([['message', 'Messages'], ['post', 'Posts and comments']] as const).map(([value, label]) =>
-        <UiButton key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
-          className={secondaryTab(tab === value)}>{label}</UiButton>)}
-    </div>
+    <SegmentedShifter className="mb-4" label="Saved items" current={tab} onTab={setTab}
+      items={[{value:'message',label:'Messages'},{value:'post',label:'Posts and comments'}]} />
     {error && <ViewError title={failed ? "Couldn’t load saved items" : "Couldn’t complete the request"} detail={error} retry={failed ? () => void load(null) : undefined} />}
     {!ready ? <LoadingState label="Loading saved items" /> : failed && !shown.length ? null : !shown.length ? <EmptyState icon={<Icon name="bookmark" size={28} />}
       title={tab === 'message' ? 'No saved messages' : 'No saved posts or comments'}

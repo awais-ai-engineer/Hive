@@ -1,6 +1,8 @@
 'use client';
 
-import { ViewError, secondaryTabs, secondaryTab } from '../ui/secondary-view';
+import { SegmentedShifter } from '../ui/liquid-shifter';
+
+import { ViewError } from '../ui/secondary-view';
 
 import { Button as UiButton, Select as UiSelect, LoadingState } from '@hive/ui';
 
@@ -101,12 +103,9 @@ export function PostFeed({ space, channelId }: { space?: Space; channelId?: stri
   }
   return <div className="min-w-0 space-y-4">
     <div className="flex flex-wrap items-center gap-3">
-      <div className={`${secondaryTabs} !mb-0 flex-wrap`}>
-      {([['hot', 'Hot', 'trending'], ['new', 'Latest', 'sparkles'], ['top', 'Top', 'activity']] as const).map(([value, label, icon]) =>
-        <UiButton key={value} aria-pressed={sort === value} onClick={() => change('sort', value)}
-          className={secondaryTab(sort === value)}>
-          <Icon name={icon} size={16} />{label}</UiButton>)}
-      </div>
+      <SegmentedShifter mode="filters" label="Post sort" current={sort}
+        items={[{value:'hot',label:'Hot',icon:'trending'},{value:'new',label:'Latest',icon:'sparkles'},{value:'top',label:'Top',icon:'activity'}]}
+        onTab={value => { if (value !== sort) change('sort', value); }} />
       {sort === 'top' && <UiSelect aria-label="Time range" value={period} onChange={event => change('t', event.target.value)} className="rounded-xl border border-white/10 bg-surface px-3 py-2 text-sm">
         {Object.entries({ day: 'Today', week: 'This week', month: 'This month', year: 'This year', all: 'All time' }).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </UiSelect>}
