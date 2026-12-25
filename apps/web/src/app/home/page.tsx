@@ -35,6 +35,7 @@ import { isTextEntryTarget } from '../../lib/keyboard';
 import { TASKS_CHANGED, tasksApi } from '../../lib/tasks';
 import { apiData, requestError, SPACES_CHANGED, type Channel, type Space } from '../../lib/spaces';
 import { LoadingState, WorkspaceLoadingScope } from '@hive/ui';
+import { OpeningHive } from '../../components/ui/loading';
 
 const rank: Record<string, number> = { owner: 5, admin: 4, moderator: 3, member: 2, guest: 1 };
 const LAST_SPACE = 'hive:last-space';
@@ -53,12 +54,12 @@ function readHomeSnapshot(userId: string): HomeSnapshot | undefined {
 }
 
 export default function HomePage() {
-  return <Suspense fallback={<LoadingState label="Opening Hive" className="h-dvh" />}><HomeForUser /></Suspense>;
+  return <Suspense fallback={<OpeningHive />}><HomeForUser /></Suspense>;
 }
 
 function HomeForUser() {
   const { user, loading } = useAuth();
-  if (loading) return <LoadingState label="Opening Hive" className="h-dvh" />;
+  if (loading) return <OpeningHive />;
   return <Home key={user?.id ?? 'signed-out'} />;
 }
 

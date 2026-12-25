@@ -1,7 +1,9 @@
 'use client';
 
+import { SegmentedShifter } from '../../components/ui/liquid-shifter';
+
 import { Input as UiInput, Button as UiButton, EmptyState, LoadingState } from '@hive/ui';
-import { ViewError, secondaryTabs, secondaryTab } from '../../components/ui/secondary-view';
+import { ViewError } from '../../components/ui/secondary-view';
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -55,7 +57,8 @@ export default function SpacesPage() {
     <header className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-sm font-medium text-brand">Find your people</p><h1 className="text-3xl font-extrabold">Explore</h1><p className="mt-2 text-white/65">Discover communities for the things you care about.</p></div><div className="flex flex-wrap gap-2">{user && <><Link className="btn-ghost" href="/communities/manage">Manage communities</Link><Link className="auth-button" href="/spaces/new">Create space</Link></>}</div></header>
     <label className="block text-sm font-medium">Search communities<UiInput className="auth-input" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search names, descriptions and tags" /></label>
     <CategoryPicker value={category} onChange={setCategory} counts={counts} />
-    <nav aria-label="Explore tabs" className={secondaryTabs}>{tabs.map(([key, label]) => <UiButton key={key} type="button" aria-current={tab === key ? 'page' : undefined} className={`${secondaryTab(tab === key)} min-h-11`} onClick={() => setTab(key)}>{label}</UiButton>)}</nav>
+    <SegmentedShifter label="Explore tabs" current={tab} onTab={setTab}
+      items={tabs.map(([value,label])=>({value,label}))} />
     {tab === 'for_you' && page?.needsInterests && <p className="rounded-xl bg-brand-soft p-4 text-sm">Pick your interests to get better suggestions. <Link href={user ? '/settings?section=interests' : '/login?next=%2Fsettings%3Fsection%3Dinterests'} className="font-semibold text-brand underline">Choose interests</Link></p>}
     {error && <ViewError title="Couldn’t load communities" detail={error} retry={() => setRefresh(value => value+1)} />}
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{page?.items.map(space => <li key={space.id} className="card flex min-w-0 flex-col p-5">

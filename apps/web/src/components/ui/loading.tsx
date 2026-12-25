@@ -7,6 +7,11 @@ export function Loading({ label = 'Loading…', className = '' }: { label?: stri
   return <LoadingState label={label} className={`min-h-[65dvh] flex-1 ${className}`} />;
 }
 
+/** Same opening presentation for Next route transitions, session verification and Home suspense. */
+export function OpeningHive({ label = 'Opening Hive', detail }: { label?: string; detail?: string }) {
+  return <LoadingState data-hive-opening-loader="" label={label} detail={detail} className="fixed inset-0 z-10 min-h-0 pointer-events-none" />;
+}
+
 /** Shared message-shaped placeholder for loading message lists. */
 export function MessageSkeleton({ rows = 6 }: { rows?: number }) {
   const widths = ['62%', '38%', '74%', '46%', '58%', '30%'];

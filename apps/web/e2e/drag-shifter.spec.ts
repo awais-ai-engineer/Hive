@@ -76,3 +76,61 @@ test('mobile touch drag moves the active option and commits only on touch end', 
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await context.close();
 });
+
+test('post sorts use the glass drag lens with no API switch until release',async({page})=>{
+  await mockApi(page,undefined,true);
+  const sorts:string[]=[];
+  await page.route('**/api/channels/studio-channel/posts?**',r=>{
+    sorts.push(new URL(r.request().url()).searchParams.get('sort')??'hot');
+    return r.fulfill({json:{items:[],next_cursor:null}});
+  });
+  await page.goto('/home?s=studio&c=studio-channel&tab=posts');
+  const group=page.getByRole('group',{name:'Post sort'});
+  const hot=group.getByRole('button',{name:'Hot'}),latest=group.getByRole('button',{name:'Latest'}),top=group.getByRole('button',{name:'Top'});
+  await expect(hot).toHaveAttribute('aria-pressed','true');
+  await expect.poll(()=>sorts.includes('hot')).toBe(true);
+  await dragBetween(page,hot,top,group,'aria-pressed');
+  await expect.poll(()=>sorts.at(-1)).toBe('top');
+  expect(sorts).not.toContain('new');
+  await dragBetween(page,top,latest,group,'aria-pressed');
+  await expect.poll(()=>sorts.at(-1)).toBe('new');
+  await latest.press('ArrowLeft');
+  await expect(hot).toHaveAttribute('aria-pressed','true');
+});
+
+test('task board and list secondary controls are draggable on desktop',async({page})=>{
+  await mockApi(page,undefined,true);
+  await page.route('**/api/tasks?**',r=>r.fulfill({json:[]}));
+  await page.goto('/home?view=todos');
+  const scope=page.getByRole('tablist',{name:'Whose tasks'});
+  await expect(scope.getByRole('tab',{name:'My tasks'})).toHaveAttribute('aria-selected','true');
+  await dragBetween(page,scope.getByRole('tab',{name:'My tasks'}),scope.getByRole('tab',{name:'Assigned by me'}),scope,'aria-selected');
+  const layout=page.getByRole('tablist',{name:'Layout'});
+  await layout.getByRole('tab',{name:'List',exact:true}).click();
+  const list=page.getByRole('tablist',{name:'To-do lists'});
+  await dragBetween(page,list.getByRole('tab',{name:'My to-dos'}),list.getByRole('tab',{name:'Done',exact:true}),list,'aria-selected');
+  await expect(list.getByRole('tab',{name:'Done',exact:true})).toHaveAttribute('aria-selected','true');
+});
+
+test('post sort touch drag commits only when released', async({browser})=>{
+  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  const page=await context.newPage();
+  await mockApi(page,undefined,true);
+  await page.route('**/api/channels/studio-channel/posts?**',r=>r.fulfill({json:{items:[],next_cursor:null}}));
+  try {
+    await page.goto('/home?s=studio&c=studio-channel&tab=posts');
+    const group=page.getByRole('group',{name:'Post sort'});
+    const hot=group.getByRole('button',{name:'Hot'}),latest=group.getByRole('button',{name:'Latest'});
+    await expect(hot).toHaveAttribute('aria-pressed','true');
+    const a=(await hot.boundingBox())!, b=(await latest.boundingBox())!;
+    const cdp=await context.newCDPSession(page);
+    const from={x:a.x+a.width/2,y:a.y+a.height/2},end=b.x+b.width/2;
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[from]});
+    for(let i=1;i<=6;i++) await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:from.x+(end-from.x)*i/6,y:from.y}]});
+    await expect(group).toHaveAttribute('data-dragging','true');
+    await expect(hot).toHaveAttribute('aria-pressed','true');
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await expect(latest).toHaveAttribute('aria-pressed','true');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  } finally { await context.close(); }
+});

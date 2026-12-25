@@ -94,3 +94,27 @@ test('mobile reload centers the loader and failed posts replace it with retry', 
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   } finally { request.release(); }
 });
+
+test('Opening Hive is centered in the entire viewport while auth is pending', async ({page})=>{
+  await mockApi(page,[makeSpace('studio','Studio Team','work')],true);
+  const session=deferred();
+  await page.route('**/api/auth/refresh',async route=>{await session.gate;return route.fallback()});
+  try {
+    await page.goto('/home?s=studio&c=studio-channel');
+    const opening=page.locator('[data-hive-opening-loader]');
+    await expect(opening).toHaveCount(1);
+    await expect(opening.getByText('Opening Hive',{exact:true})).toBeVisible();
+    for(const viewport of [{width:1280,height:900},{width:390,height:844}]) {
+      await page.setViewportSize(viewport);
+      const box=(await opening.boundingBox())!;
+      expect(Math.abs(box.x+box.width/2-viewport.width/2)).toBeLessThan(2);
+      expect(Math.abs(box.y+box.height/2-viewport.height/2)).toBeLessThan(2);
+      const spinner=(await opening.locator('.ui-spinner').boundingBox())!;
+      expect(Math.abs(spinner.x+spinner.width/2-viewport.width/2)).toBeLessThan(2);
+      expect(Math.abs(spinner.y+spinner.height/2-viewport.height/2)).toBeLessThan(25);
+    }
+    session.release();
+    await expect(opening).toHaveCount(0);
+    await expect(page.getByRole('textbox',{name:'Message',exact:true})).toBeVisible();
+  } finally {session.release()}
+});

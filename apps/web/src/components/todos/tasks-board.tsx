@@ -1,5 +1,7 @@
 'use client';
 
+import { SegmentedShifter } from '../ui/liquid-shifter';
+
 import { ViewError } from '../ui/secondary-view';
 
 import { Tooltip as UiTooltip } from '@hive/ui';
@@ -118,10 +120,8 @@ export function TasksBoard({ userId }: { userId: string }) {
           <h2 className="text-xl font-bold">{scope === 'mine' ? 'My tasks' : 'Assigned by me'}</h2>
           <p className="text-sm text-white/55">{(open ?? []).filter(task => !task.needs_review).length} open{overdue ? ` · ${overdue} overdue` : ''}</p>
         </div>
-        <div role="tablist" aria-label="Whose tasks" className="flex rounded-xl bg-[var(--surface-2)] p-1 text-sm">
-          {([['mine', 'My tasks'], ['assigned_by_me', 'Assigned by me']] as const).map(([value, label]) => <UiButton key={value} type="button" role="tab" aria-selected={scope === value}
-            onClick={() => { setScope(value); setSelected(null); }} className={`rounded-lg px-3 py-1 font-medium ${scope === value ? 'bg-[var(--surface)] shadow-sm' : 'text-white/60'}`}>{label}</UiButton>)}
-        </div>
+        <SegmentedShifter label="Whose tasks" current={scope} items={[{value:'mine',label:'My tasks'},{value:'assigned_by_me',label:'Assigned by me'}]}
+          onTab={value => { if (value !== scope) { setScope(value); setSelected(null); } }} />
         <UiButton type="button" aria-pressed={fromChat} tooltip="See tasks linked to chat messages and Huddles. Direct @mention assignments are captured automatically." onClick={() => setFromChat(value => !value)} className={`btn-ghost ${fromChat ? '!border-[var(--brand)] !bg-brand-soft' : ''}`}><Icon name="sparkles" size={14} />Created from chat / Huddles</UiButton>
       </div>
       <form onSubmit={add} className="mb-3 flex gap-2">

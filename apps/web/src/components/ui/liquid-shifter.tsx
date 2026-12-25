@@ -5,9 +5,16 @@ import { useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from '
 import { Icon, type IconName } from './icons';
 
 /** A liquid lens can follow a pointer continuously; only release changes the data view. */
-export function LiquidShifter<T extends string>({ label, current, items, onTab, mode = 'tabs' }: {
-  label: string; current: T; items: { value: T; icon?: IconName; label: string }[]; onTab: (value: T) => void; mode?: 'tabs' | 'filters';
-}) {
+type ShifterProps<T extends string> = {
+  label: string; current: T; items: { value: T; icon?: IconName; label: string; badge?: number }[];
+  onTab: (value: T) => void; mode?: 'tabs' | 'filters';
+};
+
+export function SegmentedShifter<T extends string>({ className = '', ...props }: ShifterProps<T> & {className?: string}) {
+  return <div className={`hive-segmented-shell ${className}`}><LiquidShifter {...props} /></div>;
+}
+
+export function LiquidShifter<T extends string>({ label, current, items, onTab, mode = 'tabs' }: ShifterProps<T>) {
   const list = useRef<HTMLDivElement>(null);
   const indicator = useRef<HTMLSpanElement>(null);
   const glass = useRef<HTMLSpanElement>(null);
@@ -159,7 +166,7 @@ export function LiquidShifter<T extends string>({ label, current, items, onTab, 
       aria-selected={mode === 'tabs' ? current === item.value : undefined} aria-pressed={mode === 'filters' ? current === item.value : undefined}
       data-liquid-option="" data-active={current === item.value ? 'true' : 'false'} tabIndex={current === item.value ? 0 : -1} onKeyDown={event => navigate(event, index)} onClick={() => onTab(item.value)}
       className="flex items-center gap-2 text-sm font-medium">
-      {item.icon && <Icon name={item.icon} size={16} className="hidden sm:block" />}{item.label}
+      {item.icon && <Icon name={item.icon} size={16} className="hidden sm:block" />}{item.label}{!!item.badge && <span className="rounded-full bg-brand-soft px-1.5 text-[11px] font-semibold text-brand">{item.badge}</span>}
     </UiButton>)}
   </div>;
 }
