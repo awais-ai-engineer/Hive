@@ -460,7 +460,7 @@ async def typing(sid, data, session, user, active):
     else:
         typing_times.pop(sid, None)
     await sio.emit("typing", {
-        "channelId": data.channelId, "user": {"id": user.id, "username": user.username},
+        "channelId": data.channelId, "user": {"id": user.id, "username": user.username, "avatar_url": user.avatar_url},
         "typing": active,
     }, room=f"channel:{data.channelId}", skip_sid=sid)
 

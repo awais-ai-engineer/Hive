@@ -17,3 +17,22 @@
 .replyDivider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 @media (prefers-reduced-motion: reduce) { .threadClose { transition: none; } }
 @media (pointer: coarse), (width < 760px) { .threadClose { width: 44px; height: 44px; } }
+
+
+/* Ephemeral, in-flow live signal: reserve a small slot to keep the composer stable. */
+.typingSlot { flex: none; min-height: 30px; display: flex; align-items: center; padding-inline: 4px; min-width: 0; }
+.typingSignal { display: flex; align-items: center; gap: 8px; max-width: 100%; color: var(--muted); font-size: .75rem; }
+.typingDots { display: inline-flex; align-items: center; gap: 4px; padding: 6px 8px; border: 1px solid var(--border); background: var(--brand-soft); border-radius: 12px; flex: none; }
+.typingDots i { width: 5px; height: 5px; border-radius: 50%; background: var(--brand); opacity: .75; }
+.typingAvatars { display: flex; align-items: center; flex: none; }
+.typingAvatars > span { border-radius: 7px; outline: 1.5px solid var(--surface); }
+.typingAvatars > span + span { margin-left: -5px; }
+.typingLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--brand-soft-fg); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .typingSignal { animation: typingEnter 180ms ease-out both; }
+  .typingDots i { animation: typingPulse 1.15s ease-in-out infinite; }
+  .typingDots i:nth-child(2) { animation-delay: 120ms; }
+  .typingDots i:nth-child(3) { animation-delay: 240ms; }
+  @keyframes typingEnter { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes typingPulse { 0%, 70%, 100% { transform: translateY(0); opacity: .45; } 35% { transform: translateY(-3px); opacity: 1; } }
+}

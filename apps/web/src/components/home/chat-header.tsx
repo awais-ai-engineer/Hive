@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { conversationTitle, type Conversation } from '../../lib/dms';
 import { apiData, type Channel, type Member, type Space } from '../../lib/spaces';
 import { LEVEL_LABELS, type NotifyLevel } from '../../lib/sidebar';
-import { dayText, activeStatus } from '../../lib/status';
+import { dayText, activeStatus, presenceStatus, presenceLabel } from '../../lib/status';
 import { StatusMark } from '../ui/status-mark';
 import { ChannelMembers } from './channel-members';
 import { HuddleButton } from '../call/huddle-button';
@@ -99,14 +99,15 @@ export function ChatHeader({ onHome, title, channel, space, conversation, tab = 
     const online = conversation.participants.filter(person => person.online).length;
     const partner = conversation.is_group ? null : conversation.participants[0];
     const away = partner ? activeStatus(partner).away : null;
+    const presence = partner ? presenceStatus(partner) : 'offline';
     return <><header className={shell}><div className="conversation-title flex items-center gap-3 pb-3">
       {back}
       {conversation.is_group ? <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft font-semibold text-brand">{conversation.participants.length + 1}</span>
-        : <Avatar name={conversation.participants[0]?.username ?? '?'} src={conversation.participants[0]?.avatar_url} size={40} online={!!conversation.participants[0]?.online} />}
+        : <Avatar name={conversation.participants[0]?.username ?? '?'} src={conversation.participants[0]?.avatar_url} size={40} status={presence} />}
       <div className="min-w-0 flex-1">
         <h1 className="flex items-center gap-1.5 truncate text-lg font-bold">{conversation.encrypted && <Icon name="lock" size={16} className="shrink-0 text-brand" aria-label="Secret conversation" />}{conversationTitle(conversation)}{partner && <StatusMark person={partner} className="text-base font-normal" />}</h1>
         <p className="text-xs text-white/55">{conversation.is_group ? `${conversation.participants.length + 1} members · ${online} online`
-          : conversation.participants[0]?.online ? 'Active now' : 'Offline'}</p>
+          : presence === 'active' ? 'Active now' : presenceLabel(presence)}</p>
       </div>
       <HuddleButton channelId={conversation.id} title={conversationTitle(conversation)} ring />
       {mobileTools}
