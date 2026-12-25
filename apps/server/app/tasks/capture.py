@@ -8,7 +8,7 @@ from hashlib import sha256
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.db.models import (
@@ -163,6 +163,13 @@ async def capture_chat(session, source: Message, actor: User):
     if not TOKEN.search(source.body) and not (NAMED.match(source.body) or UNOWNED.match(source.body)):
         return
     mentions = set(await session.scalars(select(MessageMention.user_id).where(MessageMention.message_id == source.id)))
+    if not mentions and (named := NAMED.match(source.body.strip())):
+        channel = await session.get(Channel, source.channel_id)
+        name = named.group(1).strip().casefold()
+        if channel is None or not await session.scalar(member_query(channel, actor.id).where(or_(
+            func.lower(User.username) == name, func.lower(User.display_name) == name
+        )).limit(1)):
+            return
     candidate = chat_candidate(source.body, mentions)
     if candidate:
         await _record(session, source, actor, candidate, "chat")
@@ -184,11 +191,12 @@ async def capture_huddle(session, meeting, source: Message, evidence=()):
         HuddleSegment.user_id.in_(contributors),
     ).order_by(HuddleSegment.created_at, HuddleSegment.user_id, HuddleSegment.sequence, HuddleSegment.segment_id)))
     seen: set[tuple[str, str | None]] = set()
-    captured_rows: set[int] = set()
-    for index, row in enumerate(rows, 1):
+    row_id = lambda row: (row.user_id, row.segment_id, row.revision)
+    captured_rows = set()
+    for row in rows:
         if not (candidate := huddle_candidate(row.text, row.user_id, aliases)):
             continue
-        captured_rows.add(index)
+        captured_rows.add(row_id(row))
         # Corrections/negations concerning the same owner require human review.
         owner = candidate.owner_id
         owner_names = {name for name, ids in aliases.items() if owner in ids}
@@ -206,14 +214,15 @@ async def capture_huddle(session, meeting, source: Message, evidence=()):
     # The existing AI recap can contribute additional suggestions, not assignments.
     # Source IDs are validated by the recap adapter; never interpret speaker labels
     # as owners. Each suggestion goes only to an eligible original speaker for review.
+    row_by_id = {row_id(row): row for row in rows}
     for item in evidence:
         ids = item.get("sources", [])
-        if not ids or any(i in captured_rows or not 1 <= i <= len(rows) for i in ids):
+        if not ids or any(i in captured_rows or i not in row_by_id for i in ids):
             continue
         title = _clean(item.get("text", ""))[:200]
         if not title or UNCERTAIN.search(title):
             continue
-        evidence_rows = [rows[i - 1] for i in ids]
+        evidence_rows = [row_by_id[i] for i in ids]
         if any(UNCERTAIN.search(row.text) for row in evidence_rows):
             continue
         key = (title.casefold(), None)

@@ -48,18 +48,26 @@ async def _generate(session, meeting):
     external = {m.user_id for m in members if m.consented and m.share_notes and m.openrouter_notes}
     utterances = [(row.speaker, row.text) for row in rows]
     action_evidence: list = []
+
+    def bound_actions():
+        # Preserve stable segment identity instead of trusting array positions
+        # after the provider returns; a late final caption may reorder rows.
+        return [{"text": item["text"], "sources": [
+            (rows[i - 1].user_id, rows[i - 1].segment_id, rows[i - 1].revision)
+            for i in item["sources"]
+        ]} for item in action_evidence]
     if all(row.user_id in groq for row in rows):
         if settings.groq_free_plan_confirmed and settings.groq_api_key:
             generated_groq = await summarize_groq(utterances, settings.groq_api_key, action_evidence=action_evidence)
             if generated_groq:
                 sections, model = generated_groq
                 return {"state": "ready", "partial": partial, "engine": "groq",
-                        "model": model, "_action_evidence": action_evidence, **sections}
+                        "model": model, "_action_evidence": bound_actions(), **sections}
         # If Groq fails or is disabled, fall back locally, never to another provider.
     elif settings.openrouter_api_key and all(row.user_id in external for row in rows):
         generated = await summarize_free(utterances, settings.openrouter_api_key, action_evidence=action_evidence)
         if generated:
-            return {"state": "ready", "partial": partial, "engine": "openrouter", "_action_evidence": action_evidence, **generated}
+            return {"state": "ready", "partial": partial, "engine": "openrouter", "_action_evidence": bound_actions(), **generated}
     ranked = await asyncio.to_thread(summarize, [row.text for row in rows])
     if not any(ranked.values()):
         return {"state": "empty"}
