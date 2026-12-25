@@ -216,9 +216,9 @@ body {
 .mobile-space { display: flex; min-height: 68px; min-width: 44px; flex-direction: column; align-items: center; gap: 8px; padding: 4px; border-radius: 12px; }
 @media (width < 760px) {
   body:has(.hive-home) { padding-bottom: 0; }
-  .hive-home { padding-top: 64px; padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  .hive-home { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
   .rail-switcher-width, .rail-shell { display: none; }
-  .rail-mobile-top { position: fixed; inset: 0 0 auto; z-index: 25; display: flex; height: 64px; align-items: center; padding: 8px 12px; background: var(--rail); }
+  .rail-mobile-top { display: flex; align-items: center; flex: 1; min-width: 0; }
   .rail-mobile-trigger { display: flex; min-height: 44px; width: 100%; align-items: center; gap: 12px; text-align: left; }
   .rail-mobile-trigger > span:nth-child(2) { flex: 1; }
   .rail-mobile-tabs { position: fixed; inset: auto 0 0; z-index: 25; display: grid; grid-template-columns: repeat(5, 1fr); padding: 4px 0 env(safe-area-inset-bottom); background: var(--rail); }
@@ -271,3 +271,35 @@ body {
 .ui-select-trigger > svg, .ui-button[role='combobox'] > svg { transition: transform 140ms ease; }
 .ui-select-trigger[data-state='open'] > svg, .ui-button[role='combobox'][aria-expanded='true'] > svg { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .huddle-halo::before { animation: none; } .ui-select-trigger > svg, .ui-button[role='combobox'] > svg { transition: none; } }
+
+/* Workspace chrome: one global toolbar, independent channel header, and original navigation. */
+.hive-workspace-toolbar { display: grid; grid-template-columns: minmax(min-content,1fr) minmax(180px,500px) minmax(min-content,1fr); align-items: center; flex: 0 0 52px; min-width: 0; gap: 16px; padding: 0 16px; background: var(--rail); border-bottom: 1px solid var(--rail-border); }
+.workspace-toolbar-left,.workspace-toolbar-desktop,.workspace-toolbar-actions { display: flex; align-items: center; min-width: 0; }
+.workspace-toolbar-left { gap: 12px; }
+.workspace-toolbar-desktop { gap: 6px; }
+.workspace-toolbar-brand { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; font-size: 21px; font-weight: 700; letter-spacing: -.04em; }
+.workspace-toolbar-brand { padding-right: 12px; border-right: 1px solid var(--rail-border); }
+.workspace-toolbar-brand svg { flex-shrink: 0; }
+.workspace-toolbar-switcher { display: flex; align-items: center; gap: 8px; border-radius: 8px; background: var(--rail-border); color: var(--rail-fg); min-height: 40px; padding: 0 10px; font-size: 14px; font-weight: 600; min-width: 0; max-width: 170px; }
+.workspace-toolbar-switcher { min-height: 36px; }
+.workspace-toolbar-switcher:hover { background: color-mix(in srgb,var(--rail-border) 80%,var(--rail-fg)); }
+.workspace-toolbar-search { display: flex; align-items: center; justify-content: flex-start; min-width: 0; height: 36px; padding: 0 12px; gap: 10px; border: 1px solid var(--rail-border); background: color-mix(in srgb,var(--rail) 75%,var(--rail-border)); border-radius: 8px; color: var(--rail-muted); font-size: 14px; }
+.workspace-toolbar-search:hover { border-color: var(--rail-muted); }
+.workspace-toolbar-search span { flex: 1; text-align: left; }
+.workspace-toolbar-search kbd { font: inherit; font-size: 11px; line-height: 1; padding: 4px 6px; border-radius: 4px; background: var(--rail-border); }
+.workspace-toolbar-actions { justify-content: flex-end; gap: 8px; }
+.workspace-toolbar-create { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 9px; min-height: 40px; border: 1px solid var(--brand); color: var(--brand); border-radius: 8px; }
+.workspace-toolbar-create:hover { background: color-mix(in srgb,var(--brand) 14%,transparent); }
+.home-content-shell .rail-shell { border-right: 1px solid var(--border); }
+@media (width < 1100px) and (width >= 760px) { .workspace-toolbar-switcher { max-width: 115px; } .workspace-toolbar-brand span { display:none; } .hive-workspace-toolbar { gap: 10px; padding: 0 10px; } }
+@media (width < 760px) {
+  .hive-workspace-toolbar { display: flex; flex: 0 0 64px; gap: 12px; padding: 8px 12px; }
+  .workspace-toolbar-left { flex: 1; }
+  .workspace-toolbar-desktop,.workspace-toolbar-actions,.workspace-toolbar-brand { display: none; }
+  .workspace-toolbar-search { width: 44px; height: 44px; flex-shrink: 0; justify-content: center; padding: 0; }
+  .workspace-toolbar-search span,.workspace-toolbar-search kbd { display: none; }
+}
+
+/* Active conversations use the currently configured brand, not a new palette. */
+.hive-sidebar-selected { background: var(--brand-soft); color: var(--brand-soft-fg); }
+.hive-sidebar-selected > .ui-button { color: inherit; }

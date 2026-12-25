@@ -63,7 +63,7 @@ function NavItem({ icon, label, active, count, onClick, href }: {
   icon: IconName; label: string; active?: boolean; count?: number; onClick?: () => void; href?: string;
 }) {
   const body = <><Icon name={icon} size={17} className="shrink-0 opacity-80" /><span className="truncate">{label}</span><Count value={count ?? 0} /></>;
-  const style = `flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left justify-start text-[14px] transition ${active ? 'bg-[var(--sidebar-active)] font-semibold text-white' : 'text-white/80 hover:bg-white/10 hover:text-white'}`;
+  const style = `flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left justify-start text-[14px] transition ${active ? 'hive-sidebar-selected font-semibold' : 'text-white/80 hover:bg-white/10 hover:text-white'}`;
   return <li>{href ? <Link href={href} className={style}>{body}</Link> : <UiButton type="button" onClick={onClick} className={style}>{body}</UiButton>}</li>;
 }
 
@@ -185,7 +185,7 @@ export function Sidebar(props: Props) {
     const quiet = level !== 'all';
     const person = entry.conversation?.participants[0];
     return <li key={entry.id} onContextMenu={event => { event.preventDefault(); openMenu({ x: event.clientX, y: event.clientY }, `Actions for ${entry.label}`, entryMenu(entry)); }}
-      className={`group flex items-center rounded-lg transition ${active ? 'bg-[var(--sidebar-active)] font-semibold' : 'hover:bg-white/[0.06]'} ${quiet && !active ? 'opacity-60' : ''}`}>
+      className={`group flex items-center rounded-lg transition ${active ? 'hive-sidebar-selected font-semibold' : 'hover:bg-white/[0.06]'} ${quiet && !active ? 'opacity-60' : ''}`}>
       <UiButton type="button" onClick={() => { props.onOpen(entry.id); if (entry.channel?.type === 'voice') void calls.join(entry.id, entry.label); }} aria-current={active ? 'page' : undefined}
         tooltip={quiet ? `Notifications: ${LEVEL_LABELS[level]}` : undefined}
         className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left justify-start text-[14px] ${active ? '' : entry.unread && !quiet ? 'font-semibold text-white' : 'text-white/75 hover:text-white'}`}>
@@ -214,7 +214,7 @@ export function Sidebar(props: Props) {
     { label: 'Browse channels', icon: 'directory', onSelect: props.onBrowseChannels },
   ]);
   const heading = (key: BuiltInSection, label: string, add?: (event: ReactMouseEvent<HTMLElement>) => void, addLabel?: string) =>
-    <div className="mb-1 mt-5 flex items-center justify-between px-2.5">
+    <div className="mb-1 mt-3 flex items-center justify-between px-2.5">
       <UiButton type="button" onClick={() => toggleBuiltIn(key)} aria-expanded={!collapsed(key)}
         className="flex items-center gap-1 text-[13px] font-semibold text-white/60 hover:text-white">
         <Icon name={collapsed(key) ? 'chevronRight' : 'chevronDown'} size={14} />{label}
@@ -235,7 +235,7 @@ export function Sidebar(props: Props) {
       <Link href="/spaces/new" className="auth-button mb-2 min-h-11 w-full justify-center">Create a space</Link>
       <Link href="/spaces" className="btn-ghost min-h-11 w-full justify-center">Browse communities</Link>
     </div>}
-    <div className="mt-3 min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-width:thin]">
+    <div className="mt-2 min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-width:thin]">
       <ul className="space-y-0.5">
         <NavItem icon="threads" label={t('nav.threads')} active={view === 'threads'} count={props.threadsUnread} onClick={() => props.onView('threads')} />
         <NavItem icon="inbox" label={t('nav.unreads')} active={view === 'unreads'} count={props.unreadTotal} onClick={() => props.onView('unreads')} />
@@ -249,11 +249,11 @@ export function Sidebar(props: Props) {
       {heading('starred', t('sidebar.starred'))}
       {!collapsed('starred') && <ul className="space-y-0.5">
         {starred.map(row)}
-        {!starred.length && hint('Star a conversation to keep it here. Use the ⋯ next to any channel or message.')}
+        {!starred.length && hint('Star conversations from their ⋯ menu.')}
       </ul>}
 
       {custom.map(({ section, items }) => <div key={section.id}>
-        <div className="mb-1 mt-5 flex items-center justify-between px-2.5">
+        <div className="mb-1 mt-3 flex items-center justify-between px-2.5">
           <UiButton type="button" onClick={() => toggleCustom(section)} aria-expanded={!section.collapsed}
             className="flex min-w-0 items-center gap-1 text-[13px] font-semibold text-white/60 hover:text-white">
             <Icon name={section.collapsed ? 'chevronRight' : 'chevronDown'} size={14} className="shrink-0" />

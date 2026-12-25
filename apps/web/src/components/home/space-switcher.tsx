@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { apiData, requestError, SPACES_CHANGED, type Space } from '../../lib/spaces';
 import { Icon } from '../ui/icons';
-import { OPEN_SEARCH } from '../search/search-palette';
 import { SpaceIcon } from './space-tiles';
 
 /** Static sidebar identity; the existing main-navigation tile owns workspace actions. */
@@ -31,17 +30,9 @@ export function SpaceSwitcher({ current, onOpenSwitcher, compact = false, spaces
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const manage = current?.my_role === 'owner' || current?.my_role === 'admin';
-  if (!compact) return <div className="space-sidebar-heading relative flex h-11 min-w-0 items-center">
-    <div className="flex h-9 w-9 shrink-0 items-center justify-center">
-      {current && <SpaceIcon space={current} />}
-    </div>
-    <div className="absolute left-1/2 min-w-0 max-w-[calc(100%-7.5rem)] -translate-x-1/2">
-      <Tooltip content={current?.name ?? 'No space yet'}><h2 className="truncate text-center text-base font-semibold leading-tight tracking-tight">{current?.name ?? 'No space yet'}</h2></Tooltip>
-    </div>
-    <div className="ml-auto flex shrink-0 items-center gap-1">
-      {spaces.length > 1 && onToggleStrip && <UiButton type="button" onClick={onToggleStrip} aria-expanded={!!stripOpen} aria-label={stripOpen ? 'Hide space switcher' : 'Show space switcher'} tooltip={stripOpen ? 'Hide space switcher' : 'Show space switcher'} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white/60 hover:bg-white/10"><Icon name="sidebar" size={18} /></UiButton>}
-      <UiButton type="button" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} aria-label="Search" tooltip="Search (Ctrl+K)" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white/60 hover:bg-white/10"><Icon name="search" size={18} /></UiButton>
-    </div>
+  if (!compact) return <div className="space-sidebar-heading flex min-w-0 flex-col gap-1 border-b border-white/10 px-2.5 pb-3">
+    <Tooltip content={current?.name ?? 'No space yet'}><h2 className="truncate text-lg font-semibold leading-tight tracking-tight">{current?.name ?? 'No space yet'}</h2></Tooltip>
+    {current && <div className="flex items-center gap-1.5 text-xs text-white/60"><Icon name={current.kind === 'work' ? 'lock' : 'globe'} size={13} />{current.kind === 'work' ? 'Private workspace' : 'Public community'}</div>}
   </div>;
   const trigger = menuTrigger ?? <UiButton type="button" aria-label={current ? `Current space: ${current.name}` : 'No space yet'} aria-current={current ? 'page' : undefined} className={`rail-current-trigger ${current ? 'space-current' : ''}`} disabled={!current}>
     {current ? <SpaceIcon space={current} /> : <Icon name="layers" size={20} />}
