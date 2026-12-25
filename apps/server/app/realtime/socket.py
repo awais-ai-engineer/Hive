@@ -79,7 +79,52 @@ sio = socketio.AsyncServer(
         settings.redis_url, channel=settings.socketio_channel
     ),
 )
-typing_times: dict[str, float] = {}
+typing_times: dict[str, dict[str, float]] = {}
+TYPING_TTL = 5.0
+
+
+def typing_key(channel_id: str) -> str:
+    return f"{settings.socketio_channel}:typing:{channel_id}"
+
+
+def typing_member(user_id: str, sid: str) -> str:
+    return f"{user_id}:{sid}"
+
+
+async def forget_typing(channel_id: str, user_id: str, sid: str) -> bool:
+    """Remove this device only; return True if no other device is typing as this user."""
+    key = typing_key(channel_id)
+    now = time.time()
+    async with redis.pipeline(transaction=True) as pipe:
+        _, _, remaining = await pipe.zrem(key, typing_member(user_id, sid)).zremrangebyscore(key, "-inf", now).zrangebyscore(key, now, "+inf").execute()
+    return not any(entry.startswith(f"{user_id}:") for entry in remaining)
+
+
+async def replay_typing(session, channel_id: str, viewer_id: str, sid: str) -> None:
+    """A late joiner receives a bounded snapshot of still-authorized active typers."""
+    key = typing_key(channel_id)
+    now = time.time()
+    entries = await redis.zrevrangebyscore(key, "+inf", now, start=0, num=12, withscores=True)
+    seen = {viewer_id}
+    for entry, _ in entries:
+        user_id, _ = entry.split(":", 1)
+        if user_id in seen:
+            continue
+        seen.add(user_id)
+        actor = await session.get(User, user_id)
+        if actor is None:
+            continue
+        try:
+            # A user removed from a private channel must never be replayed from ephemeral state.
+            await service.writable(session, channel_id, user_id)
+        except HTTPException:
+            continue
+        score = await redis.zscore(key, entry)
+        remaining = int((score - time.time()) * 1000) if score is not None else 0
+        if remaining <= 0:
+            continue
+        await sio.emit("typing", {"channelId": channel_id, "user": {"id": actor.id, "username": actor.username, "avatar_url": actor.avatar_url}, "typing": True, "expiresInMs": remaining}, to=sid)
+
 
 
 async def broadcast_presence(user_id: str, online: bool) -> None:
@@ -126,7 +171,10 @@ async def disconnect(sid: str, *args: object) -> None:
             await broadcast_presence(user_id, False)
     await leave_call(sid, disconnected=True)
     signal_counts.pop(sid, None)
-    typing_times.pop(sid, None)
+    typing_channels = typing_times.pop(sid, {})
+    if user_id:
+        for channel_id in typing_channels:
+            await forget_typing(channel_id, user_id, sid)
     log.info("socket disconnected %s", sid)
 
 
@@ -178,12 +226,16 @@ async def join(sid, data, session, user):
         await sio.enter_room(sid, f"space:{channel.space_id}")
         if member is not None:
             await sio.enter_room(sid, f"member-space:{channel.space_id}")
+    await replay_typing(session, channel.id, user.id, sid)
     return {"channelId": channel.id}
 
 
 @chat_event("channel:leave", ChannelIn)
 async def leave(sid, data, session, user):
     await sio.leave_room(sid, f"channel:{data.channelId}")
+    times = typing_times.get(sid, {})
+    if times.pop(data.channelId, None) is not None and await forget_typing(data.channelId, user.id, sid):
+        await sio.emit("typing", {"channelId": data.channelId, "user": {"id": user.id, "username": user.username, "avatar_url": user.avatar_url}, "typing": False}, room=f"channel:{data.channelId}", skip_sid=sid)
 
 
 @chat_event("message:send", SendIn)
@@ -452,17 +504,28 @@ async def sync(sid, data, session, user):
 
 async def typing(sid, data, session, user, active):
     await service.writable(session, data.channelId, user.id)
+    times = typing_times.setdefault(sid, {})
     if active:
         now = time.monotonic()
-        if now - typing_times.get(sid, -3) < 3:
+        if now - times.get(data.channelId, -3) < 3:
             return
-        typing_times[sid] = now
+        times[data.channelId] = now
+        key = typing_key(data.channelId)
+        wall_time = time.time()
+        async with redis.pipeline(transaction=True) as pipe:
+            await pipe.zremrangebyscore(key, "-inf", wall_time).zadd(key, {
+                typing_member(user.id, sid): wall_time + TYPING_TTL,
+            }).expire(key, int(TYPING_TTL) + 1).execute()
     else:
-        typing_times.pop(sid, None)
-    await sio.emit("typing", {
+        times.pop(data.channelId, None)
+        if not await forget_typing(data.channelId, user.id, sid):
+            return
+    payload = {
         "channelId": data.channelId, "user": {"id": user.id, "username": user.username, "avatar_url": user.avatar_url},
         "typing": active,
-    }, room=f"channel:{data.channelId}", skip_sid=sid)
+    }
+    await session.commit()  # release the database connection before realtime fan-out
+    await sio.emit("typing", payload, room=f"channel:{data.channelId}", skip_sid=sid)
 
 
 @chat_event("typing:start", ChannelIn)

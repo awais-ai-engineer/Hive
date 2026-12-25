@@ -129,7 +129,7 @@ export function Composer({ channelUploads, preview = false, onSchedule, channelI
   function change(value: string) {
     setBody(value); setNotice(''); setDismissed('');
     if (!sendTyping || !owner || reason || textBlocked || !value.trim()) { stopTyping(); return; }
-    if (socket.connected && Date.now()-lastTyping.current >= 3000) { socket.emit('typing:start', { channelId }); lastTyping.current = Date.now(); }
+    if (socket.connected && Date.now()-lastTyping.current >= 3250) { socket.emit('typing:start', { channelId }); lastTyping.current = Date.now(); }
     if (idle.current) clearTimeout(idle.current); idle.current = setTimeout(stopTyping, 4000);
   }
   function insert(value: string) { restoreCaret(); document.execCommand('insertText', false, value); sync(); }

@@ -27,12 +27,12 @@
 .typingAvatars { display: flex; align-items: center; flex: none; }
 .typingAvatars > span { border-radius: 7px; outline: 1.5px solid var(--surface); }
 .typingAvatars > span + span { margin-left: -5px; }
-.typingLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--brand-soft-fg); font-weight: 600; }
+.typingLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-base); font-weight: 600; }
 @media (prefers-reduced-motion: no-preference) {
   .typingSignal { animation: typingEnter 180ms ease-out both; }
   .typingDots i { animation: typingPulse 1.15s ease-in-out infinite; }
   .typingDots i:nth-child(2) { animation-delay: 120ms; }
   .typingDots i:nth-child(3) { animation-delay: 240ms; }
-  @keyframes typingEnter { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes typingEnter { from { transform: translateY(3px); } to { transform: translateY(0); } }
   @keyframes typingPulse { 0%, 70%, 100% { transform: translateY(0); opacity: .45; } 35% { transform: translateY(-3px); opacity: 1; } }
 }
