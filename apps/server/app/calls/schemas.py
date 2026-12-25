@@ -19,6 +19,8 @@ class SignalIn(CallIn):
 
 
 class StateIn(CallIn):
+    shareNotes: bool = False
+    notesSessionId: str | None = None
     muted: bool | None = None
     camera: bool | None = None
     screen: bool | None = None

@@ -1,5 +1,6 @@
 """Calling the model (with limits and usage logging) and the chat-summary features."""
 
+import asyncio
 import hashlib
 import json
 import re
@@ -12,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import context, factory
 from app.ai.context import Snippet
+from app.ai.local_notes import summarize as local_notes
 from app.ai.prompt import neutralize, parse_sections, system_prompt, wrap
 from app.ai.provider import AIError, AIMessage, AIResult
 from app.ai.schemas import HuddleNotesIn, SummarizeIn
@@ -37,14 +39,6 @@ CATCH_UP_TASK = (
     "words, most important first, and cite the messages each point comes from by number in "
     "square brackets, for example [2][5]. Mention anything that needs the reader's attention. "
     "Never invent anything that is not in the messages."
-)
-HUDDLE_TASK = (
-    "You write notes from the consented multi-speaker transcript of a voice huddle. Every message "
-    "is a numbered line such as `[3] name: text`. Write short bullet points ('- ...') under these "
-    "'## ' sections, only when they have content: 'Key points', 'Decisions', 'Action items'. "
-    "Action items are things somebody agreed or was asked to do; write each as a short task and "
-    "cite the message it comes from by number in square brackets, for example [2]. "
-    "Include assigned responsibilities and deadlines only when explicitly stated. Never invent anything that is not in the messages."
 )
 PRIORITY_TASK = (
     "You help a person decide which unread conversations to open first. Each conversation is a "
@@ -164,6 +158,7 @@ async def huddle_notes(session: AsyncSession, user: User, data: HuddleNotesIn) -
             raise HTTPException(422, 'This transcript exceeds the summary limit. Read the complete raw transcript.')
         coverage = await meetings.coverage(session, meeting.id)
         fingerprint_payload = {
+            'model': 'local-textrank-1',
             'segments': [
                 [row.user_id, row.speaker, row.segment_id, row.sequence,
                  row.revision, row.created_at.isoformat(), row.text]
@@ -208,9 +203,11 @@ async def huddle_notes(session: AsyncSession, user: User, data: HuddleNotesIn) -
         if not snippets:
             notes = {**base, **EMPTY, "empty": True}
         else:
-            result = await call_model(session, user, "huddle", HUDDLE_TASK + " The transcript may be partial. Never invent missing speech, responsibilities or deadlines. State capture limitations explicitly.", lines(snippets),
-                                      space_id=await space_of(session, message.channel_id))
-            notes = {**base, **render(result.text, snippets), "empty": False}
+            ranked = await asyncio.to_thread(local_notes, [item.text for item in snippets])
+            by_number = {item.n: item for item in snippets}
+            notes = {**base, **{key: [{"text": text, "sources": sources([snippets[i].n], by_number)}
+                                      for i, text in items] for key, items in ranked.items()},
+                     "empty": not any(ranked.values())}
         if meeting is not None and meeting_fingerprint is not None:
             meeting.meeting_notes = notes
             meeting.meeting_notes_hash = meeting_fingerprint

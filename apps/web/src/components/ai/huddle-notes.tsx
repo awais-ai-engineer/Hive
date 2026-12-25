@@ -1,10 +1,10 @@
 'use client';
 
 import { Button as UiButton, Checkbox as UiCheckbox, Input as UiInput, Select as UiSelect } from '@hive/ui';
-import { MeetingNotes } from '../call/meeting-notes';
+import type { ChatMessage } from '../../lib/use-channel-messages';
 import { useMemo, useState } from 'react';
 import type { AiSummary } from '@hive/shared';
-import { aiPost, useAiStatus } from '../../lib/ai';
+import { aiPost } from '../../lib/ai';
 import { apiData, requestError } from '../../lib/spaces';
 import { Skeleton, SummaryPanel } from './summary-panel';
 
@@ -32,14 +32,32 @@ type TranscriptPage = {
 type NoteResult = AiSummary & { limitation?: string; transcriptCoverage?: string };
 
 /** Transcript and optional existing-provider notes for one completed Huddle. */
-export function HuddleNotes({ messageId, channelId, sessionId, userId }: {
+type Recap = NonNullable<ChatMessage['huddle']>['sharedNotes'];
+
+function ChannelRecap({ notes }: { notes: NonNullable<Recap> }) {
+  return <section aria-label="AI meeting notes" className="card mb-3 space-y-3 p-4 text-left text-sm">
+    <h3 className="font-semibold">AI meeting notes</h3>
+    {notes.state === 'pending' && <p role="status">Preparing the recap for this conversation…</p>}
+    {notes.state === 'empty' && <p>There was not enough shared speech to summarize.</p>}
+    {notes.state === 'failed' && <p>Hive could not generate this recap. No transcript was posted here.</p>}
+    {notes.state === 'ready' && <>
+      {([['points', 'Key points'], ['decisions', 'Decisions'], ['actions', 'Action items'], ['questions', 'Open questions']] as const).map(([key, title]) =>
+        notes[key]?.length ? <div key={key}>
+          <h4 className="mb-1 font-medium">{title}</h4>
+          <ul className="list-disc space-y-1 pl-5">{notes[key]?.map((item, index) => <li className="break-words" key={index}>{item}</li>)}</ul>
+        </div> : null)}
+      <p className="text-xs opacity-70">{notes.partial ? 'Partial recap. ' : ''}Selected from opted-in speech by Hive. Check important details.</p>
+    </>}
+  </section>;
+}
+
+export function HuddleNotes({ messageId, channelId, sessionId, userId, sharedNotes }: {
+  sharedNotes?: Recap;
   messageId: string;
   channelId: string;
   sessionId?: string;
   userId?: string;
 }) {
-  const enabled = useAiStatus();
-  const [notesOpen, setNotesOpen] = useState(false);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [transcript, setTranscript] = useState<TranscriptPage | null>(null);
   const [loadingTranscript, setLoadingTranscript] = useState(false);
@@ -124,16 +142,15 @@ export function HuddleNotes({ messageId, channelId, sessionId, userId }: {
   }
 
   const hasSessionTranscript = !!sessionId && !!userId;
-  if (!hasSessionTranscript && !enabled) return null;
+  if (!sharedNotes && !hasSessionTranscript) return null;
 
   return <div className="mx-auto my-2 max-w-2xl text-left">
+    {sharedNotes && <ChannelRecap notes={sharedNotes} />}
     <div className="flex flex-wrap items-center justify-center gap-2">
-      {sessionId && userId && <UiButton type="button" variant="ghost" className="text-xs" onClick={() => setNotesOpen(true)}>Meeting notes</UiButton>}
-      {notesOpen && sessionId && userId && <MeetingNotes key={sessionId} userId={userId} sessionId={sessionId} onClose={() => setNotesOpen(false)} />}
       {hasSessionTranscript && <UiButton type="button" variant="secondary" className="rounded-lg px-3 py-1.5 text-xs" aria-expanded={transcriptOpen} onClick={() => void toggleTranscript()}>
         {transcriptOpen ? 'Hide transcript' : 'View transcript'}
       </UiButton>}
-      {enabled && <UiButton type="button" variant="ghost" onClick={() => void run()} disabled={state === 'busy'} className="rounded-lg px-3 py-1.5 text-xs font-medium text-brand">
+      {!sharedNotes && <UiButton type="button" variant="ghost" onClick={() => void run()} disabled={state === 'busy'} className="rounded-lg px-3 py-1.5 text-xs font-medium text-brand">
         {state === 'busy' ? 'Preparing meeting notes…' : state === 'done' ? 'Regenerate AI notes' : 'Generate AI meeting notes'}
       </UiButton>}
     </div>

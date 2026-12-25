@@ -535,18 +535,26 @@ async def post_huddle_summary(channel_id: str, author_id: str, huddle: dict) -> 
             return
         started = datetime.fromisoformat(huddle["startedAt"]) if huddle.get("startedAt") else datetime.now(UTC) - timedelta(seconds=huddle["seconds"])
         body = calls.huddle_text(names, huddle["seconds"])
-        doc = await save_huddle_notes(session, channel, author_id, names, huddle, started)
+        meeting = None
+        shared = False
+        if huddle.get('sessionId'):
+            meeting = await session.get(HuddleSession, huddle['sessionId'], with_for_update=True)
+            if not meeting or meeting.channel_id != channel_id or meeting.summary_message_id:
+                return
+            shared = bool(await session.scalar(select(HuddleMember.user_id).where(
+                HuddleMember.session_id == meeting.id, HuddleMember.share_notes.is_(True)).limit(1)))
+            if shared:
+                meeting.shared_notes = {"state": "pending"}
+                meeting.notes_due_at = datetime.now(UTC)
+        # Shared AI recaps never publish a raw transcript document.
+        doc = None if shared else await save_huddle_notes(session, channel, author_id, names, huddle, started)
         if doc is not None:
             body += f" [Open the meeting notes]({settings.web_origin}/home?c={channel_id}&doc={doc.id})"
         message = Message(channel_id=channel_id, author_id=author_id, kind="huddle",
                           body=body, huddle_started_at=started, huddle_session_id=huddle.get("sessionId"))
         session.add(message)
         await session.flush()
-        if huddle.get('sessionId'):
-            meeting = await session.get(HuddleSession, huddle['sessionId'], with_for_update=True)
-            if meeting.summary_message_id:
-                await session.rollback()
-                return
+        if meeting:
             meeting.summary_message_id = message.id
         await session.commit()
         out = await service.message_out(session, message, author_id)
@@ -671,11 +679,15 @@ async def call_signal(sid, data, session, user):
 
 @chat_event("call:state", StateIn)
 async def call_state(sid, data, session, user):
-    if sid not in await calls.participants(data.channelId):
+    participant = (await calls.participants(data.channelId)).get(sid)
+    if not participant:
         raise HTTPException(403, "You are not in this call")
+    if data.shareNotes and (not data.captions or not data.notesSessionId or
+                            data.notesSessionId != participant.get("sessionId")):
+        raise HTTPException(409, "Confirm sharing in the current Huddle")
     if data.captions is not None:
         await calls.caption_consent(data.channelId, sid, user.id, data.captions)
-    changes = data.model_dump(exclude_none=True, exclude={"channelId"})
+    changes = data.model_dump(exclude_none=True, exclude={"channelId", "shareNotes", "notesSessionId"})
     entry = await calls.update_state(data.channelId, sid, changes)
     if entry is None:
         raise HTTPException(403, "You are not in this call")
@@ -685,6 +697,8 @@ async def call_state(sid, data, session, user):
         member = await session.get(HuddleMember, (entry['sessionId'], user.id))
         if member:
             member.consented = member.consented or data.captions
+            if data.captions and data.shareNotes and entry['sessionId'] == data.notesSessionId:
+                member.share_notes = True
             if not data.captions and member.capture_state not in ('stopped', 'inactive'):
                 member.capture_state = 'stopped'
             await session.commit()

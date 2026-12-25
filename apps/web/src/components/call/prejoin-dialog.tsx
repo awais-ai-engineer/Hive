@@ -4,10 +4,10 @@ import { Button as UiButton, Dialog } from '@hive/ui';
 import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '../ui/avatar';
 import { useAuth } from '../../lib/auth';
-import { calls } from '../../lib/call';
+import { calls, captionsSupported } from '../../lib/call';
 import { Icon } from '../ui/icons';
 
-type Pending = { channelId: string; title: string; resolve: (choice: { muted: boolean; camera: boolean } | null) => void };
+type Pending = { channelId: string; title: string; resolve: (choice: { muted: boolean; camera: boolean; notesUser?: string } | null) => void };
 
 /**
  * Shown before every huddle join: a live camera preview with mic and camera switches, so people
@@ -15,6 +15,7 @@ type Pending = { channelId: string; title: string; resolve: (choice: { muted: bo
  */
 export function PrejoinDialog() {
   const { user } = useAuth();
+  const [share, setShare] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const pendingRef = useRef<Pending | null>(null);
   const [muted, setMuted] = useState(false);
@@ -29,7 +30,7 @@ export function PrejoinDialog() {
     calls.beforeJoin = (channelId, title) => new Promise(resolve => {
       pendingRef.current?.resolve(null);
       pendingRef.current = { channelId, title, resolve };
-      setMuted(false); setCamera(false); setNote(''); setPending(pendingRef.current);
+      setShare(false); setMuted(false); setCamera(false); setNote(''); setPending(pendingRef.current);
     });
     return () => { calls.beforeJoin = null; pendingRef.current?.resolve(null); pendingRef.current = null; stopPreview(); };
   }, []);
@@ -68,7 +69,7 @@ export function PrejoinDialog() {
     return () => { cancelled = true; };
   }, [pending, camera]);
 
-  function finish(choice: { muted: boolean; camera: boolean } | null) {
+  function finish(choice: { muted: boolean; camera: boolean; notesUser?: string } | null) {
     const current = pendingRef.current; pendingRef.current = null; setPending(null); stopPreview(); current?.resolve(choice);
   }
 
@@ -99,9 +100,15 @@ export function PrejoinDialog() {
     {note && <p role="status" className="mt-3 text-sm opacity-80">{note}</p>}
         {control(!muted, 'mic', muted ? 'Unmute microphone' : 'Mute microphone', () => setMuted(value => !value))}
         {control(camera, 'video', camera ? 'Turn camera off' : 'Turn camera on', () => setCamera(value => !value))}
+      {captionsSupported() && <div>
+        <UiButton type="button" className="hive-device w-full" disabled={muted} aria-pressed={share && !muted} onClick={() => setShare(value => !value)}>
+          <Icon name="file" size={19} />AI meeting notes<span className="hive-switch ml-auto" aria-hidden />
+        </UiButton>
+        {share && !muted && <p className="mt-2 text-xs opacity-80">Transcribe my mic for participants. Hive’s local model will share key quotes here after the huddle. Speech recognition may use my browser provider.</p>}
+      </div>}
       <div className="hive-join-actions">
       <UiButton type="button" className="btn-ghost px-4 py-2" onClick={() => finish(null)}>Cancel</UiButton>
-      <UiButton type="button" className="flex items-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2 font-semibold text-[var(--on-brand)] hover:bg-[var(--brand-strong)]" onClick={() => finish({ muted, camera })}>
+      <UiButton type="button" className="flex items-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2 font-semibold text-[var(--on-brand)] hover:bg-[var(--brand-strong)]" onClick={() => finish({ muted, camera, notesUser: share && !muted ? user?.username : undefined })}>
         <Icon name="headphones" size={16} />Join huddle</UiButton>
       </div>
     </div>

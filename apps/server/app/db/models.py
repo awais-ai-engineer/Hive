@@ -1299,6 +1299,8 @@ class HuddleSession(Base):
     empty_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     summary_message_id: Mapped[str | None] = mapped_column(String(26))
     meeting_notes: Mapped[dict | None] = mapped_column(JSONB)
+    shared_notes: Mapped[dict | None] = mapped_column(JSONB)
+    notes_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     meeting_notes_hash: Mapped[str | None] = mapped_column(String(64))
     meeting_notes_generated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -1313,6 +1315,7 @@ class HuddleMember(Base):
     capture_state: Mapped[str] = mapped_column(String(20), default="inactive", server_default="inactive")
     incomplete_reason: Mapped[str | None] = mapped_column(String(200))
     last_sequence: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    share_notes: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     capture_cursor: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
 
 

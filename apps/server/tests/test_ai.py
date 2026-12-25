@@ -66,7 +66,7 @@ async def test_disabled_without_key(client, setup_chat):
         ("/translate-batch", {"items": [{"targetId": "x"}], "language": "es"}),
         ("/rewrite", {"text": "hi", "mode": "shorter"}),
         ("/summarize", {"allUnreads": True}),
-        ("/huddle-notes", {"messageId": "x"}),
+
         ("/priority", {}),
         ("/ask", {"question": "anything"}),
     ]
@@ -422,14 +422,15 @@ async def test_huddle_notes_use_durable_speech_and_actions(client, setup_chat, a
     data = response.json()
     assert data['messageCount'] == 2 and data['channelId'] == channel
     assert 'Unrelated text chat' not in ai.prompts
-    assert 'Alice will send the report' in ai.prompts and 'Bob agrees on Friday' in ai.prompts
-    assert [action['text'] for action in data['actions']] == ['Alice sends the report', 'Bob confirms Friday']
+    assert not ai.calls and 'Unrelated text chat' not in str(data)
+    assert [action['text'] for action in data['actions']] == ['Alice will send the report']
+    assert data['decisions'][0]['text'] == 'Bob agrees on Friday'
     assert data['actions'][0]['sources'][0]['messageId'] == huddle
     assert data['transcriptCoverage'] == 'consented_speech_only'
     assert data['cached'] is False and data['generatedAt']
     cached = await post(client, '/huddle-notes', bh, messageId=huddle)
     assert cached.status_code == 200 and cached.json()['cached'] is True
-    assert len(ai.calls) == 1
+    assert not ai.calls
     async with SessionLocal() as session:
         saved = await session.get(HuddleSession, meeting_id)
         assert saved.meeting_notes_hash and saved.meeting_notes['messageCount'] == 2
@@ -614,5 +615,45 @@ async def test_huddle_ai_uses_all_saved_speaker_transcripts(client, setup_chat, 
     response = await post(client, '/huddle-notes', bh, messageId=huddle)
     assert response.status_code == 200, response.text
     assert response.json()['messageCount'] == 2
-    assert 'alice: Release on Friday' in ai.prompts
-    assert 'bob: I will send the release notes by Thursday' in ai.prompts
+    assert not ai.calls and 'alice: Release on Friday' in str(response.json())
+    assert 'bob: I will send the release notes by Thursday' in str(response.json())
+
+async def test_channel_recap_after_leave_only_uses_opted_in_speech(client, setup_chat, ai):
+    from app.calls.recap import publish_next
+    from app.db.models import HuddleMember, HuddleSegment, HuddleSession
+    from app.messages.service import message_out
+    from app.realtime.socket import post_huddle_summary
+
+    alice, bob, carol, _, _, ch, _, channel = setup_chat
+    await client.post('/api/spaces/chat/join', headers=ch)
+    start = datetime.now(UTC) - timedelta(minutes=3)
+    async with SessionLocal() as session:
+        meeting = HuddleSession(channel_id=channel, created_by=uid(alice), meeting_start=12345,
+                                started_at=start, ended_at=datetime.now(UTC))
+        session.add(meeting)
+        await session.flush()
+        for account, phrase in [(alice, 'Launch on Tuesday'), (bob, PRIVATE)]:
+            session.add(HuddleMember(session_id=meeting.id, user_id=uid(account), speaker=account['user']['username'],
+                                    consented=True, share_notes=account == alice, capture_state='stopped'))
+            session.add(HuddleSegment(channel_id=channel, meeting_start=12345, session_id=meeting.id,
+                user_id=uid(account), segment_id='one', sequence=1, revision=1,
+                speaker=account['user']['username'], text=phrase))
+        await session.commit()
+        meeting_id = meeting.id
+    ai.responses = ['## Decisions\n- Launch Tuesday [1]\n## Action items\n- Confirm timing [1]']
+    ended = {'sessionId': meeting_id, 'seconds': 180, 'startedAt': start.isoformat(),
+             'names': ['alice', 'bob'], 'notes': [{'who': 'bob', 'text': PRIVATE}]}
+    await post_huddle_summary(channel, uid(bob), ended)
+    await post_huddle_summary(channel, uid(bob), ended)
+    assert await publish_next()
+    assert not await publish_next()
+    assert not ai.calls
+    async with SessionLocal() as session:
+        message = (await session.scalars(select(Message).where(Message.huddle_session_id == meeting_id))).one()
+        result = await message_out(session, message, uid(carol))
+        assert '&doc=' not in result['body']
+        recap = result['huddle']['sharedNotes']
+        assert recap['state'] == 'ready' and recap['partial']
+        assert recap['decisions'] == ['alice · Launch on Tuesday'] and not recap['actions']
+        assert PRIVATE not in str(result)
+    assert (await client.get(f'/api/calls/sessions/{meeting_id}/transcript', headers=ch)).status_code == 403

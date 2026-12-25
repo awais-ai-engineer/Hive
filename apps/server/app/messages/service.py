@@ -289,7 +289,10 @@ async def serialize(
                 kind=message.kind,
                 **({} if deleted else await extras(session, message, viewer_id)),
                 huddle=(
-                    {"sessionId": meeting.id, "startedAt": meeting.started_at.isoformat(), "endedAt": meeting.ended_at.isoformat() if meeting.ended_at else None}
+                    {"sessionId": meeting.id, "startedAt": meeting.started_at.isoformat(),
+                     "endedAt": meeting.ended_at.isoformat() if meeting.ended_at else None,
+                     **({"sharedNotes": meeting.shared_notes} if not deleted and meeting.shared_notes
+                        and message.id == meeting.summary_message_id and meeting.channel_id == message.channel_id else {})}
                     if (meeting := huddle_sessions.get(message.huddle_session_id)) else None
                 ),
                 id=message.id,

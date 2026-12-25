@@ -143,14 +143,14 @@ export function CallStage() {
           <Icon name={tile.muted ? 'micOff' : 'mic'} size={14} className={tile.muted ? 'text-rose-300' : 'opacity-60'} />
         </li>)}
       </ul> : !call.captions.length ? <div className="mt-6 text-center text-sm" style={MUTED_TEXT}>
-        <p>{captionsSupported() ? 'Each person must enable their own microphone transcription. Finalized speech is saved as a raw transcript for meeting participants. AI meeting notes are generated separately.' : 'Speech transcription needs a supported browser or a configured self-hosted speech worker.'}</p>
+        <p>{captionsSupported() ? 'Each person must enable their own microphone transcription. Finalized speech is saved as a raw transcript for meeting participants. Use Meeting notes to include your speech in the shared recap.' : 'Speech transcription needs a supported browser or a configured self-hosted speech worker.'}</p>
         {captionsSupported() && !call.captionsOn && <UiButton type="button" onClick={toggleTranscription}
           className="mt-3 rounded-lg bg-[var(--brand)] px-3 py-1.5 text-sm font-semibold text-[var(--rail)]">Transcribe my microphone</UiButton>}
       </div>
         : <ol className="space-y-2 text-sm">{call.captions.map(caption => <li key={`${caption.userId}:${caption.id}`}>
           <time className="mr-2 text-xs opacity-60" dateTime={caption.timestamp}>{new Date(caption.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time><span className="font-semibold">{caption.username}: </span><span style={caption.final ? undefined : MUTED_TEXT}>{caption.text}</span></li>)}</ol>}
     </div>
-    <p className="border-t border-[rgb(255_255_255/0.08)] p-3 text-xs" style={MUTED_TEXT}>Finalized consented speech is saved as a raw transcript for meeting participants. Recognition can miss speech; capture interruptions are disclosed. AI notes are generated separately.</p>
+    <p className="border-t border-[rgb(255_255_255/0.08)] p-3 text-xs" style={MUTED_TEXT}>Finalized consented speech is saved as a raw transcript for meeting participants. Recognition can miss speech; capture interruptions are disclosed. Only opted-in speech is summarized for this conversation.</p>
   </aside>;
 
   return <><AlertDialog open={consent} onOpenChange={setConsent} title="Enable microphone transcription?" description="Only your consenting microphone is transcribed. If configured, Hive forwards short audio windows to its self-hosted speech worker without saving audio; otherwise browser recognition may use your browser provider. Finalized text is saved for meeting participants. Unsent text can be retained on this device until synchronization. Each person must consent separately." confirmLabel="Enable transcription" onConfirm={() => void calls.toggleTranscription(user?.username ?? 'You')} />
@@ -193,7 +193,7 @@ export function CallStage() {
       {full && sidePanel}
     </div>
 
-    <p role="status" className="px-4 py-1 text-xs" style={MUTED_TEXT}>Media: {call.status}. Microphone transcription: {call.captureState}. Caption visibility does not control transcription.</p>
+    <p role="status" className="px-4 py-1 text-xs" style={MUTED_TEXT}>{call.sharingNotes ? (call.captionsOn ? 'AI meeting notes · Your speech is included' : 'AI meeting notes · Your capture is stopped') : call.captionsOn ? `Microphone transcription · ${call.captureState}` : 'Meeting notes are shared after the huddle. Opt in to include your speech.'}</p>
     {call.error && <p role="alert" className="mx-4 mb-2 rounded-lg bg-rose-500/15 px-3 py-2 text-sm text-rose-200">{call.error}</p>}
     <footer className="relative flex flex-wrap items-start justify-center gap-1 border-t border-[rgb(255_255_255/0.08)] px-4 py-3 sm:gap-2">
       <RoundControl caption={call.muted ? 'Unmute' : 'Mute'} icon={call.muted ? 'micOff' : 'mic'} label={call.muted ? t('huddle.unmute') : t('huddle.mute')} warn={call.muted} onClick={() => calls.toggleMute()} />
@@ -202,7 +202,7 @@ export function CallStage() {
       <div className="shrink-0"><RoundControl caption="Raise hand" icon="hand" label={call.hand ? 'Lower your hand' : 'Raise your hand'} active={call.hand} onClick={() => calls.toggleHand()} /></div>
       <RoundControl caption="React" icon="smile" label="Send a reaction" active={menu === 'react'} onClick={() => setMenu(value => value === 'react' ? null : 'react')} />
       <div className="shrink-0"><RoundControl caption="Captions" icon="captions" label={call.captionsVisible ? 'Hide captions' : 'Show captions'} active={call.captionsVisible} onClick={toggleCaptions} /></div>
-      {user && call.sessionId && <RoundControl caption="Meeting notes" icon="file" label="Meeting notes" active={notesOpen} onClick={() => { setMenu(null); setNotesOpen(true); }} />}
+      {user && call.sessionId && <RoundControl caption="Meeting notes" icon="file" label="Meeting notes" active={notesOpen || !!call.sharingNotes && call.captionsOn} onClick={() => { setMenu(null); setNotesOpen(true); }} />}
       <RoundControl caption="Audio" icon="settings" label="Audio settings" active={menu === 'settings'} onClick={() => setMenu(value => value === 'settings' ? null : 'settings')} />
       <div className="ml-2 flex w-16 flex-col items-center gap-1 sm:ml-4">
         <UiButton type="button" onClick={() => void calls.leave()} aria-label={t('huddle.leave')} tooltip={t('huddle.leave')}
@@ -231,6 +231,6 @@ export function CallStage() {
     </footer>
   </section>
   </div>
-  {notesOpen && user && call.sessionId && <MeetingNotes key={call.sessionId} userId={user.id} sessionId={call.sessionId} onClose={() => setNotesOpen(false)} />}
+  {notesOpen && user && call.sessionId && <MeetingNotes key={call.sessionId} username={user.username} onClose={() => setNotesOpen(false)} />}
   </>;
 }
