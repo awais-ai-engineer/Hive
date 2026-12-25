@@ -321,7 +321,8 @@ body {
 .hive-sidebar-selected { border-radius: 9px; background: #abebd8; color: #0d3a31; font-weight: 630; }
 .hive-sidebar-selected > .ui-button { color: inherit; }
 .conversation-canvas { border-radius: 0 17px 17px 0; }
-.conversation-heading { margin-bottom: 8px; }
+.conversation-heading { margin-bottom: 0; }
+.conversation-heading + [role=status] { margin-top: 8px; }
 .conversation-heading h1 { font-size: 20px; letter-spacing: -.035em; }
 .conversation-heading [role=tablist] { gap: 22px; }
 .conversation-heading [role=tab] { height: 40px; font-size: 13px; padding: 0; color: var(--muted); }
@@ -347,6 +348,8 @@ body {
   .workspace-toolbar-search span, .workspace-toolbar-search kbd, .space-sidebar-heading { display: none; }
   .rail-mobile-trigger { justify-content: flex-start; font-size: 21px; font-weight: 700; letter-spacing: -.04em; }
   .mobile-compose { display: flex; }
+  .rail-mobile-top { gap: 6px; }
+  .rail-mobile-top .rail-profile-trigger { background: transparent; }
   .workspace-toolbar-search { width: 42px; height: 44px; padding: 0; background: transparent; border: none; color: var(--fg-base); justify-content: center; }
   .rail-mobile-tabs { background: var(--surface); height: calc(70px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); padding-inline: 8px; }
   .rail-mobile-tabs .rail-global-link { color: var(--muted); }
@@ -361,6 +364,8 @@ body {
   .hive-home[data-mobile-screen=chat] :is(.hive-workspace-toolbar,.rail-mobile-tabs) { display: none; }
   .conversation-canvas { border-radius: 0; padding: 0 12px 14px; }
   .conversation-heading h1 { font-size: 18px; }
+  .hive-home [aria-label="Channel messages"] article { padding-inline-start: 4px; gap: 10px; }
+  .hive-home .conversation-title { gap: 4px; }
   .conversation-title { min-height: 64px; flex-wrap: wrap; gap: 4px; padding: 6px 0; }
   .chat-mobile-control { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 42px; color: var(--muted); }
   .conversation-options { display: none; }
@@ -384,10 +389,11 @@ body {
   .search-overlay[data-closing=true] [role=dialog] { animation: hive-palette 160ms ease-in reverse both; }
   .workspace-toolbar-search { transition: transform .18s, background-color .18s, border-color .18s; }
   .workspace-toolbar-search:hover { transform: scale(1.015); background: rgb(255 255 255 / .11); }
+  .hive-home .ui-button:active:not(:disabled) { transform: scale(.97); }
   .rail-global-link svg { transition: transform .16s ease-out; }
   .rail-global-link:hover svg { transform: translateY(-2px); }
   .rail-global-link:active svg { transform: scale(.91); }
-  .home-content-shell > section, .hive-home aside[aria-label="Thread"], .hive-home [aria-label="Channel messages"] { animation: hive-palette 230ms ease-out; }
+  .hive-home aside[aria-label="Thread"], .hive-home [aria-label="Channel messages"] { animation: hive-palette 230ms ease-out; }
   @media (width < 760px) { .home-sidebar { animation: hive-drawer 230ms ease-out; } }
   .hive-home .conversation-heading [role=tab][aria-selected=true] { position: relative; border-color: transparent; }
   .hive-home .conversation-heading [role=tab][aria-selected=true]::after {

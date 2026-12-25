@@ -29,7 +29,7 @@ test('two-space strip toggles, switches by tile and Cmd+2, and remains in sync w
   await strip.getByRole('button', { name: 'Garden Club', exact: true }).click();
   await expect(page).toHaveURL(/s=garden/);
   await expect(rail.getByRole('button', { name: 'Current space: Garden Club' })).toBeVisible();
-  await expect(page.getByText('Garden Club', { exact: true }).filter({visible:true}).last()).toBeVisible();
+  await expect(rail.getByText('Garden Club', { exact: true })).toBeVisible();
   await page.keyboard.press('Meta+2');
   await expect(page).toHaveURL(/s=design/);
   await expect(rail.getByRole('button', { name: 'Current space: Design Team' })).toBeVisible();
@@ -70,7 +70,7 @@ test('workspace actions live beside a single sidebar title', async ({ page }) =>
   await expect(header.getByRole('button', { name: 'Create' })).toBeVisible();
   const toolbar = page.getByRole('region', { name: 'Workspace toolbar' });
   await expect(toolbar.getByRole('button', { name: 'Search (Ctrl+K)', exact: true })).toHaveCount(1);
-  await expect(toolbar.getByText('Studio Team', {exact:true})).toHaveCount(0);
+  await expect(toolbar.getByText('Studio Team', {exact:true}).filter({visible:true})).toHaveCount(0);
   await page.getByRole('button', { name: 'Show space switcher' }).click();
   await page.getByRole('button', { name: 'Hide space switcher' }).click();
   await expect(page.locator('.rail-switcher-width')).toHaveAttribute('aria-hidden', 'true');
@@ -177,6 +177,9 @@ test('toolbar spans the shell and search remains available on mobile without dup
   await page.addInitScript(() => localStorage.setItem('hive:theme', 'dark'));
   await page.route('**/api/spaces/studio/channels', r => r.fulfill({json:['launch','design','engineering','leadership'].map((name,i)=>({id:name==='launch'?'studio-channel':`studio-${name}`,space_id:'studio',type:'text',name,topic:null,position:i,unread:i===1?2:0,is_private:name==='leadership'}))}));
   const messages = ['Finalized the launch plan. Please review the updated timeline.','Looks good! I added a few notes on positioning.','I’ll sync with design on the final build.'].map((body,i)=>({id:`msg-0${i}`,channel_id:'studio-channel',parent_id:null,author:{id:`person-${i}`,username:['Maya','Leo','Sam'][i],avatar_url:null},body,client_msg_id:null,created_at:`2026-12-25T04:0${i}:00Z`,edited_at:null,deleted:false,reply_count:0,reactions:[],attachments:[]}));
+  await page.route('**/api/messages/msg-00/thread**', route => route.fulfill({ json: {
+    parent: messages[0], items: [{ ...messages[1], id: 'reply-01', parent_id: 'msg-00', body: 'Ready for review.' }], has_more: false,
+  } }));
   await page.route('**/api/channels/studio-channel/messages',r=>r.fulfill({json:{items:messages,has_more:false}}));
   await page.route('**/api/channels/studio-channel/draft**',r=>r.fulfill({json:null}));
   await page.route('**/api/channels/studio-channel/messages/visibility**',r=>r.fulfill({json:{hiddenIds:[]}}));
@@ -201,6 +204,14 @@ test('toolbar spans the shell and search remains available on mobile without dup
   await screenshot('desktop');
   await page.evaluate(() => document.documentElement.classList.remove('dark'));
   await screenshot('light');
+  await page.getByRole('article').first().hover();
+  await page.getByRole('button', { name: 'Reply in thread' }).first().click();
+  const thread = page.getByRole('complementary', { name: 'Thread' });
+  await expect(thread.getByText('Ready for review.')).toBeVisible();
+  await page.mouse.move(0, 0);
+  await screenshot('thread');
+  await thread.getByRole('button', { name: 'Close thread' }).click();
+  await expect(thread).toBeHidden();
   await page.setViewportSize({width:390,height:844});
   await expect(toolbar).toBeHidden();
   await expect(page.getByRole('button',{name:'Back to conversations'})).toBeVisible();

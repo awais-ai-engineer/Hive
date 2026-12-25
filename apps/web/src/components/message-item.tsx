@@ -54,8 +54,8 @@ function AttachmentView({ file, own }: { file: Attachment; own: boolean }) {
   const href = /^https?:\/\//.test(file.url) ? file.url : `${API_URL}${file.url}`;
   if (file.kind === 'video') return <video src={href} controls preload="metadata" playsInline onLoadedMetadata={fixVideoDuration} className="max-h-80 max-w-full rounded" />;
   if (file.kind === 'image' && file.url) {
-    return <a href={href} target="_blank" rel="noreferrer" className="block w-fit">
-      <img src={href} alt={file.filename} loading="lazy" className="max-h-64 max-w-full rounded border border-white/10" />
+    return <a href={href} target="_blank" rel="noreferrer" className="block w-fit max-w-full">
+      <img src={href} alt={file.filename} loading="lazy" className="max-h-64 max-w-full rounded-xl border border-white/10 sm:max-w-[min(100%,450px)]" />
     </a>;
   }
   return <a href={href} className="flex w-fit max-w-full items-center gap-2 rounded border border-white/10 px-3 py-2 text-sm hover:border-amber-400/60">

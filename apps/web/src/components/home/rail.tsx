@@ -138,7 +138,7 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
     ]} />
   </>;
   const profileItems = [
-    { label: 'Appearance', children: [{ label: dark ? 'Use light theme' : 'Use dark theme', onSelect: toggle }] },
+    { label: dark ? 'Use light theme' : 'Use dark theme', onSelect: toggle },
     { label: 'Set a status', onSelect: () => setStatusDialog(true) },
     { label: 'Quiet hours', onSelect: () => router.push('/settings?section=notifications') },
     { label: 'Preferences', onSelect: () => router.push('/settings') },

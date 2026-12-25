@@ -509,7 +509,7 @@ function Home() {
   }
 
   // Full-screen app shell: workspace rail, conversation sidebar, then the open conversation.
-  return <main data-mobile-screen={selected && !view ? 'chat' : view ? 'view' : 'home'} className="hive-home flex h-dvh flex-col overflow-hidden bg-canvas">
+  return <main data-mobile-screen={selected && !showView ? 'chat' : view || selected ? 'view' : 'home'} className="hive-home flex h-dvh flex-col overflow-hidden bg-canvas">
     <Rail spaces={spaces} current={space?.slug ?? null} onSwitch={next => go({ s: next })} unread={notifications} todos={todoCount}
       switcherOpen={switcherOpen} onToggleSwitcher={toggleSwitcher} onNewHuddle={startHuddle}>
     <div className="home-sidebar">

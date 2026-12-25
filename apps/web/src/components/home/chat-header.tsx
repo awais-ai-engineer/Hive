@@ -146,8 +146,8 @@ export function ChatHeader({ onHome, title, channel, space, conversation, tab = 
           {(channel.is_private || channel.topic) && <p className="truncate text-sm text-white/55">{channel.is_private && <span className="mr-2 rounded-full bg-brand-soft px-2 py-0.5 text-xs font-medium text-brand">Private channel</span>}{channel.topic}</p>}
         </div>
         {channel.type !== 'voice' && <HuddleButton channelId={channel.id} title={`#${channel.name}`} ring />}
-      {mobileTools}
-      <div className="conversation-options" data-expanded={expanded}>
+        {mobileTools}
+        <div className="conversation-options" data-expanded={expanded}>
           {channel.type !== 'voice' && <AskHive spaceId={space.id} inline />}
           {channel.type !== 'voice' && onTimerChanged && (space.my_role === 'owner' || space.my_role === 'admin') && <TimerButton channelId={channel.id} seconds={channel.disappear_after} onChanged={onTimerChanged} onError={onError ?? (() => {})} />}
           <Controls {...controls} />
@@ -158,7 +158,7 @@ export function ChatHeader({ onHome, title, channel, space, conversation, tab = 
               onLeft={() => { setPanel(false); onLeft?.(); }} />}
           </div>}
           <Stack people={members.map(member => member.user)} total={space.member_count} href={`/s/${space.slug}/members`} />
-      </div>
+        </div>
       </div>
       {onTab && channel.type !== 'voice' && <div role="tablist" aria-label="Channel views" className="mt-1 flex justify-between gap-1 overflow-x-auto sm:justify-start sm:gap-5">
         <Tab active={tab === 'messages'} icon="message" label={t('tabs.messages')} onClick={() => onTab('messages')} />
