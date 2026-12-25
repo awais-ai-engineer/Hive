@@ -27,7 +27,7 @@ test('channel tabs can drag forward and back without switching mid-gesture',asyn
   await page.goto('/home?s=studio&c=studio-channel');
   const group=page.getByRole('tablist',{name:'Channel views'});
   await expect(group.locator('.hive-tab-glass')).toBeVisible();
-  await expect(page.locator('.workspace-toolbar-brand .hive-wordmark')).toHaveCSS('font-weight', '690');
+  await expect(page.locator('.hive-workspace-toolbar .hive-logo, .hive-workspace-toolbar .hive-wordmark')).toHaveCount(0);
   const messages=group.getByRole('tab',{name:'Messages'});
   const files=group.getByRole('tab',{name:'Files'});
   await expect(messages).toHaveAttribute('aria-selected','true');

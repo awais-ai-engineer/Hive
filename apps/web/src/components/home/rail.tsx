@@ -9,7 +9,7 @@ import { apiData, requestError, SPACES_CHANGED, type Space } from '../../lib/spa
 import { isTextEntryTarget } from '../../lib/keyboard';
 import { activeStatus } from '../../lib/status';
 import { Avatar } from '../ui/avatar';
-import { Icon, Logo, type IconName } from '../ui/icons';
+import { Icon, type IconName } from '../ui/icons';
 import { OPEN_SEARCH } from '../search/search-palette';
 import { StatusDialog } from '../status-dialog';
 import { SpaceIcon, SpaceTiles } from './space-tiles';
@@ -206,12 +206,10 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
   return <>
     <header role="region" className="hive-workspace-toolbar on-dark" aria-label="Workspace toolbar">
       <div className="workspace-toolbar-left">
-        <Link href="/home" className="workspace-toolbar-brand" aria-label="Hive home"><Logo /><span className="hive-wordmark">hive</span></Link>
         <div className="rail-mobile-top">
           {controls}
           <Sheet open={sheet} onOpenChange={setSheet} title="Your spaces" description="Choose a work space or community."
             trigger={<UiButton type="button" aria-label={selectedSpace ? `Current space: ${selectedSpace.name}` : 'Open spaces'} className="rail-mobile-trigger">
-              <Logo size={26} /><span className="hive-wordmark">hive</span>
               <span className="workspace-name truncate">{selectedSpace?.name ?? 'No space yet'}</span>
             </UiButton>}>
             <nav aria-label="Spaces" onKeyDown={arrows}>

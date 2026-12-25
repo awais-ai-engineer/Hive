@@ -16,8 +16,6 @@
   --on-brand: #102339;
   --muted: #abbaca;
 }
-.workspace-mark { fill: #f1f6fc; flex: none; }
-.workspace-mark path:first-child { fill: #a8d6ff; }
 .hive-wordmark {
   font-family: var(--font-inter), sans-serif;
   font-weight: 690;
@@ -25,12 +23,6 @@
   line-height: 1;
   text-transform: lowercase;
 }
-.workspace-toolbar-brand .hive-wordmark { font-size: 26px; color: white; }
-.rail-mobile-trigger .hive-wordmark { font-size: 21px; flex: none; }
-.rail-mobile-trigger .workspace-name { font-size: 15px; margin-left: 5px; }
-.rail-mobile-trigger .workspace-mark { width: 26px; height: 26px; }
-:root:not(.dark) :is(.rail-mobile-trigger, .light-brand) .workspace-mark { fill: #102339; }
-:root:not(.dark) :is(.rail-mobile-trigger, .light-brand) .workspace-mark path:first-child { fill: #35648c; }
 .hive-home .space-rail { padding-top: clamp(8px, 100dvh - 790px, 58px); }
 .hive-home .rail-global { gap: clamp(5px, 10vh - 70px, 17px); }
 .hive-home .rail-global-link { font-size: 12px; }
@@ -95,7 +87,6 @@
 @media (width < 760px) {
   .hive-home .rail-mobile-top .rail-profile-trigger { order: 2; }
   .hive-home .rail-mobile-trigger { gap: 8px; }
-  .hive-home .rail-mobile-trigger svg.workspace-mark { display: block; }
   .hive-home .on-sidebar .conversation-filter { display: none; }
 }
 @media (width < 760px) {
@@ -116,5 +107,23 @@
   }
   .dark .hive-home[data-mobile-screen=home] .workspace-toolbar-search {
     background: #1c2c40; border-color: #37475a;
+  }
+}
+
+.hive-logo { display: block; flex: none; }
+.hive-home .rail-mobile-trigger .workspace-name { flex: 1; text-align: left; }
+[data-hive-opening-loader] .ui-spinner {
+  width: 68px; height: 68px; flex: none;
+  border: none; border-radius: 0;
+  background: center / contain no-repeat url('/icon.svg?v=blue-h');
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-hive-opening-loader] .ui-spinner {
+    animation: hive-breathe 1.7s ease-in-out infinite alternate;
+  }
+  @keyframes hive-breathe {
+    from { transform: scale(.96); opacity: .85; }
+    to { transform: scale(1); opacity: 1; }
   }
 }

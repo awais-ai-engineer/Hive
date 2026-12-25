@@ -1,5 +1,5 @@
 /* Hive service worker: an offline page for navigations, and Web Push. API responses are never cached. */
-const CACHE = 'hive-shell-v1';
+const CACHE = 'hive-shell-blue-h-v2';
 const OFFLINE = '/offline.html';
 
 self.addEventListener('install', event => {
@@ -8,7 +8,7 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
+    caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('hive-shell-') && key !== CACHE).map(key => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });

@@ -98,9 +98,5 @@ export function Icon({ name, size = 18, ...props }: { name: IconName; size?: num
 }
 
 export function Logo({ size = 33 }: { size?: number }) {
-  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 250 226" className="workspace-mark">
-    <path d="M123 2L94 59C26 84 53 197 161 180L138 219C72 241 0 190 2 112Q14 5 123 2" />
-    <path d="M126 47L143 21C252 -9 299 149 171 198Q247 63 126 47" />
-    <circle cx="125" cy="116" r="32" />
-  </svg>;
+  return <img src="/icon.svg?v=blue-h" alt="" width={size} height={size} className="hive-logo" />;
 }

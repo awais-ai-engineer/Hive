@@ -19,14 +19,21 @@ export const metadata: Metadata = {
   title: 'Hive',
   description: 'Chat, communities and calls in one place.',
   manifest: '/manifest.webmanifest',
-  icons: { icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/icon-192.png', sizes: '192x192', type: 'image/png' }], apple: '/apple-touch-icon.png' },
+  icons: {
+    icon: [
+      { url: '/favicon.ico?v=blue-h', sizes: '16x16 32x32 48x48 64x64', type: 'image/x-icon' },
+      { url: '/favicon-32.png?v=blue-h', sizes: '32x32', type: 'image/png' },
+      { url: '/icon.svg?v=blue-h', sizes: 'any', type: 'image/svg+xml' },
+    ],
+    apple: '/apple-touch-icon.png?v=blue-h',
+  },
   appleWebApp: { capable: true, title: 'Hive', statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f6f5fb' },
-    { media: '(prefers-color-scheme: dark)', color: '#0d0b17' },
+    { media: '(prefers-color-scheme: light)', color: '#f4f8fc' },
+    { media: '(prefers-color-scheme: dark)', color: '#061e37' },
   ],
 };
 

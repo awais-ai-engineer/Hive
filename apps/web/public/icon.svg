@@ -1,6 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="512" height="512">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#6d4aff"/></linearGradient></defs>
-  <rect width="32" height="32" rx="7" fill="url(#g)"/>
-  <path fill="#fff" d="M16 4.5 25.5 10v12L16 27.5 6.5 22V10Z"/>
-  <path fill="#6d4aff" d="m16 10.5 4.6 2.7v5.6L16 21.5l-4.6-2.7v-5.6Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="tile" x2=".8" y2="1">
+      <stop stop-color="#0b2847"/><stop offset="1" stop-color="#031931"/>
+    </linearGradient>
+    <linearGradient id="blue" x2="1" y2=".5">
+      <stop stop-color="#437fb3"/><stop offset=".5" stop-color="#6098c5"/><stop offset="1" stop-color="#89afce"/>
+    </linearGradient>
+    <path id="stem" d="M20 50l1-21q.2-4 4.2-5.5l13.7-5q5-1.6 4.7 3.4l-.8 14q-.3 4.6-4.4 6.1L25 47q-3 1-5 3Z"/>
+    <path id="link" d="M19 77l.9-21q.2-4 4.7-5.9l22-8.1q5-2 6.3 1.9 1.2 3.5-3.1 5l-5.5 2q-2.6 1-2.8 5l-.8 14q-.1 4.4-4.2 6l-13 5q-4.8 1.7-4.5-3.9Z"/>
+  </defs>
+  <rect width="100" height="100" rx="21" fill="url(#tile)"/>
+  <g fill="url(#blue)">
+    <use href="#stem"/><use href="#link"/>
+    <g transform="rotate(180 50 50)"><use href="#stem"/><use href="#link"/></g>
+  </g>
 </svg>

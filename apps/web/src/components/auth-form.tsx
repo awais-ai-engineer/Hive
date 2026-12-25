@@ -81,8 +81,8 @@ export default function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
         <div aria-hidden className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-[rgb(255_255_255/0.12)] blur-3xl" />
         <div aria-hidden className="absolute -bottom-24 left-10 h-72 w-72 rounded-full bg-[color-mix(in_srgb,var(--chrome-mark)_20%,transparent)] blur-3xl" />
         <div className="relative max-w-md">
-          <Logo size={44} />
-          <h2 className="mt-6 text-4xl font-extrabold leading-tight">Chat, discuss and build <span style={{ color: 'var(--brand)' }}>together.</span></h2>
+          <Logo size={68} />
+          <h2 className="mt-6 text-4xl font-extrabold leading-tight">Chat, discuss and build <span style={{ color: 'var(--chrome-mark)' }}>together.</span></h2>
           <p className="mt-3 text-lg opacity-85">Your team&apos;s chat, your community&apos;s forum and your calls, all in one place.</p>
           <ul className="mt-8 space-y-4">{features.map(([icon, heading, text]) => <li key={heading} className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[rgb(255_255_255/0.15)]"><Icon name={icon} size={20} /></span>
@@ -90,7 +90,7 @@ export default function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
           </li>)}</ul>
         </div>
       </section>
-      <section className="flex items-center justify-center px-4 py-12">
+      <section className="flex items-center justify-center px-4 pt-12 pb-24 sm:pb-12">
         <div className="card animate-in w-full max-w-md p-7 sm:p-8">
           <h1 className="text-2xl font-extrabold">{signup ? 'Create your account' : 'Welcome back'}</h1>
           <p className="mt-1 text-sm text-white/55">{signup ? 'Create an account to start or join a workspace.' : 'Log in to continue to Hive.'}</p>

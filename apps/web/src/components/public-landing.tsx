@@ -60,6 +60,6 @@ export default function PublicLanding({ guide = false }: { guide?: boolean }) {
       <div className={styles.featureGrid}>{FEATURES.map(feature => <article key={feature.title}><Icon name={feature.icon} size={22} /><h3>{feature.title}</h3><p>{feature.text}</p></article>)}</div>
     </section>
     <section className={styles.cta}><div><h2>Bring your people together.</h2><p>Start with an account, then create or join a space.</p></div><Link className={styles.primary} href="/signup">Create an account <Icon name="chevronRight" size={16} /></Link></section>
-    <footer className={styles.footer}><div><span className={styles.footerBrand + ' light-brand'}><Logo size={22} /> <span className="hive-wordmark">Hive</span></span><p>Communication and collaboration, together.</p><Link href="/status">Service status</Link> · <Link href="/guide">Product guide</Link></div><div><h3>Trust &amp; community</h3><PolicyLinks /><p className={styles.draft}>Policy documents are marked as templates pending legal review.</p></div></footer>
+    <footer className={styles.footer}><div><span className={styles.footerBrand}><Logo size={22} /> <span className="hive-wordmark">Hive</span></span><p>Communication and collaboration, together.</p><Link href="/status">Service status</Link> · <Link href="/guide">Product guide</Link></div><div><h3>Trust &amp; community</h3><PolicyLinks /><p className={styles.draft}>Policy documents are marked as templates pending legal review.</p></div></footer>
   </main>;
 }

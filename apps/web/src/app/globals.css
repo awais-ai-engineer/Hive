@@ -290,12 +290,10 @@ body {
 .hive-workspace-toolbar {
   display: grid; grid-template-columns: 1fr minmax(0, min(54vw, 655px)) 1fr;
   align-items: center; flex: 0 0 56px; padding: 0 22px;
-  --hive-mark: var(--chrome-mark);
 }
-.workspace-toolbar-brand, .workspace-search-group, .workspace-toolbar-actions, .space-sidebar-heading {
+.workspace-search-group, .workspace-toolbar-actions, .space-sidebar-heading {
   display: flex; align-items: center; gap: 8px;
 }
-.workspace-toolbar-brand { width: fit-content; font-size: 22px; font-weight: 720; letter-spacing: -.045em; }
 .workspace-toolbar-actions { justify-content: flex-end; }
 .workspace-toolbar-actions .rail-control, .workspace-search-group .rail-control { color: var(--rail-muted); min-width: 32px; width: 32px; }
 .workspace-toolbar-search {
@@ -354,7 +352,7 @@ body {
     color: var(--fg-base); --fg: var(--fg-base); --rail-fg: var(--fg-base);
   }
   .workspace-toolbar-left, .rail-mobile-trigger { min-width: 0; flex: 1; }
-  .workspace-toolbar-brand, .workspace-toolbar-actions, .workspace-search-group .rail-control,
+  .workspace-toolbar-actions, .workspace-search-group .rail-control,
   .workspace-toolbar-search span, .workspace-toolbar-search kbd, .space-sidebar-heading { display: none; }
   .rail-mobile-trigger { justify-content: flex-start; font-size: 21px; font-weight: 700; letter-spacing: -.04em; }
   .mobile-compose { display: flex; }
