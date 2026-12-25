@@ -582,23 +582,35 @@ body {
 
 /* Huddles share a camera-off scene and a separate hardware control strip. */
 .hive-landscape { background: #103a48 url('/huddle-coast.svg') center / cover; }
-.ui-dialog.hive-preflight { width:min(544px,calc(100vw - 28px)); padding:18px; border-radius:22px; max-height:94dvh; }
+.ui-dialog.hive-preflight { width:min(752px,calc(100vw - 32px)); padding:22px; border-radius:22px; max-height:94dvh; }
 .hive-preflight .ui-dialog-heading { margin:0; font-size:19px; }
 .hive-preflight .ui-dialog-heading h2 { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .hive-preflight .ui-help { margin:0 0 16px; font-size:13px; }
-.hive-join-tools { display:flex; align-items:center; gap:8px; padding-top:16px; }
-.hive-join-tools button { min-height:44px; white-space:nowrap; }
+.hive-setup { display:grid; grid-template-columns:minmax(0,1fr) 256px; gap:22px; }
+.hive-viewfinder { position:relative; min-height:244px; overflow:hidden; border-radius:16px; background:radial-gradient(ellipse at 50% 40%,#23535b,transparent 67%),linear-gradient(125deg,#102937,#101b2b); }
+.hive-portrait { display:flex; border-radius:26px; overflow:hidden; outline:1px solid #ffffff36; outline-offset:5px; }
+.hive-join-tools { display:flex; flex-direction:column; justify-content:center; gap:8px; }
+.hive-join-tools .hive-device { display:flex; gap:10px; justify-content:flex-start; align-items:center; min-height:56px; font-size:14px; padding:0 12px; background:var(--surface-2); border-radius:12px; color:var(--fg-base); }
+.hive-switch { width:34px; height:20px; border-radius:14px; background:#667685; padding:3px; }
+.hive-switch::before { content:""; display:block; background:white; width:14px; height:14px; border-radius:50%; }
+.hive-device[aria-pressed=true] .hive-switch { background:#008764; }
+.hive-device[aria-pressed=true] .hive-switch::before { transform:translateX(14px); }
+.hive-join-actions { display:flex; align-items:center; gap:10px; margin-top:16px; }
+.hive-join-actions button { min-height:44px; white-space:nowrap; }
+.hive-join-actions button:last-child { flex:1; }
+@media (prefers-reduced-motion:no-preference) {
+  .hive-portrait { transition:box-shadow .12s ease-out; }
+  .hive-switch::before { transition:transform .16s ease-out; }
+}
 .hive-stage { width:min(840px,100%); height:min(82dvh,620px); box-shadow:0 24px 88px #0007; }
 @media (max-width:640px) {
   .ui-dialog.hive-preflight { top:auto; bottom:0; left:0; transform:none; width:100%; padding:16px 16px max(20px,env(safe-area-inset-bottom)); border-radius:22px 22px 0 0; }
   .ui-dialog.hive-preflight[data-state=open] { animation:none; }
   .hive-stage { height:96dvh; }
-  .hive-join-tools > button { padding-inline:10px; }
-}
-@media (max-width:360px) {
-  .hive-join-tools { display:grid; grid-template-columns:1fr 1fr; justify-items:center; }
-  .hive-join-tools > span:nth-child(3) { display:none; }
-  .hive-join-tools > button { width:100%; }
+  .hive-setup { grid-template-columns:1fr; gap:14px; }
+  .hive-viewfinder { min-height:clamp(168px,26dvh,240px); }
+  .hive-join-tools .hive-device { min-height:48px; }
+  .hive-join-actions { margin-top:6px; }
 }
 @media (max-width:640px) and (prefers-reduced-motion:no-preference) {
   .ui-dialog.hive-preflight[data-state=open] { animation:hive-sheet-in .24s cubic-bezier(.2,.8,.2,1); }

@@ -74,17 +74,20 @@ export function PrejoinDialog() {
 
   const control = (on: boolean, icon: 'mic' | 'video', label: string, toggle: () => void) =>
     <UiButton type="button" onClick={toggle} aria-pressed={on} tooltip={label} aria-label={label}
-      style={{ background: on ? 'var(--brand)' : 'var(--surface-2)', color: on ? 'var(--rail)' : 'var(--fg-base)' }}
-      className="relative flex h-11 w-11 items-center justify-center rounded-full transition hover:brightness-110">
-      <Icon name={icon} size={20} />{!on && <span aria-hidden className="absolute h-7 w-0.5 rotate-45 rounded bg-current" />}
+      className="hive-device">
+      <Icon name={icon} size={19} />
+      <span>{icon === 'mic' ? 'Microphone' : 'Camera'}</span>
+      <span className="ml-auto text-xs opacity-75">{on ? 'On' : 'Off'}</span>
+      <span className="hive-switch" aria-hidden />
     </UiButton>;
 
   return <Dialog open={!!pending} onOpenChange={open => { if (!open) finish(null); }} title={pending?.title ? `Huddle in ${pending.title}` : 'Join huddle'} description="Only you can see this preview." className="hive-preflight">
-    <div className="hive-landscape relative aspect-video min-h-56 w-full overflow-hidden rounded-2xl bg-[var(--call-surface)]">
+    <div className="hive-setup">
+    <div className="hive-viewfinder">
       <video ref={video} muted autoPlay playsInline className={`absolute inset-0 h-full w-full -scale-x-100 object-cover ${camera ? '' : 'hidden'}`} />
       {!camera && <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
-        <span className="overflow-hidden rounded-3xl shadow-lg ring-4 ring-white/20"><Avatar name={user?.username || 'You'} src={user?.avatar_url} size={84} /></span>
-        <span className="flex items-center gap-1.5 rounded-full bg-black/40 px-3 py-1 text-xs text-white"><Icon name="video" size={14} />Camera is off</span>
+        <span className="hive-portrait" style={{ boxShadow: `0 0 0 ${muted ? 0 : Math.min(level / 4, 14)}px rgb(71 236 196 / .25)` }}><Avatar name={user?.username || 'You'} src={user?.avatar_url} size={88} /></span>
+        <span className="text-xs text-white/80">Camera is off</span>
       </div>}
       <span className="absolute bottom-3 left-3 max-w-[75%] truncate rounded-lg bg-black/50 px-2 py-1 text-xs text-white">{user?.username || 'You'}{muted && ' · Muted'}</span>
       <span aria-hidden className="absolute left-3 top-1/2 h-1/3 w-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-white/20">
@@ -92,14 +95,16 @@ export function PrejoinDialog() {
           style={{ transform: `scaleY(${muted ? 0 : Math.min(1, level / 50)})` }} />
       </span>
     </div>
-    {note && <p role="status" className="mt-3 text-sm opacity-80">{note}</p>}
     <div className="hive-join-tools">
-        <span className="relative flex">{control(!muted, 'mic', muted ? 'Unmute microphone' : 'Mute microphone', () => setMuted(value => !value))}</span>
-        <span className="relative flex">{control(camera, 'video', camera ? 'Turn camera off' : 'Turn camera on', () => setCamera(value => !value))}</span>
-      <span className="flex-1" />
+    {note && <p role="status" className="mt-3 text-sm opacity-80">{note}</p>}
+        {control(!muted, 'mic', muted ? 'Unmute microphone' : 'Mute microphone', () => setMuted(value => !value))}
+        {control(camera, 'video', camera ? 'Turn camera off' : 'Turn camera on', () => setCamera(value => !value))}
+      <div className="hive-join-actions">
       <UiButton type="button" className="btn-ghost px-4 py-2" onClick={() => finish(null)}>Cancel</UiButton>
       <UiButton type="button" className="flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 font-semibold text-emerald-950 hover:bg-emerald-400" onClick={() => finish({ muted, camera })}>
         <Icon name="headphones" size={16} />Join huddle</UiButton>
+      </div>
+    </div>
     </div>
   </Dialog>;
 }
