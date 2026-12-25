@@ -5,17 +5,17 @@ import { useRef, useState, type Ref, type CSSProperties, type PointerEvent } fro
 import { Icon } from './ui/icons';
 import styles from './composer.module.css';
 
-const TRAVEL = 78;
-const THRESHOLD = 48;
+const TRAVEL = 94;
+const THRESHOLD = 52;
 const SLOP = 7;
 
 /**
  * One real Send control. Clicking or activating by keyboard submits normally.
- * A deliberate leftward swipe opens scheduling; partial/cancelled swipes never send.
+ * A deliberate rightward swipe opens scheduling; partial/cancelled swipes never send.
  */
-export function SendGesture({ buttonRef, label, disabled, canSchedule, scheduleOpen, scheduleUnavailable, onSchedule }: {
+export function SendGesture({ buttonRef, label, disabled, canSchedule, scheduleOpen, scheduleSupported, scheduleUnavailable, onSchedule }: {
   buttonRef: Ref<HTMLButtonElement>; label: string; disabled: boolean; canSchedule: boolean; scheduleOpen: boolean;
-  scheduleUnavailable?: boolean; onSchedule: () => void;
+  scheduleSupported: boolean; scheduleUnavailable?: boolean; onSchedule: () => void;
 }) {
   const [distance, setDistance] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -28,7 +28,7 @@ export function SendGesture({ buttonRef, label, disabled, canSchedule, scheduleO
     if (!gesture || gesture.id !== event.pointerId) return;
     pointer.current = null;
     setDistance(0); setDragging(false); setArmed(false);
-    const dx = gesture.x - event.clientX, dy = Math.abs(gesture.y - event.clientY);
+    const dx = event.clientX - gesture.x, dy = Math.abs(gesture.y - event.clientY);
     const moved = gesture.moved || Math.hypot(dx,dy) > SLOP;
     if (cancelled || moved) {
       skipClick.current = true;
@@ -36,13 +36,12 @@ export function SendGesture({ buttonRef, label, disabled, canSchedule, scheduleO
       event.preventDefault();
     }
   }
-  return <div className={styles.sendGroup} data-dragging={dragging || undefined} data-armed={armed || undefined} style={{ '--send-drag': `${distance}px` } as CSSProperties}>
-    {canSchedule && <span className={styles.sendTrack} aria-hidden><span><Icon name="clock" size={16} /></span><span className={styles.sendTrackText}>Schedule</span></span>}
+  return <div className={styles.sendGroup} data-schedule-supported={scheduleSupported&&!scheduleUnavailable || undefined} data-schedule-ready={canSchedule || undefined} data-dragging={dragging || undefined} data-armed={armed || undefined} style={{ '--send-drag': `${distance}px` } as CSSProperties}>
     <UiButton ref={buttonRef} type="submit" aria-label={label} aria-expanded={canSchedule ? scheduleOpen : undefined}
       aria-keyshortcuts={canSchedule ? 'Alt+Enter Shift+F10' : undefined}
-      tooltip={canSchedule ? 'Click to send · Drag left or press Alt+Enter to schedule' : scheduleUnavailable ? 'View-once messages cannot be scheduled' : label} disabled={disabled}
+      tooltip={canSchedule ? 'Click to send · Drag right or press Alt+Enter to schedule' : scheduleUnavailable ? 'View-once messages cannot be scheduled' : label} disabled={disabled}
       className={`${styles.sendGesture} flex h-9 items-center gap-1.5 rounded-lg bg-brand px-2.5 sm:px-4 text-sm font-semibold text-[var(--on-brand)] hover:bg-brand-strong disabled:bg-[var(--surface-2)] disabled:text-[var(--muted)]`}
-      data-schedulable={canSchedule || undefined}
+      data-schedulable={scheduleSupported&&!scheduleUnavailable || undefined}
       onPointerDown={event => {
         if (!event.isPrimary || event.button !== 0 || disabled) return;
         skipClick.current = false;
@@ -52,7 +51,7 @@ export function SendGesture({ buttonRef, label, disabled, canSchedule, scheduleO
       onPointerMove={event => {
         const gesture = pointer.current;
         if (!gesture || gesture.id !== event.pointerId) return;
-        const dx = gesture.x - event.clientX, dy = Math.abs(gesture.y - event.clientY);
+        const dx = event.clientX - gesture.x, dy = Math.abs(gesture.y - event.clientY);
         if (Math.hypot(dx, dy) > SLOP) gesture.moved = true;
         if (!gesture.moved) return;
         setArmed(canSchedule && dx >= THRESHOLD && dy <= 38 && dx > dy * 1.4);
@@ -72,7 +71,8 @@ export function SendGesture({ buttonRef, label, disabled, canSchedule, scheduleO
         if (event.key === 'Escape' && pointer.current) { pointer.current = null; skipClick.current = true; setDragging(false); setDistance(0); setArmed(false); }
       }}>
       <Icon name={armed ? 'clock' : 'send'} size={15} />
-      <span className="hidden sm:inline">{armed ? 'Schedule' : label}</span>
+      <span className={styles.sendLabel}>{armed ? 'Later' : label}</span>
     </UiButton>
+    {scheduleSupported&&!scheduleUnavailable && <span className={styles.sendTrack} aria-hidden><span className={styles.sendTrackCopy}><span>Drag <Icon name="chevronRight" size={12} /></span><span>to schedule</span></span><Icon name="clock" size={16} className={styles.sendTrackClock} /></span>}
   </div>;
 }
