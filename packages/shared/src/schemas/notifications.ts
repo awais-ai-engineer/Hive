@@ -37,6 +37,6 @@ export const notificationCountSchema = z.object({ count: z.number().int().nonneg
 export type NotificationCount = z.infer<typeof notificationCountSchema>;
 
 export const notificationPreferencesSchema = z.object({
-  preferences: z.record(notificationTypeSchema, z.boolean()),
+  preferences: z.partialRecord(notificationTypeSchema, z.boolean()),
 });
 export type NotificationPreferences = z.infer<typeof notificationPreferencesSchema>;

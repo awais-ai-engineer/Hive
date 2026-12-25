@@ -241,6 +241,7 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
     {user && !chat.connected && <p role="status" className={styles.connectionStatus}><span aria-hidden className={styles.connectionDot}/>Reconnecting…</p>}
     {(error || chat.error) && <p role="alert" className="mb-2 text-sm text-rose-400">{error || chat.error}</p>}
+    {chat.initialFailed && <UiButton type="button" className="btn-ghost mb-2 self-start" onClick={chat.retryInitial}>Retry loading messages</UiButton>}
     <PinnedMessages
       pins={pins}
       loading={!pinsReady && !pinsError && !!user}
@@ -257,7 +258,7 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
       }}>
       {chat.hasOlder && <UiButton onClick={() => void loadOlder()} className="mb-4 w-full text-sm text-amber-400">Load older messages</UiButton>}
       {!chat.ready && <LoadingState label="Loading messages" />}
-      {chat.ready && !chat.messages.length && <EmptyState layout="compact" title="No messages yet" description="Send a message to start the conversation." />}
+      {chat.ready && !chat.initialFailed && !chat.messages.length && <EmptyState layout="compact" title="No messages yet" description="Send a message to start the conversation." />}
       {chat.messages.map((message, index) => {
   const previous = chat.messages[index - 1];
   const currentDate = new Date(message.created_at);

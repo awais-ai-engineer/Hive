@@ -43,12 +43,12 @@ export default function Home() {
     const load = async () => {
       try {
         const res = await fetch(`${API_URL}/api/health`, { cache: 'no-store' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok && res.status !== 503) throw new Error(`HTTP ${res.status}`);
         const data = (await res.json()) as HealthResponse;
         if (!data?.services || !['ok','degraded'].includes(data.status) || !(['postgres','redis','moderation'] as const).every(key => ['up','down'].includes(data.services[key]))) throw new Error('Invalid health response');
         if (!cancelled) {
           setHealth(data);
-          setApiState('up');
+          setApiState(res.ok ? 'up' : 'down');
         }
       } catch {
         if (!cancelled) {

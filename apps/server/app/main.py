@@ -2,7 +2,7 @@ import logging
 from contextlib import asynccontextmanager
 
 import socketio
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -79,6 +79,21 @@ api.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+@api.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    # Bearer-authenticated and cookie-authenticated API responses must not
+    # be stored by a shared cache. Public media assets are served elsewhere.
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    if settings.cookie_secure:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return response
+
+
 api.include_router(availability_router, prefix="/api")
 api.include_router(health.router, prefix="/api")
 api.include_router(auth_router, prefix="/api")

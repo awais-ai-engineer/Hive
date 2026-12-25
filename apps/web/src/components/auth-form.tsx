@@ -26,7 +26,7 @@ export default function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
     if (next) setNextQuery(`?${new URLSearchParams({ next: safeReturnPath(next) })}`);
     const reason = params.get('authError');
     if (reason === 'unavailable') setError('Google sign-in is not configured yet.');
-    else if (reason === 'account') setError('This email is connected to a different Google account. Try that account or log in with email and password.');
+    else if (reason === 'account') setError('This email already has an account. Use its original sign-in method; linking Google requires verification.');
     else if (reason === 'failed') setError('Google sign-in could not be completed. Please try again.');
   }, []);
 
