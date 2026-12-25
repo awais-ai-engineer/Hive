@@ -1,6 +1,6 @@
 'use client';
 
-import { Button as UiButton, Dialog } from '@hive/ui';
+import { Button as UiButton, Checkbox, Dialog } from '@hive/ui';
 import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '../ui/avatar';
 import { useAuth } from '../../lib/auth';
@@ -107,7 +107,7 @@ export function PrejoinDialog() {
         </UiButton>
         {share && !muted && <div className="mt-2 space-y-2 text-xs opacity-80">
           <p>Transcribe my mic for participants and share a recap in this channel. Clear action assignments may become tasks; unclear ones require review. Speech recognition may use my browser provider.</p>
-          <label className="flex items-start gap-2"><input type="checkbox" checked={groq} onChange={event => setGroq(event.target.checked)} />
+          <label className="flex items-start gap-2"><Checkbox checked={groq} onChange={event => setGroq(event.target.checked)} />
             <span>Allow free Groq AI to process my transcribed speech (in the US) for the recap. Groq normally does not retain inference text; reliability/abuse logs may be kept up to 30 days, or longer if legally required. If unavailable or any contributor does not agree, Hive summarizes locally instead.</span>
           </label>
         </div>}

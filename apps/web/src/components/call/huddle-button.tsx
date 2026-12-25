@@ -46,7 +46,7 @@ export function HuddleButton({ channelId, title, ring = false }: { channelId: st
     <UiButton type="button" onClick={() => void toggle()} disabled={!!restricted && !inThis} aria-label={label} tooltip={restricted && !inThis ? availabilityMessage(restricted) : label} aria-pressed={inThis}
       className={count || inThis
         ? 'flex items-center gap-2 rounded-full bg-emerald-600 px-3 py-1.5 text-sm font-semibold transition hover:bg-emerald-700'
-        : 'btn-ghost !px-2.5 !py-1.5'}
+        : 'huddle-idle btn-ghost !px-2.5 !py-1.5'}
       style={count || inThis ? { color: 'var(--rail-fg)' } : undefined}>
       <Icon name="headphones" size={16} />
       <span className={count || inThis ? '' : 'max-sm:sr-only'}>{count ? `Huddle · ${count}` : 'Huddle'}</span>

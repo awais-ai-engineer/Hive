@@ -23,7 +23,7 @@ import { CatchUp } from '../ai/catch-up';
 import { TranslateAllToggle } from '../ai/translate';
 import { TimerBanner, TimerButton } from './disappearing';
 
-export type ChatTab = 'messages' | 'posts' | 'docs' | 'todos' | 'files';
+export type ChatTab = 'messages' | 'posts' | 'docs' | 'todos' | 'photos' | 'files';
 
 type Props = {
   onHome: () => void;
@@ -118,9 +118,10 @@ export function ChatHeader({ onHome, title, channel, space, conversation, tab = 
     </div>
       {onTab && <LiquidShifter<ChatTab> label="Conversation views" current={tab} onTab={onTab} items={[
         { value: 'messages', icon: 'message', label: t('tabs.messages') },
+        { value: 'photos', icon: 'image', label: 'Photos' },
+        { value: 'files', icon: 'folder', label: t('tabs.files') },
         { value: 'docs', icon: 'file', label: t('tabs.docs') },
         { value: 'todos', icon: 'checkSquare', label: t('tabs.todos') },
-        { value: 'files', icon: 'folder', label: t('tabs.files') },
       ]} />}
     </header>
     <LiveHuddleBanner channelId={conversation.id} title={conversationTitle(conversation)} />
@@ -156,10 +157,11 @@ export function ChatHeader({ onHome, title, channel, space, conversation, tab = 
       </div>
       {onTab && channel.type !== 'voice' && <LiquidShifter<ChatTab> label="Channel views" current={tab} onTab={onTab} items={[
         { value: 'messages', icon: 'message', label: t('tabs.messages') },
+        { value: 'photos', icon: 'image', label: 'Photos' },
+        { value: 'files', icon: 'folder', label: t('tabs.files') },
         { value: 'posts', icon: 'layers', label: t('tabs.posts') },
         { value: 'docs', icon: 'file', label: t('tabs.docs') },
         { value: 'todos', icon: 'checkSquare', label: t('tabs.todos') },
-        { value: 'files', icon: 'folder', label: t('tabs.files') },
       ]} />}
     </header>
     {channel.type !== 'voice' && <LiveHuddleBanner channelId={channel.id} title={`#${channel.name}`} />}

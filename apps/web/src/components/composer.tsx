@@ -25,7 +25,7 @@ import { emojiData } from '../lib/emoji-data';
 import { formats, pollCommand, type ComposerSendOptions, type FormatAction } from '../lib/composer-actions';
 import { activeFormats, applyFormat, chip, deleteBeforeCaret, fromMarkdown, insertNodeAtCaret, textBeforeCaret, toMarkdown } from '../lib/rich-editor';
 
-type Props = { preview?: boolean; onSchedule?: (message: { body: string; sendAt: string }) => Promise<void>; channelId: string; parentId?: string | null; channels?: { id: string; name: string }[]; placeholder: string; reason: string; sendTyping?: boolean; secret?: boolean; allowViewOnce?: boolean; onEditLast?: () => void; onSend: (body: string, files: Attachment[], options?: ComposerSendOptions) => Promise<boolean | void> | boolean | void };
+type Props = { channelUploads?: { current: UploadControls | null }; preview?: boolean; onSchedule?: (message: { body: string; sendAt: string }) => Promise<void>; channelId: string; parentId?: string | null; channels?: { id: string; name: string }[]; placeholder: string; reason: string; sendTyping?: boolean; secret?: boolean; allowViewOnce?: boolean; onEditLast?: () => void; onSend: (body: string, files: Attachment[], options?: ComposerSendOptions) => Promise<boolean | void> | boolean | void };
 type Candidate = { userId: string; username: string; displayName?: string | null };
 type CustomCommand = { id: string; name: string; description: string; usage: string; botName: string };
 const commands = [
@@ -35,7 +35,7 @@ const commands = [
   { name: 'shrug', usage: '/shrug ', description: 'Add a shrug to your message' },
 ];
 
-export function Composer({ preview = false, onSchedule, channelId, parentId = null, channels = [], placeholder, reason, sendTyping = false, secret = false, allowViewOnce = false, onSend, onEditLast }: Props) {
+export function Composer({ channelUploads, preview = false, onSchedule, channelId, parentId = null, channels = [], placeholder, reason, sendTyping = false, secret = false, allowViewOnce = false, onSend, onEditLast }: Props) {
   const { user, updateUser } = useAuth();
   const availability = useAvailability(channelId);
   const textBlocked = availability.some(person => person.blocked.includes('messages'));
@@ -64,7 +64,8 @@ export function Composer({ preview = false, onSchedule, channelId, parentId = nu
   const [selected, setSelected] = useState(0);
   const [dismissed, setDismissed] = useState('');
   const [custom, setCustom] = useState<CustomCommand[]>([]);
-  const uploads = useRef<UploadControls | null>(null);
+  const localUploads = useRef<UploadControls | null>(null);
+  const uploads = channelUploads ?? localUploads;
   // A rich-text box: formatting shows as formatting. Mentions are chips that send their id token.
   const box = useRef<HTMLDivElement>(null);
   const scheduleButton = useRef<HTMLButtonElement>(null);

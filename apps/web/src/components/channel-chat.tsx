@@ -8,6 +8,8 @@ import { useAuth } from '../lib/auth';
 import { socket } from '../lib/socket';
 import { useChannelMessages, type ChatMessage } from '../lib/use-channel-messages';
 import { JoinPrompt } from './join-prompt';
+import type { UploadControls } from './upload-picker';
+import { ChannelWelcome } from './channel-welcome';
 import { Composer } from './composer';
 import { MessageItem, canGroupMessages } from './message-item';
 import { ThreadPanel } from './thread-panel';
@@ -20,7 +22,7 @@ import styles from './chat-surface.module.css';
 type Props = {
   channel: { id: string; name: string };
   /** Set for space channels, so non-members of a community can be asked to join. */
-  space?: { name: string; slug: string };
+  space?: { name: string; slug: string; my_role?: string | null };
   channels?: { id: string; name: string }[];
   placeholder: string;
   /** Why the viewer can't post here ('' when they can). */
@@ -88,6 +90,7 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
   const threadId = thread.onThreadChange ? thread.threadId ?? null : ownThreadId;
   const setThreadId = thread.onThreadChange ?? setOwnThreadId;
   const [typers, setTypers] = useState<Record<string, { name: string; until: number }>>({});
+  const channelUploads = useRef<UploadControls | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const [pinJumpTarget, setPinJumpTarget] = useState<{
     channelId: string;
@@ -267,7 +270,11 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
       }}>
       {chat.hasOlder && <UiButton onClick={() => void loadOlder()} className="mb-4 w-full text-sm text-amber-400">Load older messages</UiButton>}
       {!chat.ready && <LoadingState label="Loading messages" />}
-      {chat.ready && !chat.initialFailed && !chat.messages.length && <EmptyState layout="compact" title="No messages yet" description="Send a message to start the conversation." />}
+      {space && chat.ready && !chat.initialFailed && !chat.hasOlder && !reason && !encrypted &&
+        <ChannelWelcome channel={channel.name} slug={space.slug}
+          invite={space.my_role === 'owner' || space.my_role === 'admin'}
+          attach={file => channelUploads.current?.add([file])} />}
+      {(!space || reason || encrypted) && chat.ready && !chat.initialFailed && !chat.messages.length && <EmptyState layout="compact" title="No messages yet" description="Send a message to start the conversation." />}
       {chat.messages.map((message, index) => {
   const previous = chat.messages[index - 1];
   const currentDate = new Date(message.created_at);
@@ -287,7 +294,7 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
 
           <time
             dateTime={message.created_at}
-            className="shrink-0 px-1 py-1 text-xs font-medium text-[var(--muted)]"
+            className="shrink-0 rounded-full border border-[var(--border)] px-4 py-1 text-xs font-medium text-[var(--muted)]"
           >
             {formatMessageDate(message.created_at, localToday)}
           </time>
@@ -329,7 +336,7 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
     {typingText && <p role="status" aria-live="polite" className="py-1 text-xs text-white/50">{typingText}</p>}
     {encrypted && <SecretNotice name={secret.other?.username ?? 'them'} safety={secret.safety} ready={secret.ready} peerReady={secret.peerReady} error={secret.error} />}
     {unavailable && <p role="status" className="mx-3 mb-2 rounded-xl border border-white/10 bg-brand-soft p-3 text-sm">{availabilityMessage(unavailable)}</p>}
-    <Composer channelId={channel.id} channels={channels} secret={encrypted} allowViewOnce={allowViewOnce} placeholder={placeholder} reason={reason || (encrypted && !!secret.error ? secret.error : '')} sendTyping onEditLast={() => { const last=chat.messages.filter(item=>item.author.id===user?.id&&!item.deleted&&!item.status&&(!item.kind||item.kind==='text')).at(-1);if(last)window.dispatchEvent(new CustomEvent('hive:edit-message',{detail:{id:last.id}})); }}
+    <Composer channelUploads={channelUploads} channelId={channel.id} channels={channels} secret={encrypted} allowViewOnce={allowViewOnce} placeholder={placeholder} reason={reason || (encrypted && !!secret.error ? secret.error : '')} sendTyping onEditLast={() => { const last=chat.messages.filter(item=>item.author.id===user?.id&&!item.deleted&&!item.status&&(!item.kind||item.kind==='text')).at(-1);if(last)window.dispatchEvent(new CustomEvent('hive:edit-message',{detail:{id:last.id}})); }}
       onSend={(body, files, options) => { nearBottom.current = true; return encrypted ? sendSecret(body) : chat.send(body, undefined, files, options); }} />
    </div>
     {threadId && !encrypted && <ThreadPanel key={threadId} channelId={channel.id} channels={channels} parentId={threadId} userId={user?.id}

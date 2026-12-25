@@ -314,3 +314,36 @@ test('toolbar spans the shell and search remains available on mobile without dup
   await page.getByRole('menuitem', { name: 'React', exact: true }).click();
   await expect(page.getByRole('menuitem', { name: /React with/ }).first()).toBeVisible();
 });
+
+test('workspace welcome and Photos keep the channel and file filters independent', async ({ page }) => {
+  await connectedWorkspace(page);
+  const requests: (string | null)[] = [];
+  await page.route('**/api/channels/studio-channel/files?*', route => {
+    requests.push(new URL(route.request().url()).searchParams.get('kind'));
+    return route.fulfill({ json: { items: [], nextCursor: null, uploaders: [] } });
+  });
+  const filter = page.getByRole('searchbox', { name: 'Find a conversation' });
+  await filter.fill('engineering');
+  await expect(page.getByRole('button', { name: 'launch', exact: true })).toBeHidden();
+  await filter.press('Escape');
+  await filter.blur();
+  const welcome = page.getByRole('heading', { name: /Welcome to #launch/ });
+  await expect(welcome).toBeVisible();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Send a GIF' }).click();
+  expect(await (await chooser).element().getAttribute('accept')).toBe('image/gif');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 940 });
+    await welcome.scrollIntoViewIfNeeded();
+    await page.mouse.move(0,0);
+    await page.screenshot({ path: '../../output/playwright/harbor-' + width + '.png', animations: 'disabled', style: 'nextjs-portal{display:none}' });
+    await page.getByRole('tab', { name: 'Photos' }).click();
+    await expect(page.getByText('No photos yet')).toBeVisible();
+    expect(requests.at(-1)).toBe('image');
+    await page.getByRole('tab', { name: 'Files' }).click();
+    await expect(page.getByText('No files yet')).toBeVisible();
+    expect(requests.at(-1)).toBeNull();
+    await page.getByRole('tab', { name: 'Messages' }).click();
+    await expect(welcome).toBeVisible();
+  }
+});
