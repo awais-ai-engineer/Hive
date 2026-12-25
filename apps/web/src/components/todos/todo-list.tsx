@@ -16,6 +16,7 @@ import {
 } from '../../lib/tasks';
 import { PopupMenu, type MenuItem } from '../home/popup-menu';
 import { Icon } from '../ui/icons';
+import { CaptureBadge, CaptureReview } from './capture-review';
 
 type Patch = Parameters<typeof tasksApi.patch>[1];
 const changed = () => window.dispatchEvent(new Event(TASKS_CHANGED));
@@ -57,6 +58,7 @@ function Row({ task, userId, editable, onPatch, onDelete, onError }: {
   ];
   const chip = 'flex items-center gap-1 rounded-full border border-white/10 px-2 py-0.5 text-xs hover:border-brand/50 disabled:cursor-default disabled:hover:border-white/10';
 
+  if (task.needs_review) return <li className="mb-2"><CaptureReview task={task} userId={userId} onSaved={changed} /></li>;
   return <li className="group flex items-start gap-3 rounded-xl px-2 py-2 hover:bg-[var(--surface-2)]">
     <UiCheckbox checked={done} disabled={!editable} aria-label={done ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`}
       onChange={() => onPatch(task, { status: done ? 'open' : 'done' })} className="mt-1 h-[18px] w-[18px] shrink-0 accent-[var(--brand)]" />
@@ -68,6 +70,8 @@ function Row({ task, userId, editable, onPatch, onDelete, onError }: {
         : <UiButton type="button" disabled={!editable} onClick={() => { setDraft(task.title); setEditing(true); }} tooltip={editable ? 'Click to edit' : undefined}
           className={`block w-full break-words text-left justify-start [overflow-wrap:anywhere] disabled:cursor-default ${done ? 'text-white/45 line-through' : ''}`}>{task.title}</UiButton>}
       <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        <CaptureBadge task={task} />
+        {!task.due_at && task.due_hint && <span className="text-xs text-white/60">Due: {task.due_hint}</span>}
         {picking
           ? <UiDatePicker autoFocus aria-label="Due date" defaultValue={task.due_at ? dayKey(new Date(task.due_at)) : ''} className="auth-input !mt-0 !w-auto !py-0.5 text-xs"
             onChange={event => { if (event.target.value) { onPatch(task, { due_at: dueFromDay(event.target.value) }); setPicking(false); } }}
@@ -112,8 +116,9 @@ export function TodoList({ scope, channelId, userId, canWrite = true, emptyTitle
     let timer: ReturnType<typeof setTimeout> | null = null;
     const refresh = () => { if (timer) clearTimeout(timer); timer = setTimeout(load, 300); };
     const onTask = (data: TaskEvent) => { if (scope !== 'channel' || data.channelId === channelId) refresh(); };
+    window.addEventListener(TASKS_CHANGED, refresh);
     socket.on('task:updated', onTask).on('connect', refresh);
-    return () => { if (timer) clearTimeout(timer); socket.off('task:updated', onTask).off('connect', refresh); };
+    return () => { if (timer) clearTimeout(timer); window.removeEventListener(TASKS_CHANGED, refresh); socket.off('task:updated', onTask).off('connect', refresh); };
   }, [load, scope, channelId]);
   useEffect(() => () => { if (undoTimer.current) clearTimeout(undoTimer.current); }, []);
 

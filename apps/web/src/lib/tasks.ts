@@ -15,6 +15,9 @@ export type Task = {
   channel_id: string | null;
   place: Place | null;
   source_message_id: string | null;
+  capture_kind?: "chat" | "huddle" | null;
+  needs_review?: boolean;
+  due_hint?: string | null;
   position: number;
   created_at: string;
   updated_at: string;
@@ -67,7 +70,7 @@ export const tasksApi = {
     apiData<Task[]>(`/api/tasks?scope=${scope}${channelId ? `&channel_id=${channelId}` : ''}`),
   create: (body: { title: string; notes?: string; assignee_id?: string | null; channel_id?: string | null; source_message_id?: string | null; due_at?: string | null; priority?: Task['priority'] }) =>
     apiData<Task>('/api/tasks', { method: 'POST', body: JSON.stringify(body) }),
-  patch: (id: string, body: Partial<{ title: string; notes: string; assignee_id: string | null; due_at: string | null; status: Task['status']; priority: Task['priority'] }>) =>
+  patch: (id: string, body: Partial<{ title: string; notes: string; assignee_id: string | null; due_at: string | null; status: Task['status']; priority: Task['priority']; confirm_capture: boolean }>) =>
     apiData<Task>(`/api/tasks/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   remove: (id: string) => apiData<void>(`/api/tasks/${id}`, { method: 'DELETE' }),
   assignees: (channelId: string | null) => apiData<Person[]>(`/api/tasks/assignees${channelId ? `?channel_id=${channelId}` : ''}`),

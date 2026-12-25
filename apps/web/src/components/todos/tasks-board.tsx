@@ -14,6 +14,7 @@ import { requestError } from '../../lib/spaces';
 import { bucketOf, dueFromDay, dueLabel, TASKS_CHANGED, tasksApi, type Task } from '../../lib/tasks';
 import { Avatar } from '../ui/avatar';
 import { Icon } from '../ui/icons';
+import { CaptureBadge, CaptureReview } from './capture-review';
 
 type Status = Task['status'];
 type Scope = 'mine' | 'assigned_by_me';
@@ -60,9 +61,10 @@ export function TasksBoard({ userId }: { userId: string }) {
   }, [load]);
 
   const all = [...(open ?? []), ...done];
-  const visible = all.filter(task => !fromChat || task.source_message_id);
+  const visible = all.filter(task => !task.needs_review && (!fromChat || task.source_message_id));
+  const reviews = all.filter(task => task.needs_review);
   const current = all.find(task => task.id === selected) ?? null;
-  const overdue = (open ?? []).filter(task => bucketOf(task) === 'overdue').length;
+  const overdue = (open ?? []).filter(task => !task.needs_review && bucketOf(task) === 'overdue').length;
 
   async function patch(task: Task, body: Parameters<typeof tasksApi.patch>[1]) {
     const optimistic = { ...task, ...body } as Task;
@@ -87,7 +89,7 @@ export function TasksBoard({ userId }: { userId: string }) {
     event.preventDefault();
     const task = all.find(item => item.id === event.dataTransfer.getData('text/plain'));
     setDragging(null);
-    if (task && task.status !== status) void patch(task, { status });
+    if (task && !task.needs_review && task.status !== status) void patch(task, { status });
   }
 
   const card = (task: Task) => {
@@ -98,8 +100,9 @@ export function TasksBoard({ userId }: { userId: string }) {
         className={`w-full rounded-xl border bg-[var(--surface)] p-3 text-left justify-start shadow-sm transition hover:shadow ${task.id === selected ? 'border-[var(--rail)] ring-1 ring-[var(--rail)] dark:border-[var(--call-foreground)] dark:ring-[var(--call-foreground)]' : 'border-[var(--border)]'} ${dragging === task.id ? 'opacity-50' : ''}`}>
         <p className={`text-sm font-semibold ${task.status === 'done' ? 'text-white/55 line-through' : ''}`}>{task.status === 'done' && <Icon name="check" size={13} className="mr-1 inline text-emerald-600" />}{task.title}</p>
         <p className="mt-1 flex items-center gap-1.5 text-xs text-white/55"><span className="h-2 w-2 rounded-sm bg-[var(--brand)]" />{placeName(task)}</p>
-        {task.source_message_id && <p className="mt-1 flex items-center gap-1 text-xs font-medium text-[var(--brand-soft-fg)]"><Icon name="sparkles" size={12} />From a message</p>}
+        {task.capture_kind ? <div className="mt-1"><CaptureBadge task={task} /></div> : task.source_message_id && <p className="mt-1 flex items-center gap-1 text-xs font-medium text-[var(--brand-soft-fg)]"><Icon name="sparkles" size={12} />From a message</p>}
         <div className="mt-2 flex items-center gap-2 text-xs text-white/55">
+          {!task.due_at && task.due_hint && <span className="text-xs">Due: {task.due_hint}</span>}
           {task.due_at && <span className={`flex items-center gap-1 ${late ? 'font-semibold text-rose-600 dark:text-rose-400' : ''}`}><Icon name="calendar" size={12} />{dueLabel(task.due_at)}</span>}
           {task.priority && <span className={`flex items-center gap-1 font-medium ${PRIORITY[task.priority].tone}`}><Icon name="flag" size={12} />{PRIORITY[task.priority].label}</span>}
           {task.assignee && <UiTooltip content={task.assignee.username}><span className="ml-auto"><Avatar name={task.assignee.username} src={task.assignee.avatar_url} size={20} /></span></UiTooltip>}
@@ -113,13 +116,13 @@ export function TasksBoard({ userId }: { userId: string }) {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="mr-auto">
           <h2 className="text-xl font-bold">{scope === 'mine' ? 'My tasks' : 'Assigned by me'}</h2>
-          <p className="text-sm text-white/55">{(open ?? []).length} open{overdue ? ` · ${overdue} overdue` : ''}</p>
+          <p className="text-sm text-white/55">{(open ?? []).filter(task => !task.needs_review).length} open{overdue ? ` · ${overdue} overdue` : ''}</p>
         </div>
         <div role="tablist" aria-label="Whose tasks" className="flex rounded-xl bg-[var(--surface-2)] p-1 text-sm">
           {([['mine', 'My tasks'], ['assigned_by_me', 'Assigned by me']] as const).map(([value, label]) => <UiButton key={value} type="button" role="tab" aria-selected={scope === value}
             onClick={() => { setScope(value); setSelected(null); }} className={`rounded-lg px-3 py-1 font-medium ${scope === value ? 'bg-[var(--surface)] shadow-sm' : 'text-white/60'}`}>{label}</UiButton>)}
         </div>
-        <UiButton type="button" aria-pressed={fromChat} onClick={() => setFromChat(value => !value)} className={`btn-ghost ${fromChat ? '!border-[var(--brand)] !bg-brand-soft' : ''}`}><Icon name="sparkles" size={14} />Created from chat</UiButton>
+        <UiButton type="button" aria-pressed={fromChat} tooltip="See tasks linked to chat messages and Huddles. Direct @mention assignments are captured automatically." onClick={() => setFromChat(value => !value)} className={`btn-ghost ${fromChat ? '!border-[var(--brand)] !bg-brand-soft' : ''}`}><Icon name="sparkles" size={14} />Created from chat / Huddles</UiButton>
       </div>
       <form onSubmit={add} className="mb-3 flex gap-2">
         <UiInput className="auth-input !mt-0" value={title} maxLength={200} onChange={event => setTitle(event.target.value)} placeholder="Add a task… press Enter" aria-label="New task" />
@@ -127,6 +130,10 @@ export function TasksBoard({ userId }: { userId: string }) {
       </form>
       {error && <ViewError detail={error} />}
     {loadError && <ViewError title="Couldn’t load tasks" detail={loadError} retry={load} />}
+      {reviews.length > 0 && <section aria-label="Task suggestions" className="mb-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3">
+        <p className="mb-2 text-sm font-semibold">Needs review · {reviews.length}</p>
+        <div className="flex flex-wrap gap-2">{reviews.map(task => <UiButton key={task.id} type="button" onClick={() => setSelected(task.id)} className="btn-ghost max-w-full text-left"><Icon name="sparkles" size={14} />{task.title}</UiButton>)}</div>
+      </section>}
       {open === null ? !loadError && <LoadingState label="Loading tasks" />
         : <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto md:grid-cols-3">
           {COLUMNS.map(column => {
@@ -141,12 +148,17 @@ export function TasksBoard({ userId }: { userId: string }) {
     </section>
 
     <aside aria-label="Task details" className={`${current ? "absolute inset-0 z-20 block overflow-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xl" : "hidden"} xl:static xl:block xl:w-80 xl:shrink-0 xl:rounded-none xl:border-0 xl:border-l xl:bg-transparent xl:p-0 xl:pl-5 xl:shadow-none`}>
-      {!current ? <div className="mt-24 text-center text-sm text-white/50"><Icon name="checkSquare" size={32} className="mx-auto mb-2 opacity-60" />Select a task to see and edit its details. Drag cards between columns to change their status.</div> : <div className="space-y-4">
+      {!current ? <div className="mt-24 text-center text-sm text-white/50"><Icon name="checkSquare" size={32} className="mx-auto mb-2 opacity-60" />Select a task to see and edit its details. Drag cards between columns to change their status.</div> : current.needs_review ? <div className="space-y-2">
+        <div className="flex justify-end"><UiButton type="button" aria-label="Close" onClick={() => setSelected(null)}><Icon name="x" size={16} /></UiButton></div>
+        <CaptureReview key={current.id} task={current} userId={userId} onSaved={() => { setSelected(null); load(); }} />
+      </div> : <div className="space-y-4">
         <div className="flex items-start justify-between gap-2">
           <p className="flex items-center gap-1.5 text-xs text-white/55"><span className="h-2 w-2 rounded-sm bg-[var(--brand)]" />{placeName(current)}</p>
           <UiButton type="button" aria-label="Close" tooltip="Close" onClick={() => setSelected(null)} className="rounded p-1 text-white/55 hover:bg-[var(--surface-2)]"><Icon name="x" size={16} /></UiButton>
         </div>
         <h3 className="text-lg font-bold">{current.title}</h3>
+        <CaptureBadge task={current} />
+        {!current.due_at && current.due_hint && <p className="text-sm text-white/60">Mentioned deadline: {current.due_hint}</p>}
         <dl className="grid grid-cols-[6rem_1fr] items-center gap-y-3 text-sm">
           <dt className="text-white/55">Status</dt>
           <dd><UiSelect aria-label="Task status" className="auth-input !mt-0 !py-1.5" value={current.status} onChange={event => void patch(current, { status: event.target.value as Status })}>
@@ -161,8 +173,8 @@ export function TasksBoard({ userId }: { userId: string }) {
         </dl>
         {current.notes && <p className="whitespace-pre-wrap rounded-xl bg-[var(--surface-2)] p-3 text-sm">{current.notes}</p>}
         {current.source_message_id && current.place && <div className="rounded-xl border border-[var(--border)] p-3">
-          <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold"><Icon name="sparkles" size={13} className="text-[var(--brand)]" />Created from a message</p>
-          <p className="text-sm text-white/60">{current.created_by ? `${current.created_by.username} turned a message in ${placeName(current)} into this task.` : `From a message in ${placeName(current)}.`}</p>
+          <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold"><Icon name="sparkles" size={13} className="text-[var(--brand)]" />Source {current.capture_kind === "huddle" ? "Huddle" : "message"}</p>
+          <p className="text-sm text-white/60">{current.capture_kind ? `Automatically captured from ${placeName(current)}.` : current.created_by ? `${current.created_by.username} turned a message in ${placeName(current)} into this task.` : `From a message in ${placeName(current)}.`}</p>
           <Link href={`${placeHref(current.place)}&m=${current.source_message_id}`} className="mt-1 inline-block text-sm font-medium text-[var(--brand-soft-fg)] underline">Open in {placeName(current)}</Link>
         </div>}
         <UiButton type="button" className="btn-ghost w-full justify-center text-rose-600" onClick={() => void remove(current)}><Icon name="trash" size={15} />Delete task</UiButton>

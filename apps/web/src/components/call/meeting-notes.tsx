@@ -16,7 +16,7 @@ export function MeetingNotes({ username, onClose }: { username: string; onClose:
     <div className="my-4 space-y-3 rounded-xl bg-[var(--surface-2)] p-4 text-sm">
       <strong>{call.title}</strong>
       <p>Everyone with access to this conversation can read the recap. Each speaker opts in separately.</p>
-      <p>Hive summarizes your transcribed speech in this huddle. Participants can read the transcript.</p>
+      <p>Hive summarizes your transcribed speech in this huddle. Participants can read the transcript. Clear action assignments may become tasks; unclear owners stay in the speaker’s review list.</p>
       {!active && <label className="flex items-start gap-2"><input type="checkbox" checked={groq} onChange={event => setGroq(event.target.checked)} />
         <span>Allow free Groq AI to process my transcribed speech (in the US) for the recap. Groq normally does not retain inference text; reliability/abuse logs may be kept up to 30 days, or longer if legally required. If unavailable or any contributor does not agree, Hive summarizes locally instead.</span>
       </label>}

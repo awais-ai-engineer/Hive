@@ -23,10 +23,11 @@ SYSTEM = (
 )
 
 
-def _validated(raw: object, speakers: Sequence[str]) -> dict[str, list[str]] | None:
+def _validated(raw: object, speakers: Sequence[str], action_evidence: list | None = None) -> dict[str, list[str]] | None:
     if not isinstance(raw, dict) or set(raw) != set(SECTIONS):
         return None
     result: dict[str, list[str]] = {}
+    evidence = []
     for section in SECTIONS:
         values = raw[section]
         if not isinstance(values, list) or len(values) > 6:
@@ -44,7 +45,11 @@ def _validated(raw: object, speakers: Sequence[str]) -> dict[str, list[str]] | N
                 return None
             names = ", ".join(dict.fromkeys(speakers[i - 1] for i in ids))
             items.append(f"{names} · {' '.join(text.split())}")
+            if section == "actions":
+                evidence.append({"text": " ".join(text.split()), "sources": list(dict.fromkeys(ids))})
         result[section] = list(dict.fromkeys(items))
+    if action_evidence is not None and any(result.values()):
+        action_evidence.extend(evidence)
     return result if any(result.values()) else None
 
 
@@ -53,6 +58,7 @@ async def summarize_free(
     api_key: str,
     *,
     transport: httpx.AsyncBaseTransport | None = None,
+    action_evidence: list | None = None,
 ) -> dict[str, list[str]] | None:
     """Use only the explicitly free route; decline any unsafe/unavailable result.
 
@@ -99,7 +105,7 @@ async def summarize_free(
         if choice.get("finish_reason") != "stop":
             return None
         raw = json.loads(choice["message"]["content"])
-        return _validated(raw, [speaker for speaker, _ in utterances])
+        return _validated(raw, [speaker for speaker, _ in utterances], action_evidence)
     except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, AttributeError):
         # Never echo provider errors, headers, or transcript text into logs.
         return None
@@ -141,6 +147,7 @@ async def summarize_groq(
     api_key: str,
     *,
     transport: httpx.AsyncBaseTransport | None = None,
+    action_evidence: list | None = None,
 ) -> tuple[dict[str, list[str]], str] | None:
     """Use two known Groq Free-plan model IDs, no external-provider fallback.
 
@@ -189,7 +196,7 @@ async def summarize_groq(
                 choice = payload["choices"][0]
                 if choice.get("finish_reason") != "stop":
                     continue
-                result = _validated(json.loads(choice["message"]["content"]), speakers)
+                result = _validated(json.loads(choice["message"]["content"]), speakers, action_evidence)
                 if result:
                     return result, model
             except (TimeoutError, httpx.HTTPError, ValueError, KeyError,

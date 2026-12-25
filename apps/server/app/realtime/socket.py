@@ -221,6 +221,10 @@ async def broadcast_message(session, user, message, parent=None, source=None):
         else:
             await emit_channel_activity(session, channel, activity)
     await after_message(message, source)
+    if source is None and not user.is_system and not user.is_bot:
+        from app.tasks.router import announce_captured
+
+        await announce_captured(session, message["id"])
 
 
 async def emit_space_activity(session, channel: Channel) -> None:
