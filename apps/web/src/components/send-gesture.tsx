@@ -70,9 +70,9 @@ export function SendGesture({ buttonRef, label, disabled, canSchedule, scheduleO
         }
         if (event.key === 'Escape' && pointer.current) { pointer.current = null; skipClick.current = true; setDragging(false); setDistance(0); setArmed(false); }
       }}>
-      <Icon name={armed ? 'clock' : 'send'} size={15} />
+      <Icon name="send" size={15} />
       <span className={styles.sendLabel}>{armed ? 'Later' : label}</span>
     </UiButton>
-    {scheduleSupported&&!scheduleUnavailable && <span className={styles.sendTrack} aria-hidden><span className={styles.sendTrackCopy}><span>Drag <Icon name="chevronRight" size={12} /></span><span>to schedule</span></span><Icon name="clock" size={16} className={styles.sendTrackClock} /></span>}
+    {scheduleSupported&&!scheduleUnavailable && <span className={styles.sendTrack} aria-hidden><span className={styles.sendTrackCopy}>Drag to schedule</span></span>}
   </div>;
 }
