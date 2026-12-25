@@ -96,3 +96,27 @@
   .hive-home .on-sidebar .conversation-filter { display: none; }
   .hive-home .conversation-heading .hive-tab-scroll { gap: 12px; }
 }
+@media (width < 760px) {
+  .hive-home[data-mobile-screen=home] .hive-workspace-toolbar {
+    flex-wrap: wrap; flex-basis: 116px; padding-block: 8px;
+    box-shadow: none;
+  }
+  .hive-home[data-mobile-screen=home] .workspace-search-group {
+    order: 3; flex-basis: 100%; min-width: 0;
+  }
+  .hive-home[data-mobile-screen=home] .workspace-toolbar-search {
+    justify-content: start; padding-inline: 12px; min-width: 0;
+    border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px;
+  }
+  .hive-home[data-mobile-screen=home] .workspace-toolbar-search span { display: block; }
+  .dark .hive-home[data-mobile-screen=home] :is(.hive-workspace-toolbar, .on-sidebar) {
+    background: var(--workspace-sidebar);
+  }
+  .dark .hive-home[data-mobile-screen=home] .workspace-toolbar-search {
+    background: #1c2c40; border-color: #37475a;
+  }
+  .hive-home .conversation-heading .hive-tab-scroll {
+    mask-image: linear-gradient(to right, black 94%, transparent);
+    padding-right: 22px;
+  }
+}
