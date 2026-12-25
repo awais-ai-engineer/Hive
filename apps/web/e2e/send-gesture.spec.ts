@@ -8,8 +8,9 @@ test('single Send button distinguishes a click, interrupted drag, and an intenti
   const editor=composer.getByRole('textbox',{name:'Message'});
   const send=composer.getByRole('button',{name:'Send',exact:true});
   const popup=composer.getByRole('region',{name:'Send later',exact:true});
-  const cue=composer.getByText('to schedule',{exact:true});
+  const cue=composer.getByText('Drag to schedule',{exact:true});
   await expect(cue).toBeVisible();
+  await expect(cue.locator("..").locator("svg")).toHaveCount(0);
   await expect(send).toBeDisabled();
   const sendIdle=(await send.boundingBox())!, cueIdle=(await cue.boundingBox())!;
   expect(cueIdle.x).toBeGreaterThan(sendIdle.x+sendIdle.width);
