@@ -60,7 +60,7 @@ function AttachmentView({ file, own }: { file: Attachment; own: boolean }) {
   }
   return <a href={href} className="flex w-fit max-w-full items-center gap-2 rounded border border-white/10 px-3 py-2 text-sm hover:border-amber-400/60">
     <span aria-hidden>📄</span><span className="truncate text-amber-400">{file.filename}</span>
-    <span className="shrink-0 text-xs text-white/40">{formatSize(file.size)}</span>
+    <span className="shrink-0 text-xs text-[var(--muted)]">{formatSize(file.size)}</span>
   </a>;
 }
 
@@ -196,22 +196,23 @@ async function hideMessage(requireConfirmation = true) {
     </div>;
   }
   if (message.kind === 'huddle') {
-    const ended = !!message.huddle?.endedAt;
+    // Older completed calls have a summary but no structured call metadata.
+    const ended = !!message.huddle?.endedAt || (!message.huddle && message.body?.startsWith('A huddle happened.'));
     const summary = (message.body ?? '').replace(/\s*\[Open the meeting notes\]\([^)]*\)/, '');
     return <div data-message-id={message.id} className="my-3 px-2">
       <div role="status" className="mx-auto flex max-w-md items-center gap-3 rounded-xl border border-white/10 bg-[var(--surface-2)] px-3 py-2 text-sm">
         <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${ended?'bg-brand-soft text-brand':'bg-emerald-500/15 text-emerald-400'}`}><Icon name="headphones" size={16} /></span>
         <span className="min-w-0 flex-1"><strong className="block text-xs">{ended ? 'Huddle completed' : 'Huddle in progress'}</strong><span className="block truncate text-xs text-white/60">{summary || 'Huddle activity'}</span></span>
-        <UiTooltip content={new Date(message.created_at).toLocaleString()}><time dateTime={message.created_at} className="shrink-0 text-xs text-white/40">{time}</time></UiTooltip>
+        <UiTooltip content={new Date(message.created_at).toLocaleString()}><time dateTime={message.created_at} className="shrink-0 text-xs text-[var(--muted)]">{time}</time></UiTooltip>
       </div>
       {!message.id.startsWith('pending:') && <HuddleNotes messageId={message.id} channelId={message.channel_id} sessionId={message.huddle?.sessionId} userId={userId} />}
     </div>;
   }
-return <><ContextMenu label="Message actions" items={actions} disabled={!live}><article data-message-id={message.id} className={`group relative flex gap-3 rounded-xl px-2 py-1 transition hover:bg-[var(--surface-2)] ${mentioned?'border-s-2 border-brand bg-brand-soft':''} ${grouped ? '' : 'mt-3 pt-2'}`}>    <div className="w-10 shrink-0">
+return <><ContextMenu label="Message actions" items={actions} disabled={!live}><article data-message-id={message.id} className={`group relative flex gap-3 rounded-xl px-2 py-1 transition hover:bg-[var(--surface-2)] ${mentioned?'border-s-2 border-brand bg-brand-soft':''} ${grouped ? 'py-0.5' : 'mt-2 pt-1'}`}>    <div className="w-9 shrink-0">
       {grouped ? <time dateTime={message.created_at} className="hidden pt-1 text-right text-[10px] text-white/35 group-hover:block">{time}</time>
         : message.author.is_bot
-          ? <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-xl">{message.author.bot_emoji ?? '🤖'}</span>
-          : <Link href={`/u/${message.author.username}`} aria-label={`${message.author.username}'s profile`}><Avatar name={message.author.username} src={message.author.avatar_url} size={40} /></Link>}
+          ? <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-soft text-xl">{message.author.bot_emoji ?? '🤖'}</span>
+          : <Link href={`/u/${message.author.username}`} aria-label={`${message.author.username}'s profile`}><Avatar name={message.author.username} src={message.author.avatar_url} size={36} /></Link>}
     </div>
     <div className="min-w-0 flex-1">
     {!grouped && <div className="flex items-baseline gap-2">
@@ -220,10 +221,10 @@ return <><ContextMenu label="Message actions" items={actions} disabled={!live}><
             <UiTooltip content={message.author.bot_kind === 'webhook' ? 'Posted by an app through a webhook' : 'Posted by a bot'}><span className="shrink-0 rounded bg-brand-soft px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-brand">{message.author.bot_kind === 'webhook' ? 'APP' : 'BOT'}</span></UiTooltip></>
         : <><Link href={`/u/${message.author.username}`} className="truncate font-semibold hover:underline">{message.author.username}</Link>
             <StatusMark person={message.author} /></>}
-      <UiTooltip content={new Date(message.created_at).toLocaleString()}><time dateTime={message.created_at} className="shrink-0 text-xs text-white/40">
+      <UiTooltip content={new Date(message.created_at).toLocaleString()}><time dateTime={message.created_at} className="shrink-0 text-xs text-[var(--muted)]">
         {time}
       </time></UiTooltip>
-      {message.expires_at && <UiTooltip content={`Disappears ${new Date(message.expires_at).toLocaleString()}`}><span className="shrink-0 text-xs text-white/40"><Icon name="clock" size={12} className="inline" /></span></UiTooltip>}
+      {message.expires_at && <UiTooltip content={`Disappears ${new Date(message.expires_at).toLocaleString()}`}><span className="shrink-0 text-xs text-[var(--muted)]"><Icon name="clock" size={12} className="inline" /></span></UiTooltip>}
     </div>}
     {pinned && <Badge tone="accent">Pinned</Badge>}    {mentioned&&<span className="my-1 inline-block rounded-full bg-brand px-2 py-0.5 text-xs text-white">Mentions you</span>}
     {editing ? <UiTextarea autoFocus aria-label="Edit message" value={draft} maxLength={4000}

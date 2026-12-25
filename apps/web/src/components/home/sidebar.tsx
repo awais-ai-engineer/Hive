@@ -16,7 +16,7 @@ import { Avatar } from '../ui/avatar';
 import { Icon, type IconName } from '../ui/icons';
 import { StatusMark } from '../ui/status-mark';
 import { CallBar } from '../call/call-bar';
-import { HuddlesSection, QuietHoursCard } from './sidebar-extras';
+import { HuddlesSection } from './sidebar-extras';
 import { calls } from '../../lib/call';
 import { useHuddles } from '../../lib/huddles';
 import { CreateChannelDialog } from './create-channel-dialog';
@@ -69,12 +69,12 @@ function NavItem({ icon, label, active, count, onClick, href }: {
 
 const hint = (text: string) => <li className="px-2.5 py-0.5 text-xs text-white/50">{text}</li>;
 
-/** Slack-style sidebar on the purple panel: space switcher, search, views, and your sections. */
+/** Workspace shortcuts and conversations. */
 export function Sidebar(props: Props) {
   const { t } = useT();
   const { space, channels, conversations, selected, view, data } = props;
   const [creatingChannel, setCreatingChannel] = useState(false);
-  const [composing, setComposing] = useState<'group' | 'direct' | null>(null);
+  const [composing, setComposing] = useState(false);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [error, setError] = useState('');
@@ -216,14 +216,11 @@ export function Sidebar(props: Props) {
   const heading = (key: BuiltInSection, label: string, add?: (event: ReactMouseEvent<HTMLElement>) => void, addLabel?: string) =>
     <div className="mb-1 mt-3 flex items-center justify-between px-2.5">
       <UiButton type="button" onClick={() => toggleBuiltIn(key)} aria-expanded={!collapsed(key)}
-        className="flex items-center gap-1 text-[13px] font-semibold text-white/60 hover:text-white">
+        className="flex items-center gap-1 text-xs font-semibold tracking-wide text-white/75 hover:text-white">
         <Icon name={collapsed(key) ? 'chevronRight' : 'chevronDown'} size={14} />{label}
       </UiButton>
-      {add && <UiButton type="button" onClick={add} aria-haspopup={key === 'channels' ? 'menu' : undefined} aria-label={addLabel} tooltip={addLabel} className="rounded p-0.5 text-white/60 hover:bg-white/10 hover:text-white"><Icon name="plus" size={16} /></UiButton>}
+      {add && <UiButton type="button" onClick={add} aria-haspopup={key === 'channels' ? 'menu' : undefined} aria-label={addLabel} tooltip={addLabel} className="rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white"><Icon name="plus" size={16} /></UiButton>}
     </div>;
-  const newForm = (kind: 'group' | 'direct') => composing === kind && <div className="on-surface mt-2">
-    <NewConversation onOpened={(id, conversation) => { setComposing(null); props.onConversation?.(conversation); props.onOpen(id); }} onCancel={() => setComposing(null)} />
-  </div>;
   const quickAction = (label: string, onClick: (event: ReactMouseEvent<HTMLElement>) => void) =>
     <li><UiButton type="button" onClick={onClick} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left justify-start text-[13px] text-white/60 hover:bg-white/10 hover:text-white">
       <Icon name="plus" size={15} className="shrink-0" /><span className="truncate">{label}</span></UiButton></li>;
@@ -239,29 +236,32 @@ export function Sidebar(props: Props) {
       <ul className="space-y-0.5">
         <NavItem icon="threads" label={t('nav.threads')} active={view === 'threads'} count={props.threadsUnread} onClick={() => props.onView('threads')} />
         <NavItem icon="inbox" label={t('nav.unreads')} active={view === 'unreads'} count={props.unreadTotal} onClick={() => props.onView('unreads')} />
-        <NavItem icon="directory" label={t('nav.directories')} active={view === 'directory'} onClick={() => props.onView('directory')} />
         <NavItem icon="send" label={t('nav.drafts')} active={view === 'drafts'} onClick={() => props.onView('drafts')} />
         <NavItem icon="bookmark" label={t('nav.saved')} active={view === 'saved'} onClick={() => props.onView('saved')} />
-        <NavItem icon="folder" label={t('nav.allFiles')} active={view === 'files'} onClick={() => props.onView('files')} />
-        {space && <NavItem icon="users" label={t('nav.members')} href={`/s/${space.slug}/members`} />}
+        <li className="min-[760px]:hidden">
+          <ul>
+            <NavItem icon="folder" label={t('nav.allFiles')} active={view === 'files'} onClick={() => props.onView('files')} />
+            <NavItem icon="layers" label="Feed" href="/feed" />
+            <NavItem icon="compass" label="Explore" href="/spaces" />
+          </ul>
+        </li>
       </ul>
 
-      {heading('starred', t('sidebar.starred'))}
-      {!collapsed('starred') && <ul className="space-y-0.5">
-        {starred.map(row)}
-        {!starred.length && hint('Star conversations from their ⋯ menu.')}
-      </ul>}
+      {starred.length > 0 && <>
+        {heading('starred', t('sidebar.starred'))}
+        {!collapsed('starred') && <ul className="space-y-0.5">{starred.map(row)}</ul>}
+      </>}
 
       {custom.map(({ section, items }) => <div key={section.id}>
         <div className="mb-1 mt-3 flex items-center justify-between px-2.5">
           <UiButton type="button" onClick={() => toggleCustom(section)} aria-expanded={!section.collapsed}
-            className="flex min-w-0 items-center gap-1 text-[13px] font-semibold text-white/60 hover:text-white">
+            className="flex min-w-0 items-center gap-1 text-xs font-semibold tracking-wide text-white/75 hover:text-white">
             <Icon name={section.collapsed ? 'chevronRight' : 'chevronDown'} size={14} className="shrink-0" />
             {section.emoji && <span aria-hidden>{section.emoji}</span>}<span className="truncate">{section.name}</span>
           </UiButton>
           <UiButton type="button" aria-label={`Section options for ${section.name}`} aria-haspopup="menu" tooltip="Rename, reorder or delete this section"
             onClick={event => openMenu(below(event), `Options for ${section.name}`, sectionMenu(section))}
-            className="rounded p-0.5 text-white/60 hover:bg-white/10 hover:text-white"><Icon name="more" size={16} /></UiButton>
+            className="rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white"><Icon name="more" size={16} /></UiButton>
         </div>
         {!section.collapsed && <ul className="space-y-0.5">
           {items.map(row)}
@@ -273,23 +273,25 @@ export function Sidebar(props: Props) {
       {!collapsed('channels') && <ul className="space-y-0.5">
         {!space && hint('Join or create a space to see its channels.')}
         {rest('channel').map(row)}
-        {space && quickAction(t('sidebar.addChannels'), addChannelsMenu)}
       </ul>}
 
-      {heading('conversations', t('sidebar.conversations'), () => setComposing(composing === 'group' ? null : 'group'), 'New group conversation')}
-      {!collapsed('conversations') && <ul className="space-y-0.5">
-        {rest('group').map(row)}
-        {!rest('group').length && composing !== 'group' && hint('No group conversations yet')}
-        {newForm('group')}
-      </ul>}
-
-      {heading('dms', t('sidebar.directMessages'), () => setComposing(composing === 'direct' ? null : 'direct'), 'New message')}
-      {!collapsed('dms') && <ul className="space-y-0.5">
-        {rest('dm').map(row)}
-        {newForm('direct')}
-        {space && isAdmin && <li><Link href={`/s/${space.slug}/settings#invites`} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left justify-start text-[13px] text-white/60 hover:bg-white/10 hover:text-white">
-          <Icon name="plus" size={15} className="shrink-0" />{t('sidebar.invitePeople')}</Link></li>}
-      </ul>}
+      {heading('dms', t('sidebar.directMessages'), () => {
+        if (collapsed('dms')) toggleBuiltIn('dms');
+        setComposing(!composing || collapsed('dms'));
+      }, 'New message')}
+      {!collapsed('dms') && <>
+        {composing && <div className="on-surface my-2">
+          <NewConversation onOpened={(id, conversation) => {
+            setComposing(false);
+            props.onConversation?.(conversation);
+            props.onOpen(id);
+          }} onCancel={() => setComposing(false)} />
+        </div>}
+        <ul className="space-y-0.5">
+          {rest('group').map(row)}
+          {rest('dm').map(row)}
+        </ul>
+      </>}
       <HuddlesSection huddles={Object.values(huddles).flatMap(huddle => {
         const entry = byId.get(huddle.channelId);
         if (!entry) return [];
@@ -301,7 +303,6 @@ export function Sidebar(props: Props) {
       </ul></div>
       {error && <p role="alert" className="mt-3 px-2.5 text-xs text-rose-300">{error}</p>}
     </div>
-    <QuietHoursCard />
     <CallBar />
     {menu && <PopupMenu at={menu} label={menu.label} items={menu.items} onClose={() => setMenu(null)} />}
     {dialog && <SectionDialog key={dialog.mode === 'rename' ? dialog.section.id : 'new'}

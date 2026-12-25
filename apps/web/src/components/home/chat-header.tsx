@@ -72,8 +72,8 @@ function Controls({ starred, onStar, level = 'all', onLevel }: Pick<Props, 'star
 
 function Tab({ active, icon, label, onClick }: { active: boolean; icon: IconName; label: string; onClick: () => void }) {
   return <UiButton type="button" role="tab" aria-selected={active} onClick={onClick}
-    className={`flex items-center gap-2 rounded-none border-b-2 px-1 pb-2.5 pt-1 text-sm font-medium transition ${active ? 'border-brand text-brand' : 'border-transparent text-white/55 hover:text-white'}`}>
-    <Icon name={icon} size={16} />{label}
+    className={`flex items-center gap-2 rounded-none border-b-2 px-1 pb-2.5 pt-1 text-sm font-medium transition ${active ? 'border-brand text-[var(--brand-soft-fg)]' : 'border-transparent text-white/55 hover:text-white'}`}>
+    <Icon name={icon} size={16} className="hidden sm:block" />{label}
   </UiButton>;
 }
 
@@ -93,7 +93,7 @@ export function ChatHeader({ title, channel, space, conversation, tab = 'message
 
   const menu = <>
     <UiButton tooltip="Open sidebar" type="button" onClick={onMenu} aria-label="Open sidebar" className="rounded-lg p-1 text-white/70 hover:bg-[var(--surface-2)] min-[760px]:hidden"><Icon name="menu" size={22} /></UiButton></>;
-  const shell = 'mb-3 border-b border-white/10';
+  const shell = 'mb-1 border-b border-white/10';
 
   if (conversation) {
     const online = conversation.participants.filter(person => person.online).length;
@@ -129,12 +129,12 @@ export function ChatHeader({ title, channel, space, conversation, tab = 'message
 
   if (channel && space) {
     return <><header className={shell}>
-      <div className="flex items-start gap-3">
+      <div className="flex items-center gap-1 sm:gap-3">
         {menu}
         <div className="min-w-0 flex-1">
-          <h1 className="flex items-center gap-1.5 truncate text-xl font-bold">
+          <h1 className="flex items-center gap-1.5 truncate text-lg font-bold">
             <Icon name={channel.type === 'voice' ? 'volume' : channel.is_private ? 'lock' : 'hash'} size={20} className="shrink-0 text-white/45" />{channel.name}</h1>
-          <p className="truncate text-sm text-white/55">{channel.is_private && <span className="mr-2 rounded-full bg-brand-soft px-2 py-0.5 text-xs font-medium text-brand">Private channel</span>}{channel.topic || `${space.name} · ${space.type === 'community' ? 'Community' : 'Workspace'}`}</p>
+          {(channel.is_private || channel.topic) && <p className="truncate text-sm text-white/55">{channel.is_private && <span className="mr-2 rounded-full bg-brand-soft px-2 py-0.5 text-xs font-medium text-brand">Private channel</span>}{channel.topic}</p>}
         </div>
         {channel.type !== 'voice' && <HuddleButton channelId={channel.id} title={`#${channel.name}`} ring />}
         {channel.type !== 'voice' && <AskHive spaceId={space.id} inline />}
@@ -148,7 +148,7 @@ export function ChatHeader({ title, channel, space, conversation, tab = 'message
         </div>}
         <Stack people={members.map(member => member.user)} total={space.member_count} href={`/s/${space.slug}/members`} />
       </div>
-      {onTab && channel.type !== 'voice' && <div role="tablist" aria-label="Channel views" className="mt-3 flex gap-6 overflow-x-auto">
+      {onTab && channel.type !== 'voice' && <div role="tablist" aria-label="Channel views" className="mt-1 flex justify-between gap-1 overflow-x-auto sm:justify-start sm:gap-5">
         <Tab active={tab === 'messages'} icon="message" label={t('tabs.messages')} onClick={() => onTab('messages')} />
         <Tab active={tab === 'posts'} icon="layers" label={t('tabs.posts')} onClick={() => onTab('posts')} />
         <Tab active={tab === 'docs'} icon="file" label={t('tabs.docs')} onClick={() => onTab('docs')} />
@@ -162,6 +162,6 @@ export function ChatHeader({ title, channel, space, conversation, tab = 'message
   }
 
   return <header className={`${shell} flex items-center gap-3 pb-3`}>
-    {menu}<h1 className="text-xl font-bold">{title}</h1>
+    {menu}<h1 className="text-lg font-bold">{title}</h1>
   </header>;
 }

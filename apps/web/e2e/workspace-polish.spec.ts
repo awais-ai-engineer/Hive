@@ -1,0 +1,39 @@
+import { expect, test } from '@playwright/test';
+import { mockApi } from './fixtures';
+
+test('channel shortcuts stay unique and the shared message picker opens', async ({ page }) => {
+  await mockApi(page, undefined, true);
+  await page.goto('/home?s=studio&c=studio-channel');
+  await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible();
+  const sidebar = page.getByRole('navigation', { name: 'Conversations' });
+  await expect(sidebar.getByRole('button', { name: 'Add channels' })).toHaveCount(1);
+  await expect(sidebar.getByText('All files')).toBeHidden();
+  await expect(sidebar.getByText('Directories')).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Tasks' })).toBeVisible();
+  await sidebar.getByRole('button', { name: 'New message' }).click();
+  await expect(sidebar.getByRole('combobox', { name: 'Add people' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Feed' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Explore' })).toBeVisible();
+});
+
+test('mobile More keeps workspace destinations available', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockApi(page, undefined, true);
+  await page.goto('/home?s=studio&c=studio-channel');
+  await page.getByRole('navigation', { name: 'Global navigation' }).getByRole('button', { name: 'More' }).click();
+  const sidebar = page.getByRole('navigation', { name: 'Conversations' });
+  for (const label of ['All files', 'Feed', 'Explore']) {
+    await expect(sidebar.getByText(label, { exact: true })).toBeVisible();
+  }
+});
+
+test('DMs opens recent chats and keeps the people directory accessible', async ({ page }) => {
+  await mockApi(page, undefined, true);
+  await page.goto('/home?s=studio&c=studio-channel');
+  await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'DMs' }).click();
+  await expect(page.getByRole('tab', { name: 'Recent' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'People' }).click();
+  await expect(page.getByRole('searchbox', { name: 'Search people' })).toBeVisible();
+});

@@ -54,7 +54,7 @@
   color-scheme: light;
   --canvas: #ffffff;          /* page background */
   --surface: #ffffff;         /* cards, panels */
-  --surface-2: #f3f4f6;       /* hover, subtle fills */
+  --surface-2: #f6f7f9;       /* hover, subtle fills */
   --fg: #15171c;              /* main text (also the "white" utilities) */
   --fg-base: #15171c;
   --muted: #5b6170;
@@ -66,9 +66,9 @@
   --ring: #f2a516;
   --border: #e3e5e9;
   /* Light sidebar next to a dark rail. */
-  --sidebar: #f3f4f6;
-  --sidebar-from: #f3f4f6;
-  --sidebar-to: #f3f4f6;
+  --sidebar: #f6f7f9;
+  --sidebar-from: #f6f7f9;
+  --sidebar-to: #f6f7f9;
   --sidebar-fg: #15171c;
   --sidebar-active: #e3e5e9;
   --rail: #15171c;
@@ -200,6 +200,9 @@ body {
 .rail-global { display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; gap: 4px; }
 .rail-global-link { position: relative; display: flex; width: 56px; min-height: 56px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 12px; font-size: 11px; color: var(--rail-muted); }
 .rail-global-link:hover, .rail-global-active { background: var(--rail-border); color: var(--rail-fg); }
+.rail-global-active { box-shadow: inset 3px 0 var(--brand); }
+.rail-global-active svg { color: var(--brand); }
+.rail-global-link { transition: background-color 140ms, color 140ms; }
 .rail-global-badge { position: absolute; top: 0; right: 0; min-width: 18px; border-radius: 10px; padding: 0 4px; background: var(--brand); color: var(--on-brand); font-size: 10px; }
 .rail-profile { display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding: 4px 0; }
 .rail-mobile-top, .rail-mobile-tabs { display: none; }
@@ -301,5 +304,5 @@ body {
 }
 
 /* Active conversations use the currently configured brand, not a new palette. */
-.hive-sidebar-selected { background: var(--brand-soft); color: var(--brand-soft-fg); }
+.hive-sidebar-selected { box-shadow: inset 3px 0 var(--brand); font-weight: 600; background: var(--brand-soft); color: var(--brand-soft-fg); }
 .hive-sidebar-selected > .ui-button { color: inherit; }

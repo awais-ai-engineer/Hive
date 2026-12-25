@@ -120,15 +120,20 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
   };
   const globalNav = <>
     {navItem('/home', 'home', 'Home')}
-    {navItem('/home?view=directory', 'message', 'DMs')}
+    {navItem('/home?view=directory&dir=recent', 'message', 'DMs')}
     {navItem('/home?view=inbox', 'bell', 'Activity', unread)}
     {navItem('/home?view=todos', 'checkSquare', 'Tasks', todos)}
     {navItem('/home?view=files', 'folder', 'Files')}
-    {navItem('/feed', 'layers', 'Feed')}
-    {navItem('/spaces', 'compass', 'Explore')}
+    <DropdownMenu label="More destinations" triggerTooltip="More" trigger={
+      <UiButton type="button" aria-label="More" className="rail-global-link"><Icon name="more" size={20} /><span>More</span></UiButton>
+    } items={[
+      { label: 'Feed', onSelect: () => router.push('/feed') },
+      { label: 'Explore', onSelect: () => router.push('/spaces') },
+    ]} />
   </>;
   const profileItems = [
     { label: 'Set a status', onSelect: () => setStatusDialog(true) },
+    { label: 'Quiet hours', onSelect: () => router.push('/settings?section=notifications') },
     { label: 'Preferences', onSelect: () => router.push('/settings') },
     { separator: true, label: '' },
     { label: 'Sign out', onSelect: () => { void logout().catch(cause => setError(requestError(cause))); } },
@@ -214,7 +219,7 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
     {children}
     </div>
     <nav aria-label="Global navigation" className="on-dark rail-mobile-tabs">
-      {navItem('/home', 'home', 'Home')}{navItem('/home?view=directory', 'message', 'DMs')}{navItem('/home?view=inbox', 'bell', 'Activity')}{navItem('/home?view=todos', 'checkSquare', 'Tasks')}
+      {navItem('/home', 'home', 'Home')}{navItem('/home?view=directory&dir=recent', 'message', 'DMs')}{navItem('/home?view=inbox', 'bell', 'Activity')}{navItem('/home?view=todos', 'checkSquare', 'Tasks')}
       <Tooltip content="More"><UiButton type="button" aria-label="More" onClick={onMore} className="rail-global-link"><Icon name="more" size={20} /><span>More</span></UiButton></Tooltip>
     </nav>
     <Sheet open={join} onOpenChange={setJoin} title="Join with invite link" description="Paste the invite link or code someone shared with you." center>

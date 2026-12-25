@@ -279,12 +279,12 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
   return (
     <Fragment key={message.id}>
       {showDateSeparator && (
-        <div className="my-5 flex items-center gap-3 px-3">
+        <div className="my-3 flex items-center gap-3 px-3">
           <div className="h-px flex-1 bg-[var(--border)]" />
 
           <time
             dateTime={message.created_at}
-            className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-4 py-1.5 text-xs font-medium text-[var(--muted)]"
+            className="shrink-0 px-1 py-1 text-xs font-medium text-[var(--muted)]"
           >
             {formatMessageDate(message.created_at, localToday)}
           </time>

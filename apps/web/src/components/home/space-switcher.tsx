@@ -63,6 +63,7 @@ export function SpaceSwitcher({ current, onOpenSwitcher, compact = false, spaces
     <div className="contents">
     <DropdownMenu label="Space menu" trigger={trigger} triggerTooltip={current?.name} header={<><strong>{current?.name ?? 'No space yet'}</strong>{current && <span className="ui-menu-subtitle">{current.member_count} {current.member_count === 1 ? 'member' : 'members'}</span>}</>}
       items={[
+        { label: 'Members', disabled: !current, onSelect: () => current && router.push(`/s/${current.slug}/members`) },
         { label: 'Invite people', disabled: !current || !manage, onSelect: () => current && router.push(`/s/${current.slug}/settings#invites`) },
         { label: 'Space settings', disabled: !current || !manage, onSelect: () => current && router.push(`/s/${current.slug}/settings`) },
         { label: 'Notification preferences', disabled: !current, onSelect: () => { setError(''); setNotifications(true); } },
