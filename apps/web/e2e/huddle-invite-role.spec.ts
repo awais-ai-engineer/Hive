@@ -106,4 +106,24 @@ test('caller who joins a Huddle sees quiet inline progress and can cancel invita
   await stage.getByRole('button',{name:'Cancel invitation'}).click();
   await expect(stage.getByRole('status',{name:'Huddle invitation progress'})).toHaveCount(0);
   await expect(stage).toBeVisible();expect(cancelled).toBe(1);expect(left).toBe(0);
+  // The hidden global navigation must still deliver notification sounds; when
+  // we switch to the visible header elsewhere, its badge loads and updates.
+  await page.setViewportSize({width:1280,height:900});
+  await stage.getByRole('button',{name:'Minimise'}).click();
+  await expect(stage).toHaveCount(0);
+  packets.push('42'+JSON.stringify(['audio:event',{event:'task_assigned',id:'synthetic-task-cue'}]));
+  await expect.poll(()=>sounds.includes('task_assigned.wav')).toBe(true);
+  await page.route('**/api/feed**',r=>r.fulfill({json:{items:[],next_cursor:null}}));
+  await page.getByRole('navigation',{name:'Main'}).getByRole('button',{name:'More'}).click();
+  await page.getByRole('menuitem',{name:'Feed',exact:true}).click();
+  await expect(page).toHaveURL(/\/feed/);
+  await expect(page.getByRole('link',{name:'Notifications, 3 unread'})).toBeVisible();
+  await page.getByRole('button',{name:'Return to huddle',exact:true}).filter({visible:true}).waitFor();
+  packets.push('42'+JSON.stringify(['notification:count',{count:7}]));
+  await expect(page.getByRole('link',{name:'Notifications, 7 unread'})).toBeVisible();
+  packets.push('42'+JSON.stringify(['notification:new',{id:'synthetic-alert',type:'mention',sound:true,channelId:'other-channel',actor:{id:'bob'}}]));
+  await expect.poll(()=>sounds.includes('mention.wav')).toBe(true);
+  await page.getByRole('button',{name:'Return to huddle',exact:true}).filter({visible:true}).click();
+  await expect(stage).toBeVisible();
+  expect(joins).toBe(1);expect(left).toBe(0);
 });

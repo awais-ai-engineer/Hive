@@ -422,6 +422,8 @@ function Home() {
   const conversation = conversations.find(item => item.id === selected) ?? null;
   const channel = channels.find(item => item.id === selected) ?? null;
   const myRank = space?.my_role ? rank[space.my_role] : 0;
+  const openingConversation = !!selected && !view && !conversation && !channel &&
+    (!spacesReady || !conversationsReady || (!!spaceSlug && channelsFor !== spaceSlug && !error));
   const unreadTotal = unreads.reduce((sum, item) => sum + item.unread, 0);
   const showView = view === 'unreads' || view === 'threads' || view === 'directory' || view === 'todos' || view === 'drafts' || view === 'inbox' || view === 'saved' || view === 'files' || (!conversation && !channel);
   const activeView = view === 'directory' || view === 'todos' || view === 'drafts' || view === 'saved' || view === 'files' || view === 'inbox' ? view : showView && view !== 'threads' ? 'unreads' : view;
@@ -500,6 +502,8 @@ function Home() {
       <ChatHeader {...headerProps} title="Threads" />
       <ThreadsView version={threadsVersion} userId={user?.id} onOpen={item => openPlace(item.channel, item.parent.id)} />
     </>;
+  } else if (openingConversation) {
+    main = <LoadingState label="Opening conversation" />;
   } else {
     main = <>
       <ChatHeader {...headerProps} title="Unreads" />

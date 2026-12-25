@@ -17,18 +17,18 @@ export const TYPE_LABELS: Record<NotificationType, { title: string; hint: string
 };
 
 /** Live unread count for the bell (rail and top bar). */
-export function useNotificationCount() {
+export function useNotificationCount(enabled = true) {
   const { user } = useAuth();
   const [count, setCount] = useState(0);
   useEffect(() => {
-    if (!user) { setCount(0); return; }
+    if (!user || !enabled) { setCount(0); return; }
     let live = true;
     const load = () => apiData<{ count: number }>('/api/notifications/unread-count').then(result => { if (live) setCount(result.count); }).catch(() => {});
     const onCount = (data: { count: number }) => setCount(data.count);
     void load();
     socket.on('notification:count', onCount).on('connect', load);
     return () => { live = false; socket.off('notification:count', onCount).off('connect', load); };
-  }, [user]);
+  }, [user, enabled]);
   return count;
 }
 
