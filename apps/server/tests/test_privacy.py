@@ -84,6 +84,8 @@ async def test_private_channel_visibility_and_access(client, setup_chat, live_se
         assert (await event(bq["message:new"]))["body"] == "hi"
         removed = await client.delete(f"{LISTING}/{secret}/members/{bob['user']['id']}", headers=ah)
         assert removed.status_code == 204
+        denied = await call(b, "channel:join", {"channelId": secret})
+        assert not denied["ok"] and denied["error"]["code"] == "not_found"
         await asyncio.sleep(0.2)
         assert (await send(a, secret, "again"))["ok"]
         await quiet(bq["message:new"])
@@ -198,3 +200,28 @@ async def test_closing_public_chat_revokes_live_visitors(client, setup_chat, liv
             assert (await send(a, channel, "synthetic reconnect marker"))["ok"]
             await quiet(cq["message:new"])
             await quiet(cq["channel:activity"])
+
+
+async def test_removed_private_channel_member_cannot_watch_comments(client, setup_chat, live_server):
+    alice, bob, _, ah, bh, _, _, _ = setup_chat
+    secret = await make_private(client, ah)
+    assert (await add_member(client, ah, secret, "bob")).status_code == 201
+    post = await client.post(f"/api/channels/{secret}/posts", headers=ah, json={"title": "Private audit post"})
+    assert post.status_code == 201
+    post_id = post.json()["id"]
+    path = f"/api/posts/{post_id}/comments"
+    async with connected(live_server, alice) as (a, _), connected(live_server, bob) as (b, _):
+        aq, bq = asyncio.Queue(), asyncio.Queue()
+        a.on("comment:new", aq.put_nowait)
+        b.on("comment:new", bq.put_nowait)
+        for peer in (a, b):
+            assert (await call(peer, "post:watch", {"postId": post_id}))["ok"]
+        assert (await client.post(path, headers=ah, json={"body": "synthetic before"})).status_code == 201
+        assert (await event(aq))["body"] == "synthetic before"
+        assert (await event(bq))["body"] == "synthetic before"
+        assert (await client.delete(f"{LISTING}/{secret}/members/{bob['user']['id']}", headers=ah)).status_code == 204
+        assert not (await call(b, "post:watch", {"postId": post_id}))["ok"]
+        assert (await client.get(path, headers=bh)).status_code == 404
+        assert (await client.post(path, headers=ah, json={"body": "synthetic after"})).status_code == 201
+        assert (await event(aq))["body"] == "synthetic after"
+        await quiet(bq)
