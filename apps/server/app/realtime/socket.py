@@ -682,15 +682,17 @@ async def call_state(sid, data, session, user):
     participant = (await calls.participants(data.channelId)).get(sid)
     if not participant:
         raise HTTPException(403, "You are not in this call")
-    if data.openRouterNotes and not data.shareNotes:
-        raise HTTPException(409, "Confirm sharing before enabling OpenRouter notes")
+    if (data.openRouterNotes or data.groqNotes) and not data.shareNotes:
+        raise HTTPException(409, "Confirm sharing before enabling external AI notes")
+    if data.openRouterNotes and data.groqNotes:
+        raise HTTPException(409, "Choose one external AI notes provider")
     if data.shareNotes and (not data.captions or not data.notesSessionId or
                             data.notesSessionId != participant.get("sessionId")):
         raise HTTPException(409, "Confirm sharing in the current Huddle")
     if data.captions is not None:
         await calls.caption_consent(data.channelId, sid, user.id, data.captions)
     changes = data.model_dump(exclude_none=True, exclude={
-        "channelId", "shareNotes", "openRouterNotes", "notesSessionId"})
+        "channelId", "shareNotes", "openRouterNotes", "groqNotes", "notesSessionId"})
     entry = await calls.update_state(data.channelId, sid, changes)
     if entry is None:
         raise HTTPException(403, "You are not in this call")
@@ -703,6 +705,7 @@ async def call_state(sid, data, session, user):
             if data.captions and data.shareNotes and entry['sessionId'] == data.notesSessionId:
                 member.share_notes = True
                 member.openrouter_notes = data.openRouterNotes
+                member.groq_notes = data.groqNotes
             if not data.captions and member.capture_state not in ('stopped', 'inactive'):
                 member.capture_state = 'stopped'
             await session.commit()

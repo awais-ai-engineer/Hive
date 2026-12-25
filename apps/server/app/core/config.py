@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     # Separate optional, free-only router for consented shared Huddle notes.
     openrouter_api_key: str = ""
+    groq_api_key: str = ""
+    # Groq has no per-request price ceiling. Only enable on a verified Free-plan org.
+    groq_free_plan_confirmed: bool = False
     ai_model: str = "claude-sonnet-5-5"
     ai_rate_limit_per_hour: int = 60
     ai_max_input_chars: int = 24000

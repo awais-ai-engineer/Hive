@@ -7,7 +7,7 @@ import { useCall } from '../../lib/use-call';
 
 export function MeetingNotes({ username, onClose }: { username: string; onClose: () => void }) {
   const call = useCall();
-  const [openRouter, setOpenRouter] = useState(false);
+  const [groq, setGroq] = useState(false);
   const active = call.sharingNotes && call.captionsOn;
   const unavailable = !captionsSupported() ? 'Speech recognition is unavailable on this device.'
     : call.muted ? 'Unmute your microphone to include your speech.' : '';
@@ -17,8 +17,8 @@ export function MeetingNotes({ username, onClose }: { username: string; onClose:
       <strong>{call.title}</strong>
       <p>Everyone with access to this conversation can read the recap. Each speaker opts in separately.</p>
       <p>Hive summarizes your transcribed speech in this huddle. Participants can read the transcript.</p>
-      {!active && <label className="flex items-start gap-2"><input type="checkbox" checked={openRouter} onChange={event => setOpenRouter(event.target.checked)} />
-        <span>Allow free OpenRouter AI to process my transcribed speech for the recap. External processing may retain data temporarily for safety. If unavailable or any contributing speaker does not agree, Hive summarizes locally instead.</span>
+      {!active && <label className="flex items-start gap-2"><input type="checkbox" checked={groq} onChange={event => setGroq(event.target.checked)} />
+        <span>Allow free Groq AI to process my transcribed speech (in the US) for the recap. Groq normally does not retain inference text; reliability/abuse logs may be kept up to 30 days, or longer if legally required. If unavailable or any contributor does not agree, Hive summarizes locally instead.</span>
       </label>}
       <p className="text-xs opacity-80">Speech recognition may use your browser provider. Stopping capture keeps earlier speech in the recap.</p>
     </div>
@@ -26,8 +26,8 @@ export function MeetingNotes({ username, onClose }: { username: string; onClose:
     <div className="flex flex-wrap justify-end gap-2">
       <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
       <Button type="button" disabled={!active && !!unavailable} onClick={() => {
-        if (call.captionsOn && !call.sharingNotes) void calls.shareCurrentTranscript(openRouter);
-        else void calls.toggleTranscription(username, true, openRouter);
+        if (call.captionsOn && !call.sharingNotes) void calls.shareCurrentTranscript(false, groq);
+        else void calls.toggleTranscription(username, true, false, groq);
         onClose();
       }}>{active ? 'Stop my capture' : 'Include my speech'}</Button>
     </div>

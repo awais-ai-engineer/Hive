@@ -1317,6 +1317,7 @@ class HuddleMember(Base):
     last_sequence: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     share_notes: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     openrouter_notes: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    groq_notes: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     capture_cursor: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
 
 
