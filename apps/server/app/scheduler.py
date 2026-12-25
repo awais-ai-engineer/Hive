@@ -19,6 +19,7 @@ from app.messages.service import send
 log = logging.getLogger("hive.scheduler")
 SYSTEM_ID = "00000000000000000000000001"
 _task = None
+_notes_task = None
 
 
 async def system_user(session):
@@ -159,14 +160,32 @@ async def _loop():
         await asyncio.sleep(15)
 
 
+async def _notes_loop():
+    from app.calls.recap import publish_next
+    while True:
+        try:
+            if await publish_next():
+                continue
+        except Exception:
+            log.exception("Meeting recap delivery failed")
+        await asyncio.sleep(5)
+
+
 def start():
-    global _task
+    global _task, _notes_task
+    if _notes_task is None or _notes_task.done():
+        _notes_task = asyncio.create_task(_notes_loop())
     if _task is None or _task.done():
         _task = asyncio.create_task(_loop())
 
 
 async def stop():
-    global _task
+    global _task, _notes_task
+    if _notes_task is not None:
+        _notes_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await _notes_task
+        _notes_task = None
     if _task is not None:
         _task.cancel()
         with suppress(asyncio.CancelledError):

@@ -616,3 +616,43 @@ async def test_huddle_ai_uses_all_saved_speaker_transcripts(client, setup_chat, 
     assert response.json()['messageCount'] == 2
     assert 'alice: Release on Friday' in ai.prompts
     assert 'bob: I will send the release notes by Thursday' in ai.prompts
+
+async def test_channel_recap_after_leave_only_uses_opted_in_speech(client, setup_chat, ai):
+    from app.calls.recap import publish_next
+    from app.db.models import HuddleMember, HuddleSegment, HuddleSession
+    from app.messages.service import message_out
+    from app.realtime.socket import post_huddle_summary
+
+    alice, bob, carol, _, _, ch, _, channel = setup_chat
+    await client.post('/api/spaces/chat/join', headers=ch)
+    start = datetime.now(UTC) - timedelta(minutes=3)
+    async with SessionLocal() as session:
+        meeting = HuddleSession(channel_id=channel, created_by=uid(alice), meeting_start=12345,
+                                started_at=start, ended_at=datetime.now(UTC))
+        session.add(meeting)
+        await session.flush()
+        for account, phrase in [(alice, 'Launch on Tuesday'), (bob, PRIVATE)]:
+            session.add(HuddleMember(session_id=meeting.id, user_id=uid(account), speaker=account['user']['username'],
+                                    consented=True, share_notes=account == alice, capture_state='stopped'))
+            session.add(HuddleSegment(channel_id=channel, meeting_start=12345, session_id=meeting.id,
+                user_id=uid(account), segment_id='one', sequence=1, revision=1,
+                speaker=account['user']['username'], text=phrase))
+        await session.commit()
+        meeting_id = meeting.id
+    ai.responses = ['## Decisions\n- Launch Tuesday [1]\n## Action items\n- Confirm timing [1]']
+    ended = {'sessionId': meeting_id, 'seconds': 180, 'startedAt': start.isoformat(),
+             'names': ['alice', 'bob'], 'notes': [{'who': 'bob', 'text': PRIVATE}]}
+    await post_huddle_summary(channel, uid(bob), ended)
+    await post_huddle_summary(channel, uid(bob), ended)
+    assert await publish_next()
+    assert not await publish_next()
+    assert len(ai.calls) == 1 and PRIVATE not in ai.prompts and 'Launch on Tuesday' in ai.prompts
+    async with SessionLocal() as session:
+        message = (await session.scalars(select(Message).where(Message.huddle_session_id == meeting_id))).one()
+        result = await message_out(session, message, uid(carol))
+        assert '&doc=' not in result['body']
+        recap = result['huddle']['sharedNotes']
+        assert recap['state'] == 'ready' and recap['partial']
+        assert recap['decisions'] == ['Launch Tuesday'] and recap['actions'] == ['Confirm timing']
+        assert PRIVATE not in str(result)
+    assert (await client.get(f'/api/calls/sessions/{meeting_id}/transcript', headers=ch)).status_code == 403
