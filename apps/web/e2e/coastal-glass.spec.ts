@@ -26,8 +26,16 @@ test('Coastal Glass desktop surfaces, keyboard tab shifter and accessible menu a
     expect(styles.sidebar.image).toBe('none');
     expect(styles.toolbar.shadow).toBe('none');
     expect(styles.rail.radius).toBe('0px');
-    expect(styles.sidebar.radius).toBe('0px');
+    expect(styles.sidebar.radius).toBe('17px');
     expect(styles.canvas.radius).toBe('17px');
+    const seam = await page.evaluate(() => {
+      const sidebar = document.querySelector('.home-sidebar .on-sidebar')!.getBoundingClientRect();
+      const canvas = document.querySelector('.conversation-canvas')!.getBoundingClientRect();
+      return { gap: canvas.left - sidebar.right, top: Math.abs(canvas.top - sidebar.top), bottom: Math.abs(canvas.bottom - sidebar.bottom) };
+    });
+    expect(Math.abs(seam.gap)).toBeLessThanOrEqual(1);
+    expect(seam.top).toBeLessThanOrEqual(1);
+    expect(seam.bottom).toBeLessThanOrEqual(1);
   };
   await assertConnected();
   await page.evaluate(()=>document.documentElement.classList.toggle('dark',true));
@@ -71,6 +79,7 @@ test('Coastal Glass phone navigation keeps all tabs reachable without overflow',
   await expect(tabs.getByRole('tab',{name:'Files'})).toHaveAttribute('aria-selected','true');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expect(page.locator('.conversation-canvas')).toHaveCSS('border-radius', '0px');
+  await expect(page.locator('.home-sidebar .on-sidebar')).toHaveCSS('border-radius', '0px');
   await tabs.getByRole('tab',{name:'Messages'}).click();
   await expect(page.getByRole('textbox',{name:'Message'})).toBeVisible();
   await page.screenshot({ path:'../../output/coastal-glass-mobile.png', animations:'disabled', style:'nextjs-portal {display:none}'});
