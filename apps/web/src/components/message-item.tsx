@@ -285,7 +285,10 @@ return <><ContextMenu label="Message actions" items={actions} disabled={!live}><
       </div>
       <div className="sm:hidden">
         <DropdownMenu label="Message actions" trigger={<UiButton tooltip="Message actions" iconOnly aria-label="Message actions" className="text-muted"><Icon name="more" size={18} /></UiButton>}
-          items={actions} />
+          items={actions.map(action => action.label === 'React' ? {
+            label: 'React', disabled: !canWrite,
+            children: QUICK_REACTIONS.map(emoji => ({ label: `React with ${emoji}`, onSelect: () => react(emoji) })),
+          } : action)} />
       </div>
     </div>}
     </div>

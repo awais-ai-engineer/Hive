@@ -197,7 +197,11 @@ test('toolbar spans the shell and search remains available on mobile without dup
   await page.mouse.move(900, 800);
   await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
   await expect(page.getByRole('tooltip')).toHaveCount(0);
-  await page.screenshot({style: 'nextjs-portal { display:none }', path:'../../output/playwright/hive-redesigned-desktop.png'});
+  const screenshot = (name: string) => page.screenshot({ animations: 'disabled', style: 'nextjs-portal { display:none }', path: `../../output/playwright/hive-redesigned-${name}.png` });
+  await screenshot('desktop');
+  await page.evaluate(() => document.documentElement.classList.remove('dark'));
+  await screenshot('light');
+  await page.evaluate(() => document.documentElement.classList.add('dark'));
   await page.setViewportSize({width:390,height:844});
   await expect(search).toBeVisible();
   await expect(page.locator('.rail-shell')).toBeHidden();
@@ -209,10 +213,10 @@ test('toolbar spans the shell and search remains available on mobile without dup
   await page.mouse.move(160, 700);
   await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
   await expect(page.getByRole('tooltip')).toHaveCount(0);
-  await page.screenshot({style: 'nextjs-portal { display:none }', path:'../../output/playwright/hive-redesigned-mobile.png'});
+  await screenshot('mobile');
   await page.getByRole('button', { name: 'Message actions', exact: true }).first().click();
   await expect(page.getByRole('menuitem', { name: 'Reply in thread' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Save', exact: true })).toBeVisible();
   await page.getByRole('menuitem', { name: 'React', exact: true }).click();
-  await expect(page.getByRole('button', { name: /React with/ }).first()).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /React with/ }).first()).toBeVisible();
 });
