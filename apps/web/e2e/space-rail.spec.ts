@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { makeSpace, mockApi } from './fixtures';
 
@@ -150,7 +150,8 @@ test('zero spaces still has useful empty-state actions', async ({ page }) => {
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Add a space', exact: true })).toBeVisible();
 });
 
-test('toolbar spans the shell and search remains available on mobile without duplicated controls', async ({ page }) => {
+async function connectedWorkspace(page: Page) {
+  const events: string[] = [];
   await mockApi(page, undefined, true);
   // Simulate the connected workspace for screenshots without a live server.
   const packets: string[] = [];
@@ -165,7 +166,9 @@ test('toolbar spans the shell and search remains available on mobile without dup
         const match = packet.match(/^42(\d+)(\[.*\])$/);
         if (!match) continue;
         const [event, payload] = JSON.parse(match[2]);
-        const data = event === 'message:pins' ? { channelId: payload.channelId, pins: [] }
+        if (event.startsWith('call:')) events.push(event);
+        const data = event === 'call:join' ? { sessionId: 'session', peers: [], iceServers: [], startedAt: new Date().toISOString() }
+          : event === 'message:pins' ? { channelId: payload.channelId, pins: [] }
           : event === 'sync' ? { channels: {} } : {};
         packets.push('43' + match[1] + JSON.stringify([{ ok: true, ...data }]));
       }
@@ -186,6 +189,38 @@ test('toolbar spans the shell and search remains available on mobile without dup
   await page.goto('/home?s=studio&c=studio-channel');
   await expect(page.getByText(messages[0].body)).toBeVisible();
   await expect(page.getByText('Reconnecting…')).toBeHidden();
+  return events;
+}
+
+test('Huddle preview stays private until Join on desktop and mobile', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => {
+      const context = new AudioContext();
+      return context.createMediaStreamDestination().stream;
+    } } });
+  });
+  const events = await connectedWorkspace(page);
+  const start = page.getByRole('button', { name: 'Start a huddle', exact: true });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await start.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('Camera is off')).toBeVisible();
+    await expect(page.getByRole('status', { name: 'Outgoing Huddle' })).toHaveCount(0);
+    await page.screenshot({ animations: 'disabled', style: 'nextjs-portal {display:none}', path: `../../output/playwright/approved-huddle-${width}.png` });
+    if (width === 390) await dialog.getByRole('button', { name: 'Cancel' }).click();
+    else await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    expect(events).toEqual([]);
+  }
+  await start.click();
+  await page.getByRole('button', { name: 'Mute microphone', exact: true }).click();
+  await page.getByRole('button', { name: 'Join huddle', exact: true }).click();
+  await expect.poll(() => events.filter(event => ['call:join', 'call:ring'].includes(event))).toEqual(['call:join', 'call:ring']);
+});
+
+test('toolbar spans the shell and search remains available on mobile without duplicated controls', async ({ page }) => {
+  await connectedWorkspace(page);
   const toolbar = page.getByRole('region', { name: 'Workspace toolbar' });
   const search = page.getByRole('button', { name: 'Search (Ctrl+K)', exact: true });
   await expect(search).toBeVisible();
