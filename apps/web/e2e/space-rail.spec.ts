@@ -213,6 +213,13 @@ test('channel members see a shared AI recap without generating it themselves', a
   await expect(consent).toHaveAttribute('aria-pressed', 'false');
   await consent.click();
   await expect(page.getByText(/Transcribe my mic for participants/)).toBeVisible();
+  const external = page.getByRole('checkbox', { name: /Allow free OpenRouter AI/ });
+  await expect(external).not.toBeChecked();
+  await external.check();
+  await expect(external).toBeChecked();
+  await consent.click();
+  await consent.click();
+  await expect(external).not.toBeChecked();
   await page.keyboard.press('Escape');
 });
 
