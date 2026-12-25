@@ -76,6 +76,8 @@ function ConversationTabs({ label, current, items, onTab }: {
   label: string; current: ChatTab; items: { value: ChatTab; icon: IconName; label: string }[]; onTab: (value: ChatTab) => void;
 }) {
   const list = useRef<HTMLDivElement>(null);
+  const glass = useRef<HTMLSpanElement>(null);
+  const previousTab = useRef<ChatTab | null>(null);
   useLayoutEffect(() => {
     const root = list.current;
     if (!root) return;
@@ -87,6 +89,19 @@ function ConversationTabs({ label, current, items, onTab }: {
       root.style.setProperty('--tab-visible', '1');
     };
     measure();
+    if (previousTab.current !== null && previousTab.current !== current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const lens = glass.current;
+      if (lens) {
+        lens.getAnimations().forEach(animation => animation.cancel());
+        lens.animate([
+          { transform: 'scaleX(1) scaleY(1)', offset: 0 },
+          { transform: 'scaleX(1.14) scaleY(.87)', offset: .38 },
+          { transform: 'scaleX(.98) scaleY(1.035)', offset: .79 },
+          { transform: 'scaleX(1) scaleY(1)', offset: 1 },
+        ], { duration: 370, easing: 'cubic-bezier(.18,.74,.22,1)' });
+      }
+    }
+    previousTab.current = current;
     const observer = new ResizeObserver(measure);
     observer.observe(root);
     root.querySelectorAll('[role=tab]').forEach(item => observer.observe(item));
@@ -106,7 +121,7 @@ function ConversationTabs({ label, current, items, onTab }: {
     target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   return <div ref={list} role="tablist" aria-label={label} className="hive-tab-scroll">
-    <span aria-hidden className="hive-tab-indicator" />
+    <span aria-hidden className="hive-tab-indicator"><span ref={glass} className="hive-tab-glass" /></span>
     {items.map((item, index) => <UiButton key={item.value} type="button" role="tab" aria-selected={current === item.value}
       tabIndex={current === item.value ? 0 : -1} onKeyDown={event => navigate(event, index)} onClick={() => onTab(item.value)}
       className="flex items-center gap-2 text-sm font-medium">
