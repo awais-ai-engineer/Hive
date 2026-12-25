@@ -9,7 +9,8 @@ import { apiData, requestError, SPACES_CHANGED, type Space } from '../../lib/spa
 import { isTextEntryTarget } from '../../lib/keyboard';
 import { activeStatus } from '../../lib/status';
 import { Avatar } from '../ui/avatar';
-import { Icon, type IconName } from '../ui/icons';
+import { Icon, Logo, type IconName } from '../ui/icons';
+import { OPEN_SEARCH } from '../search/search-palette';
 import { StatusDialog } from '../status-dialog';
 import { SpaceIcon, SpaceTiles } from './space-tiles';
 import { SpaceSwitcher } from './space-switcher';
@@ -26,7 +27,8 @@ function useTheme() {
 }
 
 /** The switcher strip and fixed-width current-space rail for Hive navigation. */
-export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpen, onToggleSwitcher, onOpenSwitcher, onMore, onNewHuddle }: {
+export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpen, onToggleSwitcher, onOpenSwitcher, onMore, onNewHuddle, children }: {
+  children: ReactNode;
   /** Spaces available to the signed-in user. */
   spaces: Space[];
   /** Current space slug from the URL. */
@@ -133,7 +135,7 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
   ];
   const controls = <>
     <Tooltip content={dark ? 'Switch to light theme' : 'Switch to dark theme'}><UiButton type="button" onClick={toggle} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} className="rail-control"><Icon name={dark ? 'sun' : 'moon'} size={20} /></UiButton></Tooltip>
-    {user && <DropdownMenu label="Your profile" triggerTooltip={`Your profile: ${status}`} trigger={<UiButton type="button" aria-label={`Your profile and status: ${status}`} className="rail-profile-trigger"><Avatar name={user.username} src={user.avatar_url} size={40} status={status} statusBorder="var(--rail)" /></UiButton>}
+    {user && <DropdownMenu label="Your profile" triggerTooltip={`Your profile: ${status}`} trigger={<UiButton type="button" aria-label={`Your profile and status: ${status}`} className="rail-profile-trigger"><Avatar name={user.username} src={user.avatar_url} size={30} status={status} statusBorder="var(--rail)" /></UiButton>}
       header={<><strong>{user.username}</strong><span className="ui-menu-subtitle">{status}</span></>} items={profileItems} />}
   </>;
   const createMenu = (trigger: ReactNode, label = 'Create') => <DropdownMenu label={`${label} menu`} triggerTooltip={label} trigger={trigger} items={[
@@ -157,6 +159,44 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
   const tiles = (list: Space[], kind: Space['kind']) => <SpaceTiles spaces={list} current={current} expanded={false} onSwitch={slug => { setSheet(false); onSwitch(slug); }} onOrder={ids => void saveOrder(ids, kind)} disabled={saving} />;
 
   return <>
+    <header role="region" className="hive-workspace-toolbar on-dark" aria-label="Workspace toolbar">
+      <div className="workspace-toolbar-left">
+        <Link href="/home" className="workspace-toolbar-brand" aria-label="Hive home"><Logo size={30} /><span>Hive</span></Link>
+        <div className="workspace-toolbar-desktop">
+          <SpaceSwitcher current={selectedSpace} compact onOpenSwitcher={onOpenSwitcher} spaces={spaces} onSwitch={onSwitch} stripOpen={switcherOpen} onToggleStrip={onToggleSwitcher}
+            menuTrigger={<UiButton type="button" aria-label={selectedSpace ? `Current space: ${selectedSpace.name}` : 'No space yet'} className="workspace-toolbar-switcher">
+              <span className="truncate">{selectedSpace?.name ?? 'No space yet'}</span><Icon name="chevronDown" size={16} />
+            </UiButton>} />
+          {spaces.length > 1 && <UiButton type="button" onClick={onToggleSwitcher} aria-expanded={switcherOpen} aria-label={switcherOpen ? 'Hide space switcher' : 'Show space switcher'} tooltip={switcherOpen ? 'Hide space switcher' : 'Show space switcher'} className="rail-control"><Icon name="sidebar" size={19} /></UiButton>}
+        </div>
+        <div className="rail-mobile-top on-dark">
+          <Sheet open={sheet} onOpenChange={setSheet} title="Your spaces" description="Choose a work space or community."
+            trigger={<UiButton type="button" aria-label={selectedSpace ? `Current space: ${selectedSpace.name}` : 'Open spaces'} className="rail-mobile-trigger">
+              {selectedSpace ? <SpaceIcon space={selectedSpace} /> : <Icon name="layers" />}<span className="truncate">{selectedSpace?.name ?? 'No space yet'}</span><Icon name="chevronDown" size={16} />
+            </UiButton>}>
+            <nav aria-label="Spaces" onKeyDown={arrows}>
+              {([['WORK', work], ['SOCIAL', social]] as const).map(([title, list]) => list.length > 0 && <section key={title} className="mb-5"><h2 className="mb-3 text-xs font-semibold text-muted">{title}</h2><div className="grid grid-cols-4 gap-x-2 gap-y-4">
+                {list.map(space => {
+                  const selected = space.slug === current;
+                  const tile = <UiButton tooltip={space.name} key={space.id} type="button" aria-label={space.name} aria-current={selected ? 'page' : undefined} onClick={selected ? undefined : () => { setSheet(false); onSwitch(space.slug); }} className={`mobile-space ${selected ? 'space-current' : ''}`}><SpaceIcon space={space} /><span className="w-full truncate text-xs">{space.name}</span></UiButton>;
+                  return selected ? <SpaceSwitcher key={space.id} current={space} compact menuTrigger={tile} spaces={spaces} onOpenSwitcher={() => setSheet(true)} onSwitch={slug => { setSheet(false); onSwitch(slug); }} /> : tile;
+                })}
+              </div></section>)}
+              {createMenu(<UiButton type="button" aria-label="Add a space" className="btn-ghost min-h-11 w-full justify-center"><Icon name="plus" />Add a space</UiButton>, 'Add a space')}
+              <div className="on-dark mt-4 flex items-center justify-center gap-3 rounded-xl bg-rail p-3">{controls}</div>
+            </nav>
+          </Sheet>
+        </div>
+      </div>
+      <UiButton type="button" aria-label="Search (Ctrl+K)" aria-haspopup="dialog" tooltip="Search (Ctrl+K)" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} className="workspace-toolbar-search">
+        <Icon name="search" size={18} /><span>Search Hive</span><kbd>Ctrl K</kbd>
+      </UiButton>
+      <div className="workspace-toolbar-actions">
+        {createMenu(<UiButton type="button" aria-label="Create" className="workspace-toolbar-create"><Icon name="plus" size={20} /><Icon name="chevronDown" size={14} /></UiButton>)}
+        {controls}
+      </div>
+    </header>
+    <div className="home-content-shell flex min-h-0 min-w-0 flex-1 overflow-hidden">
     <div className={`rail-switcher-width ${switcherOpen ? 'rail-switcher-width-open' : ''}`} aria-hidden={!switcherOpen} inert={!switcherOpen}>
       <nav aria-label="Spaces" className="on-dark space-switcher-strip" onKeyDown={arrows}>
         {work.length > 0 && <><h2 className="switcher-group-label">WORK</h2>{tiles(work, 'work')}</>}
@@ -167,31 +207,11 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
     </div>
     <div className="rail-shell">
       <nav aria-label="Main" className="on-dark space-rail" onKeyDown={arrows}>
-        <SpaceSwitcher current={selectedSpace} compact onOpenSwitcher={onOpenSwitcher} spaces={spaces} onSwitch={onSwitch} stripOpen={switcherOpen} onToggleStrip={onToggleSwitcher} />
         <div className="rail-global">{globalNav}</div>
-        <div className="rail-spacer" />
-        {createMenu(<UiButton type="button" aria-label="Create" className="rail-create"><Icon name="plus" size={21} /></UiButton>)}
-        <div className="rail-profile">{controls}</div>
         {error && <p role="alert" className="px-2 text-xs text-rail-muted">{error}</p>}
       </nav>
     </div>
-    <div className="rail-mobile-top on-dark">
-      <Sheet open={sheet} onOpenChange={setSheet} title="Your spaces" description="Choose a work space or community."
-        trigger={<UiButton type="button" aria-label={selectedSpace ? `Current space: ${selectedSpace.name}` : 'Open spaces'} className="rail-mobile-trigger">
-          {selectedSpace ? <SpaceIcon space={selectedSpace} /> : <Icon name="layers" />}<span className="truncate">{selectedSpace?.name ?? 'No space yet'}</span><Icon name="chevronDown" size={16} />
-        </UiButton>}>
-        <nav aria-label="Spaces" onKeyDown={arrows}>
-          {([['WORK', work], ['SOCIAL', social]] as const).map(([title, list]) => list.length > 0 && <section key={title} className="mb-5"><h2 className="mb-3 text-xs font-semibold text-muted">{title}</h2><div className="grid grid-cols-4 gap-x-2 gap-y-4">
-            {list.map(space => {
-              const selected = space.slug === current;
-              const tile = <UiButton tooltip={space.name} key={space.id} type="button" aria-label={space.name} aria-current={selected ? 'page' : undefined} onClick={selected ? undefined : () => { setSheet(false); onSwitch(space.slug); }} className={`mobile-space ${selected ? 'space-current' : ''}`}><SpaceIcon space={space} /><span className="w-full truncate text-xs">{space.name}</span></UiButton>;
-              return selected ? <SpaceSwitcher key={space.id} current={space} compact menuTrigger={tile} spaces={spaces} onOpenSwitcher={() => setSheet(true)} onSwitch={slug => { setSheet(false); onSwitch(slug); }} /> : tile;
-            })}
-          </div></section>)}
-          {createMenu(<UiButton type="button" aria-label="Add a space" className="btn-ghost min-h-11 w-full justify-center"><Icon name="plus" />Add a space</UiButton>, 'Add a space')}
-          <div className="on-dark mt-4 flex items-center justify-center gap-3 rounded-xl bg-rail p-3">{controls}</div>
-        </nav>
-      </Sheet>
+    {children}
     </div>
     <nav aria-label="Global navigation" className="on-dark rail-mobile-tabs">
       {navItem('/home', 'home', 'Home')}{navItem('/home?view=directory', 'message', 'DMs')}{navItem('/home?view=inbox', 'bell', 'Activity')}{navItem('/home?view=todos', 'checkSquare', 'Tasks')}

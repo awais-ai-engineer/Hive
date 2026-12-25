@@ -21,7 +21,9 @@ test('two-space strip toggles, switches by tile and Cmd+2, and remains in sync w
   const { errors } = await mockApi(page);
   await page.goto('/home');
   const strip = page.locator('.rail-switcher-width nav[aria-label="Spaces"]');
-  const rail = page.getByRole('navigation', { name: 'Main' });
+  const rail = page.getByRole('region', { name: 'Workspace toolbar' });
+  await expect(page.locator('.rail-switcher-width')).toHaveAttribute('aria-hidden', 'true');
+  await rail.getByRole('button', { name: 'Show space switcher' }).click();
   await expect(strip).toBeVisible();
   await expect(strip.getByRole('button', { name: 'Studio Team' })).toHaveAttribute('aria-current', 'page');
   await strip.getByRole('button', { name: 'Garden Club', exact: true }).click();
@@ -65,12 +67,15 @@ test('compact sidebar identity keeps actions in the existing main-navigation men
   await page.goto('/home');
   const header = page.locator('.space-sidebar-heading');
   await expect(header.getByRole('heading', { name: 'Studio Team' })).toBeVisible();
-  await expect(header.getByRole('button')).toHaveCount(2);
+  await expect(header.getByRole('button')).toHaveCount(0);
+  const toolbar = page.getByRole('region', { name: 'Workspace toolbar' });
+  await expect(toolbar.getByRole('button', { name: 'Search (Ctrl+K)', exact: true })).toHaveCount(1);
   await expect(header.locator('[aria-haspopup]')).toHaveCount(0);
-  await header.getByRole('button', { name: 'Hide space switcher' }).click();
+  await toolbar.getByRole('button', { name: 'Show space switcher' }).click();
+  await toolbar.getByRole('button', { name: 'Hide space switcher' }).click();
   await expect(page.locator('.rail-switcher-width')).toHaveAttribute('aria-hidden', 'true');
-  await header.getByRole('button', { name: 'Show space switcher' }).click();
-  await header.getByRole('button', { name: 'Search', exact: true }).click();
+  await toolbar.getByRole('button', { name: 'Show space switcher' }).click();
+  await toolbar.getByRole('button', { name: 'Search (Ctrl+K)', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Current space: Studio Team' }).click();
@@ -83,13 +88,14 @@ test('compact sidebar identity keeps actions in the existing main-navigation men
   for (const dark of [false, true]) {
     await page.evaluate(value => document.documentElement.classList.toggle('dark', value), dark);
     await expect(header.getByRole('heading', { name: 'Studio Team' })).toBeVisible();
-    await header.screenshot({ path: `../../output/playwright/workspace-header-${dark ? 'dark' : 'light'}.png` });
+    await toolbar.screenshot({ path: `../../output/playwright/workspace-header-${dark ? 'dark' : 'light'}.png` });
   }
 });
 
 test('keyboard sorting persists within a group; rail and strip pass axe', async ({ page }) => {
   const api = await mockApi(page);
   await page.goto('/home');
+  await page.getByRole('button', { name: 'Show space switcher' }).click();
   const strip = page.getByRole('navigation', { name: 'Spaces' });
   await strip.getByRole('button', { name: 'Studio Team' }).focus();
   await page.keyboard.press('Space');
@@ -135,10 +141,47 @@ test('390px mobile sheet switches spaces and the five-tab bar includes More', as
 test('zero spaces still has useful empty-state actions', async ({ page }) => {
   await mockApi(page, []);
   await page.goto('/home');
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'No space yet' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Workspace toolbar' }).getByRole('button', { name: 'No space yet' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Create a space', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Browse communities', exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Open spaces' }).click();
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Add a space', exact: true })).toBeVisible();
+});
+
+test('toolbar spans the shell and search remains available on mobile without duplicated controls', async ({ page }) => {
+  await mockApi(page, undefined, true);
+  await page.addInitScript(() => localStorage.setItem('hive:theme', 'dark'));
+  await page.route('**/api/spaces/studio/channels', r => r.fulfill({json:['launch','design','engineering','leadership'].map((name,i)=>({id:name==='launch'?'studio-channel':`studio-${name}`,space_id:'studio',type:'text',name,topic:null,position:i,unread:i===1?2:0,is_private:name==='leadership'}))}));
+  const messages = ['Finalized the launch plan. Please review the updated timeline.','Looks good! I added a few notes on positioning.','I’ll sync with design on the final build.'].map((body,i)=>({id:`msg-0${i}`,channel_id:'studio-channel',parent_id:null,author:{id:`person-${i}`,username:['Maya','Leo','Sam'][i],avatar_url:null},body,client_msg_id:null,created_at:`2026-12-25T04:0${i}:00Z`,edited_at:null,deleted:false,reply_count:0,reactions:[],attachments:[]}));
+  await page.route('**/api/channels/studio-channel/messages',r=>r.fulfill({json:{items:messages,has_more:false}}));
+  await page.route('**/api/channels/studio-channel/draft**',r=>r.fulfill({json:null}));
+  await page.route('**/api/channels/studio-channel/messages/visibility**',r=>r.fulfill({json:{hiddenIds:[]}}));
+  await page.goto('/home?s=studio&c=studio-channel');
+  await expect(page.getByText(messages[0].body)).toBeVisible();
+  const toolbar = page.getByRole('region', { name: 'Workspace toolbar' });
+  const search = toolbar.getByRole('button', { name: 'Search (Ctrl+K)', exact: true });
+  await expect(search).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Conversations' }).getByRole('button', { name: 'Search', exact: true })).toHaveCount(0);
+  const bounds = await toolbar.boundingBox();
+  expect(bounds?.x).toBe(0);
+  expect(bounds?.width).toBe(1280);
+  await search.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.mouse.move(900, 800);
+  await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await page.screenshot({path:'../../output/playwright/hive-redesigned-desktop.png'});
+  await page.setViewportSize({width:390,height:844});
+  await expect(search).toBeVisible();
+  await expect(page.locator('.rail-shell')).toBeHidden();
+  await search.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.mouse.move(160, 700);
+  await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await page.screenshot({path:'../../output/playwright/hive-redesigned-mobile.png'});
 });

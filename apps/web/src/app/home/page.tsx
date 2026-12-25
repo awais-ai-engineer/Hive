@@ -135,8 +135,8 @@ function Home() {
     switcherInitialized.current = true;
     try {
       const saved = localStorage.getItem('hive.switcher.open');
-      setSwitcherOpen(saved === null ? spaces.length > 1 : saved === 'true');
-    } catch { setSwitcherOpen(spaces.length > 1); }
+      setSwitcherOpen(saved === 'true');
+    } catch { setSwitcherOpen(false); }
   }, [spacesReady, spaces.length]);
   const saveSwitcherState = useCallback((next: boolean) => {
     setSwitcherOpen(next);
@@ -516,12 +516,12 @@ function Home() {
   }
 
   // Full-screen app shell: workspace rail, purple sidebar, then the open conversation.
-  return <main className="hive-home flex h-dvh overflow-hidden bg-canvas">
+  return <main className="hive-home flex h-dvh flex-col overflow-hidden bg-canvas">
     {drawer && <UiButton tooltip="Close sidebar" type="button" aria-label="Close sidebar" onClick={() => setDrawer(false)} className="sidebar-backdrop fixed inset-0 z-30 bg-[rgb(0_0_0/0.5)]" />}
     <Rail spaces={spaces} current={space?.slug ?? null} onSwitch={next => go({ s: next })} unread={notifications} todos={todoCount}
-      switcherOpen={switcherOpen} onToggleSwitcher={toggleSwitcher} onOpenSwitcher={openSwitcher} onMore={() => setDrawer(true)} onNewHuddle={startHuddle} />
+      switcherOpen={switcherOpen} onToggleSwitcher={toggleSwitcher} onOpenSwitcher={openSwitcher} onMore={() => setDrawer(true)} onNewHuddle={startHuddle}>
     <div className={`home-sidebar ${drawer ? 'home-sidebar-open' : ''}`}>
-      <aside className="h-full w-[min(80vw,280px)] min-[760px]:w-[280px]">
+      <aside className="h-full w-[min(80vw,280px)] min-[760px]:w-[248px]">
         <Sidebar spaces={spaces} space={space} channels={channels} conversations={conversations}
           selected={selected} view={activeView}
           unreadTotal={unreadTotal} threadsUnread={threadsUnread}
@@ -536,6 +536,6 @@ function Home() {
       {error && <p role="alert" className="mb-2 text-sm text-rose-500">{error}</p>}
       {main}
     </section>
-
+    </Rail>
   </main>;
 }

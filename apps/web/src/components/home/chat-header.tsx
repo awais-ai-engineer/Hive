@@ -72,7 +72,7 @@ function Controls({ starred, onStar, level = 'all', onLevel }: Pick<Props, 'star
 
 function Tab({ active, icon, label, onClick }: { active: boolean; icon: IconName; label: string; onClick: () => void }) {
   return <UiButton type="button" role="tab" aria-selected={active} onClick={onClick}
-    className={`flex items-center gap-2 border-b-2 px-1 pb-2.5 pt-1 text-sm font-medium transition ${active ? 'border-brand text-brand' : 'border-transparent text-white/55 hover:text-white'}`}>
+    className={`flex items-center gap-2 rounded-none border-b-2 px-1 pb-2.5 pt-1 text-sm font-medium transition ${active ? 'border-brand text-brand' : 'border-transparent text-white/55 hover:text-white'}`}>
     <Icon name={icon} size={16} />{label}
   </UiButton>;
 }
