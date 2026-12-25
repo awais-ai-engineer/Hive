@@ -4,7 +4,7 @@ import { LoadingState, Skeleton } from '@hive/ui';
 
 /** Shared compatibility wrapper for route-level loading states. */
 export function Loading({ label = 'Loading…', className = '' }: { label?: string; className?: string }) {
-  return <LoadingState label={label} className={`min-h-[40vh] flex-1 ${className}`} />;
+  return <LoadingState label={label} className={`min-h-[65dvh] flex-1 ${className}`} />;
 }
 
 /** Shared message-shaped placeholder for loading message lists. */

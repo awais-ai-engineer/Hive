@@ -34,7 +34,7 @@ import { socket } from '../../lib/socket';
 import { isTextEntryTarget } from '../../lib/keyboard';
 import { TASKS_CHANGED, tasksApi } from '../../lib/tasks';
 import { apiData, requestError, SPACES_CHANGED, type Channel, type Space } from '../../lib/spaces';
-import { LoadingState } from '@hive/ui';
+import { LoadingState, WorkspaceLoadingScope } from '@hive/ui';
 
 const rank: Record<string, number> = { owner: 5, admin: 4, moderator: 3, member: 2, guest: 1 };
 const LAST_SPACE = 'hive:last-space';
@@ -53,12 +53,12 @@ function readHomeSnapshot(userId: string): HomeSnapshot | undefined {
 }
 
 export default function HomePage() {
-  return <Suspense fallback={<LoadingState />}><HomeForUser /></Suspense>;
+  return <Suspense fallback={<LoadingState label="Opening Hive" className="h-dvh" />}><HomeForUser /></Suspense>;
 }
 
 function HomeForUser() {
   const { user, loading } = useAuth();
-  if (loading) return <LoadingState />;
+  if (loading) return <LoadingState label="Opening Hive" className="h-dvh" />;
   return <Home key={user?.id ?? 'signed-out'} />;
 }
 
@@ -499,7 +499,7 @@ function Home() {
           canWrite={!!space.my_role && space.my_role !== 'guest'} emptyTitle="No to-dos here yet"
           emptyText="Keep track of what needs doing in this channel. Anyone who can post here can add and tick off to-dos." /></div>
         : tab === 'posts' ? <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-        <Suspense fallback={<LoadingState label="Loading posts" />}><PostFeed space={space} channelId={channel.id} /></Suspense>
+        <Suspense fallback={<LoadingState label="Loading posts" />}><PostFeed key={channel.id} space={space} channelId={channel.id} /></Suspense>
       </div> : <ChannelChat key={channel.id} channel={channel} channels={channels} space={space} placeholder={`Message #${channel.name}`}
         reason={!space.my_role ? 'Join this space to chat'
           : space.my_role === 'guest' ? 'You have read-only access' : ''}
@@ -542,13 +542,13 @@ function Home() {
           onChannelCreated={channel => void channelCreated(channel)} />
       </aside>
     </div>
-    <section className="conversation-canvas flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface px-3 py-3 sm:px-6 sm:py-4">
+    <section className="conversation-canvas relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface px-3 py-3 sm:px-6 sm:py-4">
       {error && <p role="alert" className="mb-2 text-sm text-rose-500">{error}</p>}
       {channelError && channelError.slug === spaceSlug && <div role="alert" className="mb-2 flex items-center gap-2 text-sm text-rose-500">
         <span>Could not load channels. {channelError.message}</span>
         <UiButton type="button" onClick={() => void loadChannels().catch(() => {})}>Retry channels</UiButton>
       </div>}
-      {main}
+      <WorkspaceLoadingScope>{main}</WorkspaceLoadingScope>
     </section>
     </Rail>
   </main>;
