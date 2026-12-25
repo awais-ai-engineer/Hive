@@ -23,6 +23,10 @@ const paths: Record<string, string> = {
   bookmark: 'm19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z',
   pin: 'M16 3 21 8l-4 1-4 4-1 6-2-2-2 2 1-6-4-4-2-1 5-5 1 2 4 4 4-4Z',
   sparkles: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9ZM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9Z',
+  back: 'M20 12H4m7-7-7 7 7 7',
+  help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01',
+  focus: 'M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+  clip: 'M21 11 12 20a6 6 0 0 1-8.5-8.5l9-9A4 4 0 0 1 18 8l-9 9a2 2 0 0 1-3-3l8-8',
   plus: 'M12 5v14M5 12h14',
   bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
   settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L14.5 3h-5l-.4 2.6a7.6 7.6 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7.6 7.6 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.07-.4.1-.8.1-1.2Z',
@@ -94,10 +98,7 @@ export function Icon({ name, size = 18, ...props }: { name: IconName; size?: num
 
 /** The hexagon brand mark. */
 export function Logo({ size = 28 }: { size?: number }) {
-  return <svg aria-hidden width={size} height={size} viewBox="0 0 32 32">
-    <defs><linearGradient id="hive-mark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stopColor="var(--call-highlight)" /><stop offset="1" stopColor="var(--brand)" /></linearGradient></defs>
-    <path fill="url(#hive-mark)" d="M16 2.5 27.7 9.25v13.5L16 29.5 4.3 22.75V9.25Z" />
-    <path fill="var(--rail-fg)" fillOpacity=".9" d="m16 9.5 5.6 3.25v6.5L16 22.5l-5.6-3.25v-6.5Z" />
+  return <svg aria-hidden width={size} height={size} viewBox="0 0 32 32" stroke="var(--hive-mark, var(--brand))" strokeWidth={3.4} fill="none" strokeLinejoin="round">
+    <path d="M16 3 27 9v14l-11 6-11-6V9zM5 9l11 7 11-7M16 16v13" />
   </svg>;
 }

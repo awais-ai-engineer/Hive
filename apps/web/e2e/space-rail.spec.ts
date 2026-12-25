@@ -21,15 +21,15 @@ test('two-space strip toggles, switches by tile and Cmd+2, and remains in sync w
   const { errors } = await mockApi(page);
   await page.goto('/home');
   const strip = page.locator('.rail-switcher-width nav[aria-label="Spaces"]');
-  const rail = page.getByRole('region', { name: 'Workspace toolbar' });
+  const rail = page.getByRole('navigation', { name: 'Conversations' });
   await expect(page.locator('.rail-switcher-width')).toHaveAttribute('aria-hidden', 'true');
-  await rail.getByRole('button', { name: 'Show space switcher' }).click();
+  await page.getByRole('button', { name: 'Show space switcher' }).click();
   await expect(strip).toBeVisible();
   await expect(strip.getByRole('button', { name: 'Studio Team' })).toHaveAttribute('aria-current', 'page');
   await strip.getByRole('button', { name: 'Garden Club', exact: true }).click();
   await expect(page).toHaveURL(/s=garden/);
   await expect(rail.getByRole('button', { name: 'Current space: Garden Club' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Conversations' }).getByRole('heading', { name: 'Garden Club' })).toBeVisible();
+  await expect(rail.getByText('Garden Club', { exact: true })).toBeVisible();
   await page.keyboard.press('Meta+2');
   await expect(page).toHaveURL(/s=design/);
   await expect(rail.getByRole('button', { name: 'Current space: Design Team' })).toBeVisible();
@@ -62,19 +62,19 @@ test('space shortcuts do not steal key presses from text fields', async ({ page 
   await expect(page).toHaveURL(/s=design/);
 });
 
-test('compact sidebar identity keeps actions in the existing main-navigation menu', async ({ page }) => {
+test('workspace actions live beside a single sidebar title', async ({ page }) => {
   await mockApi(page);
   await page.goto('/home');
   const header = page.locator('.space-sidebar-heading');
-  await expect(header.getByRole('heading', { name: 'Studio Team' })).toBeVisible();
-  await expect(header.getByRole('button')).toHaveCount(0);
+  await expect(header.getByRole('button', { name: 'Current space: Studio Team' })).toBeVisible();
+  await expect(header.getByRole('button', { name: 'Create' })).toBeVisible();
   const toolbar = page.getByRole('region', { name: 'Workspace toolbar' });
   await expect(toolbar.getByRole('button', { name: 'Search (Ctrl+K)', exact: true })).toHaveCount(1);
-  await expect(header.locator('[aria-haspopup]')).toHaveCount(0);
-  await toolbar.getByRole('button', { name: 'Show space switcher' }).click();
-  await toolbar.getByRole('button', { name: 'Hide space switcher' }).click();
+  await expect(toolbar.getByText('Studio Team', {exact:true}).filter({visible:true})).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show space switcher' }).click();
+  await page.getByRole('button', { name: 'Hide space switcher' }).click();
   await expect(page.locator('.rail-switcher-width')).toHaveAttribute('aria-hidden', 'true');
-  await toolbar.getByRole('button', { name: 'Show space switcher' }).click();
+  await page.getByRole('button', { name: 'Show space switcher' }).click();
   await toolbar.getByRole('button', { name: 'Search (Ctrl+K)', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -82,12 +82,13 @@ test('compact sidebar identity keeps actions in the existing main-navigation men
   await expect(page.getByRole('menuitem', { name: 'Space settings', exact: true })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Invite people' })).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
   await page.mouse.move(1200, 800);
   await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   for (const dark of [false, true]) {
     await page.evaluate(value => document.documentElement.classList.toggle('dark', value), dark);
-    await expect(header.getByRole('heading', { name: 'Studio Team' })).toBeVisible();
+    await expect(header.getByRole('button', { name: 'Current space: Studio Team' })).toBeVisible();
     await toolbar.screenshot({ path: `../../output/playwright/workspace-header-${dark ? 'dark' : 'light'}.png` });
   }
 });
@@ -141,7 +142,7 @@ test('390px mobile sheet switches spaces and the five-tab bar includes More', as
 test('zero spaces still has useful empty-state actions', async ({ page }) => {
   await mockApi(page, []);
   await page.goto('/home');
-  await expect(page.getByRole('region', { name: 'Workspace toolbar' }).getByRole('button', { name: 'No space yet' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'No space yet' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Create a space', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Browse communities', exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -151,16 +152,42 @@ test('zero spaces still has useful empty-state actions', async ({ page }) => {
 
 test('toolbar spans the shell and search remains available on mobile without duplicated controls', async ({ page }) => {
   await mockApi(page, undefined, true);
+  // Simulate the connected workspace for screenshots without a live server.
+  const packets: string[] = [];
+  await page.route(/\/socket\.io\//, async route => {
+    const request = route.request();
+    const query = new URL(request.url()).searchParams;
+    const respond = (body: string) => route.fulfill({ contentType: 'text/plain', body });
+    if (!query.has('sid')) return respond('0{"sid":"demo","upgrades":[],"pingInterval":25000,"pingTimeout":20000}');
+    if (request.method() === 'POST') {
+      for (const packet of (request.postData() ?? '').split('\x1e')) {
+        if (packet.startsWith('40')) packets.push('40{"sid":"studio"}');
+        const match = packet.match(/^42(\d+)(\[.*\])$/);
+        if (!match) continue;
+        const [event, payload] = JSON.parse(match[2]);
+        const data = event === 'message:pins' ? { channelId: payload.channelId, pins: [] }
+          : event === 'sync' ? { channels: {} } : {};
+        packets.push('43' + match[1] + JSON.stringify([{ ok: true, ...data }]));
+      }
+      return respond('ok');
+    }
+    if (!packets.length) await new Promise(resolve => setTimeout(resolve, 150));
+    return respond(packets.splice(0).join('\x1e') || '6');
+  });
   await page.addInitScript(() => localStorage.setItem('hive:theme', 'dark'));
   await page.route('**/api/spaces/studio/channels', r => r.fulfill({json:['launch','design','engineering','leadership'].map((name,i)=>({id:name==='launch'?'studio-channel':`studio-${name}`,space_id:'studio',type:'text',name,topic:null,position:i,unread:i===1?2:0,is_private:name==='leadership'}))}));
   const messages = ['Finalized the launch plan. Please review the updated timeline.','Looks good! I added a few notes on positioning.','I’ll sync with design on the final build.'].map((body,i)=>({id:`msg-0${i}`,channel_id:'studio-channel',parent_id:null,author:{id:`person-${i}`,username:['Maya','Leo','Sam'][i],avatar_url:null},body,client_msg_id:null,created_at:`2026-12-25T04:0${i}:00Z`,edited_at:null,deleted:false,reply_count:0,reactions:[],attachments:[]}));
+  await page.route('**/api/messages/msg-00/thread**', route => route.fulfill({ json: {
+    parent: messages[0], items: [{ ...messages[1], id: 'reply-01', parent_id: 'msg-00', body: 'Ready for review.' }], has_more: false,
+  } }));
   await page.route('**/api/channels/studio-channel/messages',r=>r.fulfill({json:{items:messages,has_more:false}}));
   await page.route('**/api/channels/studio-channel/draft**',r=>r.fulfill({json:null}));
   await page.route('**/api/channels/studio-channel/messages/visibility**',r=>r.fulfill({json:{hiddenIds:[]}}));
   await page.goto('/home?s=studio&c=studio-channel');
   await expect(page.getByText(messages[0].body)).toBeVisible();
+  await expect(page.getByText('Reconnecting…')).toBeHidden();
   const toolbar = page.getByRole('region', { name: 'Workspace toolbar' });
-  const search = toolbar.getByRole('button', { name: 'Search (Ctrl+K)', exact: true });
+  const search = page.getByRole('button', { name: 'Search (Ctrl+K)', exact: true });
   await expect(search).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Conversations' }).getByRole('button', { name: 'Search', exact: true })).toHaveCount(0);
   const bounds = await toolbar.boundingBox();
@@ -169,19 +196,42 @@ test('toolbar spans the shell and search remains available on mobile without dup
   await search.click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
   await page.mouse.move(900, 800);
   await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
   await expect(page.getByRole('tooltip')).toHaveCount(0);
-  await page.screenshot({path:'../../output/playwright/hive-redesigned-desktop.png'});
+  const screenshot = (name: string) => page.screenshot({ animations: 'disabled', style: 'nextjs-portal { display:none }', path: `../../output/playwright/hive-redesigned-${name}.png` });
+  await screenshot('desktop');
+  await page.evaluate(() => document.documentElement.classList.remove('dark'));
+  await screenshot('light');
+  await page.getByRole('article').first().hover();
+  await page.getByRole('button', { name: 'Reply in thread' }).first().click();
+  const thread = page.getByRole('complementary', { name: 'Thread' });
+  await expect(thread.getByText('Ready for review.')).toBeVisible();
+  await page.mouse.move(0, 0);
+  await screenshot('thread');
+  await thread.getByRole('button', { name: 'Close thread' }).click();
+  await expect(thread).toBeHidden();
   await page.setViewportSize({width:390,height:844});
+  await expect(toolbar).toBeHidden();
+  await expect(page.getByRole('button',{name:'Back to conversations'})).toBeVisible();
   await expect(search).toBeVisible();
   await expect(page.locator('.rail-shell')).toBeHidden();
   await search.click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.mouse.move(160, 700);
   await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
   await expect(page.getByRole('tooltip')).toHaveCount(0);
-  await page.screenshot({path:'../../output/playwright/hive-redesigned-mobile.png'});
+  await screenshot('mobile');
+  await page.getByRole('button', {name:'Conversation options'}).click();
+  await expect(page.getByRole('button', {name:'Star this conversation'})).toBeVisible();
+  await page.getByRole('button', {name:'Conversation options'}).click();
+  await page.getByRole('button', { name: 'Message actions', exact: true }).first().click();
+  await expect(page.getByRole('menuitem', { name: 'Reply in thread' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Save', exact: true })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'React', exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: /React with/ }).first()).toBeVisible();
 });

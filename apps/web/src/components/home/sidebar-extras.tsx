@@ -2,9 +2,6 @@
 
 import { Button as UiButton } from '@hive/ui';
 
-import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { apiData } from '../../lib/spaces';
 import { Icon } from '../ui/icons';
 
 export type LiveHuddle = { id: string; title: string; place: string; count: number };
@@ -26,25 +23,5 @@ export function HuddlesSection({ huddles, onJoin }: { huddles: LiveHuddle[]; onJ
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Live</span>
       </UiButton>
     </li>)}</ul>
-  </div>;
-}
-
-type Quiet = { quietStart: number | null; quietEnd: number | null };
-const clock = (minutes: number) => new Date(2000, 0, 1, Math.floor(minutes / 60), minutes % 60)
-  .toLocaleTimeString([], { hour: 'numeric', minute: minutes % 60 ? '2-digit' : undefined });
-
-/** Small card at the bottom of the sidebar showing (or offering) quiet hours. */
-export function QuietHoursCard() {
-  const [quiet, setQuiet] = useState<Quiet | null>(null);
-  useEffect(() => { apiData<Quiet>('/api/push/settings').then(setQuiet).catch(() => setQuiet(null)); }, []);
-  if (!quiet) return null;
-  const on = quiet.quietStart != null && quiet.quietEnd != null;
-  return <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
-    <Icon name="bellOff" size={16} className="mt-0.5 shrink-0 opacity-60" />
-    <div className="min-w-0 flex-1">
-      <p className="text-[13px] font-semibold">{on ? `Quiet hours at ${clock(quiet.quietStart!)}` : 'Quiet hours are off'}</p>
-      <p className="text-[12px] text-white/55">{on ? `Alerts pause until ${clock(quiet.quietEnd!)}` : 'Pause alerts at night'}</p>
-    </div>
-    <Link href="/settings" className="shrink-0 rounded-lg border border-[var(--border)] px-2 py-1 text-[12px] font-medium hover:bg-[var(--surface-2)]">{on ? 'Edit' : 'Set'}</Link>
   </div>;
 }

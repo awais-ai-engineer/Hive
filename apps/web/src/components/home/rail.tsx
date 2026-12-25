@@ -27,7 +27,7 @@ function useTheme() {
 }
 
 /** The switcher strip and fixed-width current-space rail for Hive navigation. */
-export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpen, onToggleSwitcher, onOpenSwitcher, onMore, onNewHuddle, children }: {
+export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpen, onToggleSwitcher, onNewHuddle, children }: {
   children: ReactNode;
   /** Spaces available to the signed-in user. */
   spaces: Space[];
@@ -43,10 +43,6 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
   switcherOpen: boolean;
   /** Toggles and persists the strip state. */
   onToggleSwitcher: () => void;
-  /** Opens the switcher without closing it when already open. */
-  onOpenSwitcher: () => void;
-  /** Opens the mobile More tab's sidebar. */
-  onMore: () => void;
   /** Starts a huddle in an available voice channel. */
   onNewHuddle: () => void;
 }) {
@@ -54,6 +50,8 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
+  const [focusMode, setFocusMode] = useState(false);
+  const [help, setHelp] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [join, setJoin] = useState(false);
   const [invite, setInvite] = useState('');
@@ -118,23 +116,37 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
       <Icon name={icon} size={20} /><span>{label}</span>{count > 0 && <span className="rail-global-badge" aria-label={`${count} unread`}>{count > 99 ? '99+' : count}</span>}
     </Link></Tooltip>;
   };
+  const destinations = [
+    { label: 'All files', onSelect: () => router.push('/home?view=files') },
+    { label: 'Feed', onSelect: () => router.push('/feed') },
+    { label: 'Explore', onSelect: () => router.push('/spaces') },
+  ];
   const globalNav = <>
     {navItem('/home', 'home', 'Home')}
-    {navItem('/home?view=directory', 'message', 'DMs')}
+    {navItem('/home?view=directory&dir=recent', 'message', 'DMs')}
     {navItem('/home?view=inbox', 'bell', 'Activity', unread)}
     {navItem('/home?view=todos', 'checkSquare', 'Tasks', todos)}
-    {navItem('/home?view=files', 'folder', 'Files')}
-    {navItem('/feed', 'layers', 'Feed')}
-    {navItem('/spaces', 'compass', 'Explore')}
+    {spaces.length <= 1 && navItem('/spaces', 'users', 'Teams')}
+    {spaces.length > 1 && <UiButton type="button" onClick={onToggleSwitcher} aria-expanded={switcherOpen}
+      aria-label={switcherOpen ? 'Teams — Hide space switcher' : 'Teams — Show space switcher'} tooltip="Teams · Ctrl Shift S" className="rail-global-link">
+      <Icon name="users" size={20} /><span>Teams</span>
+    </UiButton>}
+    <DropdownMenu label="More destinations" triggerTooltip="More" trigger={
+      <UiButton type="button" aria-label="More" className="rail-global-link"><Icon name="more" size={20} /><span>More</span></UiButton>
+    } items={[
+      ...destinations,
+    ]} />
   </>;
   const profileItems = [
+    { label: dark ? 'Use light theme' : 'Use dark theme', onSelect: toggle },
     { label: 'Set a status', onSelect: () => setStatusDialog(true) },
+    { label: 'Quiet hours', onSelect: () => router.push('/settings?section=notifications') },
     { label: 'Preferences', onSelect: () => router.push('/settings') },
     { separator: true, label: '' },
     { label: 'Sign out', onSelect: () => { void logout().catch(cause => setError(requestError(cause))); } },
   ];
   const controls = <>
-    <Tooltip content={dark ? 'Switch to light theme' : 'Switch to dark theme'}><UiButton type="button" onClick={toggle} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} className="rail-control"><Icon name={dark ? 'sun' : 'moon'} size={20} /></UiButton></Tooltip>
+
     {user && <DropdownMenu label="Your profile" triggerTooltip={`Your profile: ${status}`} trigger={<UiButton type="button" aria-label={`Your profile and status: ${status}`} className="rail-profile-trigger"><Avatar name={user.username} src={user.avatar_url} size={30} status={status} statusBorder="var(--rail)" /></UiButton>}
       header={<><strong>{user.username}</strong><span className="ui-menu-subtitle">{status}</span></>} items={profileItems} />}
   </>;
@@ -162,61 +174,72 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
     <header role="region" className="hive-workspace-toolbar on-dark" aria-label="Workspace toolbar">
       <div className="workspace-toolbar-left">
         <Link href="/home" className="workspace-toolbar-brand" aria-label="Hive home"><Logo size={30} /><span>Hive</span></Link>
-        <div className="workspace-toolbar-desktop">
-          <SpaceSwitcher current={selectedSpace} compact onOpenSwitcher={onOpenSwitcher} spaces={spaces} onSwitch={onSwitch} stripOpen={switcherOpen} onToggleStrip={onToggleSwitcher}
-            menuTrigger={<UiButton type="button" aria-label={selectedSpace ? `Current space: ${selectedSpace.name}` : 'No space yet'} className="workspace-toolbar-switcher">
-              <span className="truncate">{selectedSpace?.name ?? 'No space yet'}</span><Icon name="chevronDown" size={16} />
-            </UiButton>} />
-          {spaces.length > 1 && <UiButton type="button" onClick={onToggleSwitcher} aria-expanded={switcherOpen} aria-label={switcherOpen ? 'Hide space switcher' : 'Show space switcher'} tooltip={switcherOpen ? 'Hide space switcher' : 'Show space switcher'} className="rail-control"><Icon name="sidebar" size={19} /></UiButton>}
-        </div>
-        <div className="rail-mobile-top on-dark">
+        <div className="rail-mobile-top">
+          {controls}
           <Sheet open={sheet} onOpenChange={setSheet} title="Your spaces" description="Choose a work space or community."
             trigger={<UiButton type="button" aria-label={selectedSpace ? `Current space: ${selectedSpace.name}` : 'Open spaces'} className="rail-mobile-trigger">
-              {selectedSpace ? <SpaceIcon space={selectedSpace} /> : <Icon name="layers" />}<span className="truncate">{selectedSpace?.name ?? 'No space yet'}</span><Icon name="chevronDown" size={16} />
+              <span className="truncate">{selectedSpace?.name ?? 'No space yet'}</span>
             </UiButton>}>
             <nav aria-label="Spaces" onKeyDown={arrows}>
               {([['WORK', work], ['SOCIAL', social]] as const).map(([title, list]) => list.length > 0 && <section key={title} className="mb-5"><h2 className="mb-3 text-xs font-semibold text-muted">{title}</h2><div className="grid grid-cols-4 gap-x-2 gap-y-4">
                 {list.map(space => {
                   const selected = space.slug === current;
                   const tile = <UiButton tooltip={space.name} key={space.id} type="button" aria-label={space.name} aria-current={selected ? 'page' : undefined} onClick={selected ? undefined : () => { setSheet(false); onSwitch(space.slug); }} className={`mobile-space ${selected ? 'space-current' : ''}`}><SpaceIcon space={space} /><span className="w-full truncate text-xs">{space.name}</span></UiButton>;
-                  return selected ? <SpaceSwitcher key={space.id} current={space} compact menuTrigger={tile} spaces={spaces} onOpenSwitcher={() => setSheet(true)} onSwitch={slug => { setSheet(false); onSwitch(slug); }} /> : tile;
+                  return selected ? <SpaceSwitcher key={space.id} current={space} menuTrigger={tile} spaces={spaces} onOpenSwitcher={() => setSheet(true)} onSwitch={slug => { setSheet(false); onSwitch(slug); }} /> : tile;
                 })}
               </div></section>)}
-              {createMenu(<UiButton type="button" aria-label="Add a space" className="btn-ghost min-h-11 w-full justify-center"><Icon name="plus" />Add a space</UiButton>, 'Add a space')}
-              <div className="on-dark mt-4 flex items-center justify-center gap-3 rounded-xl bg-rail p-3">{controls}</div>
+              <DropdownMenu label="Add a space" items={addMenu} trigger={<UiButton type="button" className="btn-ghost min-h-11 w-full justify-center">Add a space</UiButton>} />
+
+
             </nav>
           </Sheet>
         </div>
       </div>
-      <UiButton type="button" aria-label="Search (Ctrl+K)" aria-haspopup="dialog" tooltip="Search (Ctrl+K)" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} className="workspace-toolbar-search">
-        <Icon name="search" size={18} /><span>Search Hive</span><kbd>Ctrl K</kbd>
-      </UiButton>
-      <div className="workspace-toolbar-actions">
-        {createMenu(<UiButton type="button" aria-label="Create" className="workspace-toolbar-create"><Icon name="plus" size={20} /><Icon name="chevronDown" size={14} /></UiButton>)}
-        {controls}
+      <div className="workspace-search-group">
+        <UiButton type="button" tooltip="Back" aria-label="Back" className="rail-control" onClick={() => router.back()}><Icon name="back" /></UiButton>
+        <UiButton type="button" tooltip="Recent conversations" aria-label="Recent conversations" className="rail-control" onClick={() => router.push('/home?view=directory&dir=recent')}><Icon name="clock" /></UiButton>
+        <UiButton type="button" aria-label="Search (Ctrl+K)" aria-haspopup="dialog" tooltip="Search (Ctrl+K)" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} className="workspace-toolbar-search">
+          <Icon name="search" size={18} /><span>Search Hive</span><kbd>Ctrl K</kbd>
+        </UiButton>
       </div>
+      <div className="workspace-toolbar-actions">
+        <UiButton type="button" className="rail-control" onClick={toggle} aria-label={dark ? 'Use light theme' : 'Use dark theme'}><Icon name={dark ? 'sun' : 'moon'} /></UiButton>
+        <UiButton type="button" className="rail-control" aria-label="Workspace shortcuts" onClick={() => setHelp(true)}><Icon name="help" /></UiButton>
+      </div>
+      <div className="mobile-compose">{createMenu(<UiButton type="button" aria-label="Create" className="rail-control"><Icon name="edit" /></UiButton>)}</div>
     </header>
-    <div className="home-content-shell flex min-h-0 min-w-0 flex-1 overflow-hidden">
+    <div data-focus={focusMode} className="home-content-shell flex min-h-0 min-w-0 flex-1 overflow-hidden">
     <div className={`rail-switcher-width ${switcherOpen ? 'rail-switcher-width-open' : ''}`} aria-hidden={!switcherOpen} inert={!switcherOpen}>
       <nav aria-label="Spaces" className="on-dark space-switcher-strip" onKeyDown={arrows}>
         {work.length > 0 && <><h2 className="switcher-group-label">WORK</h2>{tiles(work, 'work')}</>}
         {work.length > 0 && social.length > 0 && <div role="separator" className="rail-divider" />}
         {social.length > 0 && <><h2 className="switcher-group-label">SOCIAL</h2>{tiles(social, 'community')}</>}
-        {spacesMenu(<UiButton type="button" aria-label="Your spaces" className="rail-add"><Icon name="plus" /></UiButton>)}
+        {spacesMenu(<UiButton type="button" aria-label="Your spaces" className="rail-add"><Icon name="layers" /></UiButton>)}
       </nav>
     </div>
     <div className="rail-shell">
       <nav aria-label="Main" className="on-dark space-rail" onKeyDown={arrows}>
         <div className="rail-global">{globalNav}</div>
+        <div className="rail-personal">
+          <UiButton type="button" className="rail-global-link" aria-pressed={focusMode} aria-label="Focus mode"
+            tooltip={focusMode ? 'Show conversations' : 'Hide conversations'} onClick={() => setFocusMode(value => !value)}>
+            <Icon name="focus" size={20} /><span>Focus</span>
+          </UiButton>
+          {controls}
+        </div>
         {error && <p role="alert" className="px-2 text-xs text-rail-muted">{error}</p>}
       </nav>
     </div>
     {children}
     </div>
-    <nav aria-label="Global navigation" className="on-dark rail-mobile-tabs">
-      {navItem('/home', 'home', 'Home')}{navItem('/home?view=directory', 'message', 'DMs')}{navItem('/home?view=inbox', 'bell', 'Activity')}{navItem('/home?view=todos', 'checkSquare', 'Tasks')}
-      <Tooltip content="More"><UiButton type="button" aria-label="More" onClick={onMore} className="rail-global-link"><Icon name="more" size={20} /><span>More</span></UiButton></Tooltip>
+    <nav aria-label="Global navigation" className="rail-mobile-tabs">
+      {navItem('/home', 'home', 'Home')}{navItem('/home?view=directory&dir=recent', 'message', 'DMs')}{navItem('/home?view=inbox', 'bell', 'Activity')}{navItem('/home?view=todos', 'checkSquare', 'Tasks')}
+      <DropdownMenu label="More destinations" trigger={<UiButton type="button" aria-label="More" className="rail-global-link"><Icon name="more" size={20} /><span>More</span></UiButton>}
+        items={[...destinations, { label: 'Teams', onSelect: () => setSheet(true) }]} />
     </nav>
+    <Sheet open={help} onOpenChange={setHelp} title="Workspace shortcuts" description="Keyboard shortcuts for navigating Hive." center>
+      <div className="grid grid-cols-2 gap-4 py-4"><span>Search</span><kbd>Ctrl / ⌘ K</kbd><span>Switch teams</span><kbd>Ctrl / ⌘ 1–9</kbd><span>Close panel</span><kbd>Esc</kbd></div>
+    </Sheet>
     <Sheet open={join} onOpenChange={setJoin} title="Join with invite link" description="Paste the invite link or code someone shared with you." center>
       <form onSubmit={event => {
         event.preventDefault();

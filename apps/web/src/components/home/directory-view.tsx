@@ -11,7 +11,9 @@ import { Avatar } from '../ui/avatar';
 import { Icon } from '../ui/icons';
 import { StatusMark } from '../ui/status-mark';
 
-export type DirectoryTab = 'people' | 'channels';
+import { conversationTitle, type Conversation } from '../../lib/dms';
+
+export type DirectoryTab = 'recent' | 'people' | 'channels';
 
 type Person = StatusFields & { id: string; username: string; display_name: string | null; avatar_url: string | null; online: boolean };
 type DirectoryChannel = { id: string; name: string; type: string; topic: string | null; is_private: boolean; member_count: number };
@@ -75,7 +77,8 @@ function PersonRow({ person, onMessage }: { person: Person; onMessage: (username
 }
 
 /** The "Directories" view: find people you share a space with, and browse the current space's channels. */
-export function DirectoryView({ space, tab, onTab, onMessage, onOpenChannel }: {
+export function DirectoryView({ conversations, ready, space, tab, onTab, onMessage, onOpenChannel }: {
+  conversations: Conversation[]; ready: boolean;
   space: Space | null; tab: DirectoryTab; onTab: (tab: DirectoryTab) => void;
   onMessage: (username: string) => void; onOpenChannel: (id: string) => void;
 }) {
@@ -85,16 +88,40 @@ export function DirectoryView({ space, tab, onTab, onMessage, onOpenChannel }: {
   const channels = useDirectory<DirectoryChannel>(tab === 'channels' && space ? `/api/directory/channels?space=${encodeURIComponent(space.slug)}` : null, query);
   const list = tab === 'people' ? people : channels;
 
-  const tabButton = (value: DirectoryTab, label: string, icon: 'users' | 'hash') =>
+  const tabButton = (value: DirectoryTab, label: string, icon: 'users' | 'hash' | 'message') =>
     <UiButton type="button" role="tab" aria-selected={tab === value} onClick={() => onTab(value)}
-      className={`flex items-center gap-2 border-b-2 px-1 pb-2.5 pt-1 text-sm font-medium transition ${tab === value ? 'border-brand text-brand' : 'border-transparent text-white/55 hover:text-white'}`}>
+      className={`flex items-center gap-2 border-b-2 px-1 pb-2.5 pt-1 text-sm font-medium transition ${tab === value ? 'border-brand text-[var(--brand-soft-fg)]' : 'border-transparent text-white/55 hover:text-white'}`}>
       <Icon name={icon} size={16} />{label}</UiButton>;
 
   return <div className="flex min-h-0 flex-1 flex-col">
-    <p className="mb-3 text-sm text-white/60">{tab === 'people' ? 'Everyone who shares a space with you.' : space ? `All channels you can open in ${space.name}.` : 'Choose a space to see its channels.'}</p>
-    <div role="tablist" aria-label="Directory" className="flex gap-6 border-b border-white/10">
-      {tabButton('people', 'People', 'users')}{tabButton('channels', 'Channels', 'hash')}
+    <p className="mb-3 text-sm text-white/60">{tab === 'recent' ? 'Your individual and group conversations.' : tab === 'people' ? 'Everyone who shares a space with you.' : space ? `All channels you can open in ${space.name}.` : 'Choose a space to see its channels.'}</p>
+    <div role="tablist" aria-label="Directory" className="flex gap-4 overflow-x-auto border-b border-white/10">
+      {tabButton('recent', 'Recent', 'message')}{tabButton('people', 'People', 'users')}{tabButton('channels', 'Channels', 'hash')}
     </div>
+    {tab === 'recent' ? <div className="min-h-0 flex-1 overflow-y-auto py-3">
+      {!ready ? <LoadingState label="Loading conversations" /> : conversations.length ? (
+        <ul className="space-y-1">
+          {conversations.map(chat => {
+            const name = conversationTitle(chat);
+            return <li key={chat.id}>
+              <UiButton type="button" onClick={() => onOpenChannel(chat.id)}
+                className="flex w-full items-center gap-3 rounded-xl p-3 text-left hover:bg-[var(--surface-2)]">
+                {chat.is_group ? <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-[var(--brand-soft-fg)]"><Icon name="users" /></span>
+                  : <Avatar name={name} src={chat.participants[0]?.avatar_url ?? null} size={40} />}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{name}</span>
+                  <span className="block truncate text-sm text-[var(--muted)]">{chat.encrypted ? 'Secret conversation' : chat.last_message?.body || (chat.last_message?.has_attachments ? 'Attachment' : 'Start a conversation')}</span>
+                </span>
+                {chat.unread > 0 && <span className="rounded-full bg-brand px-2 py-1 text-xs font-semibold text-[var(--on-brand)]" aria-label={`${chat.unread} unread`}>{chat.unread}</span>}
+              </UiButton>
+            </li>;
+          })}
+        </ul>
+      ) : <div className="py-12 text-center">
+        <p className="mb-3 font-semibold">No conversations yet</p>
+        <UiButton type="button" className="auth-button" onClick={() => onTab('people')}>Find people</UiButton>
+      </div>}
+    </div> : <>
     <label className="relative mt-3 block">
       <span className="sr-only">{tab === 'people' ? 'Search people' : 'Search channels'}</span>
       <Icon name="search" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/45" />
@@ -119,5 +146,6 @@ export function DirectoryView({ space, tab, onTab, onMessage, onOpenChannel }: {
       </li>)}</ul>}
       {list.hasMore && <UiButton type="button" onClick={() => void list.more()} className="btn-ghost mx-auto mt-3 flex">Show more</UiButton>}
     </div>
+    </>}
   </div>;
 }

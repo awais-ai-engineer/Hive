@@ -20,7 +20,7 @@
   "tabs.messages": "Messages",
   "tabs.posts": "Posts",
   "tabs.docs": "Docs",
-  "tabs.todos": "To-dos",
+  "tabs.todos": "Tasks",
   "tabs.files": "Files",
   "composer.placeholder": "Message {name}",
   "composer.send": "Send",

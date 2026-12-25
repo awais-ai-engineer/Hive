@@ -1,20 +1,18 @@
 "use client";
 
-import { AlertDialog, Button as UiButton, DropdownMenu, Sheet, Tooltip } from '@hive/ui';
+import { AlertDialog, Button as UiButton, DropdownMenu, Sheet } from '@hive/ui';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { apiData, requestError, SPACES_CHANGED, type Space } from '../../lib/spaces';
 import { Icon } from '../ui/icons';
 import { SpaceIcon } from './space-tiles';
 
-/** Static sidebar identity; the existing main-navigation tile owns workspace actions. */
-export function SpaceSwitcher({ current, onOpenSwitcher, compact = false, spaces = [], onSwitch, stripOpen, onToggleStrip, menuTrigger }: {
+/** Shared membership menu for the desktop heading and the selected mobile tile. */
+export function SpaceSwitcher({ current, onOpenSwitcher, spaces = [], onSwitch, stripOpen, onToggleStrip, menuTrigger }: {
   /** The current membership, or null when the account has no spaces. */
   current: Space | null;
   /** Opens the space switcher strip. */
   onOpenSwitcher?: () => void;
-  /** Renders the compact square trigger used in the main rail. */
-  compact?: boolean;
   /** Reuse the selected workspace tile in the existing mobile navigation sheet. */
   menuTrigger?: ReactNode;
   /** Every space the account belongs to, for the "Switch to" list. */
@@ -30,10 +28,6 @@ export function SpaceSwitcher({ current, onOpenSwitcher, compact = false, spaces
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const manage = current?.my_role === 'owner' || current?.my_role === 'admin';
-  if (!compact) return <div className="space-sidebar-heading flex min-w-0 flex-col gap-1 border-b border-white/10 px-2.5 pb-3">
-    <Tooltip content={current?.name ?? 'No space yet'}><h2 className="truncate text-lg font-semibold leading-tight tracking-tight">{current?.name ?? 'No space yet'}</h2></Tooltip>
-    {current && <div className="flex items-center gap-1.5 text-xs text-white/60"><Icon name={current.kind === 'work' ? 'lock' : 'globe'} size={13} />{current.kind === 'work' ? 'Private workspace' : 'Public community'}</div>}
-  </div>;
   const trigger = menuTrigger ?? <UiButton type="button" aria-label={current ? `Current space: ${current.name}` : 'No space yet'} aria-current={current ? 'page' : undefined} className={`rail-current-trigger ${current ? 'space-current' : ''}`} disabled={!current}>
     {current ? <SpaceIcon space={current} /> : <Icon name="layers" size={20} />}
   </UiButton>;
@@ -63,6 +57,7 @@ export function SpaceSwitcher({ current, onOpenSwitcher, compact = false, spaces
     <div className="contents">
     <DropdownMenu label="Space menu" trigger={trigger} triggerTooltip={current?.name} header={<><strong>{current?.name ?? 'No space yet'}</strong>{current && <span className="ui-menu-subtitle">{current.member_count} {current.member_count === 1 ? 'member' : 'members'}</span>}</>}
       items={[
+        { label: 'Members', disabled: !current, onSelect: () => current && router.push(`/s/${current.slug}/members`) },
         { label: 'Invite people', disabled: !current || !manage, onSelect: () => current && router.push(`/s/${current.slug}/settings#invites`) },
         { label: 'Space settings', disabled: !current || !manage, onSelect: () => current && router.push(`/s/${current.slug}/settings`) },
         { label: 'Notification preferences', disabled: !current, onSelect: () => { setError(''); setNotifications(true); } },
