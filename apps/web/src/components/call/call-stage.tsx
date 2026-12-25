@@ -75,6 +75,7 @@ export function CallStage() {
   const [membersOpen, setMembersOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [consent, setConsent] = useState(false);
+  const toggleCaptions = () => calls.setCaptionsVisible();
   const toggleTranscription = () => { if (call.captionsOn) void calls.toggleTranscription(user?.username ?? 'You'); else setConsent(true); };
   const [menu, setMenu] = useState<'settings' | 'react' | null>(null);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
@@ -124,6 +125,7 @@ export function CallStage() {
   const strip = tiles.filter(tile => tile.key !== shownKey);
   const count = call.peers.length + 1;
   const columns = count === 1 ? 'grid-cols-1' : count <= 4 ? 'grid-cols-2' : 'grid-cols-3';
+  const latest = call.captionsVisible ? [...call.captions].reverse().find(caption => Date.now() - Date.parse(caption.timestamp) < 12000 || !caption.final) : undefined;
   const raised = tiles.filter(tile => tile.hand);
 
   const sidePanel = <aside id="huddle-members" aria-label="Huddle members" className="hive-huddle-members flex min-h-0 flex-col border-l border-white/10 bg-[var(--call-surface)]">
@@ -177,10 +179,12 @@ export function CallStage() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-3">
         {stage ? <div className="relative min-h-0 flex-1">
           <TileView tile={stage} big />
+          {latest && <p aria-label="Live captions" className="absolute bottom-4 left-1/2 max-w-[80%] -translate-x-1/2 rounded-lg bg-black/70 px-3 py-1.5 text-sm">{latest.username}: {latest.text}</p>}
         </div> : <div className="relative min-h-0 flex-1">
           <div className={`grid h-full gap-3 overflow-auto ${count === 1 ? 'grid-rows-1' : 'content-center'} ${columns} ${count === 1 ? 'mx-auto w-full' : ''}`}>
             {tiles.map(tile => <TileView key={tile.key} big={count === 1} tile={tile} reactions={reactionsFor(tile.key)} />)}
           </div>
+          {latest && <p aria-label="Live captions" className="absolute bottom-3 left-1/2 max-w-[80%] -translate-x-1/2 rounded-lg bg-black/70 px-3 py-1.5 text-sm">{latest.username}: {latest.text}</p>}
         </div>}
         {stage && membersOpen && strip.length > 0 && <div className="flex h-28 shrink-0 gap-2 overflow-x-auto [&>figure]:w-48 [&>figure]:shrink-0">
           {strip.map(tile => <TileView key={tile.key} tile={tile} reactions={reactionsFor(tile.key)} />)}
@@ -197,6 +201,7 @@ export function CallStage() {
       {canShare && <RoundControl caption="Share" icon="screen" label={call.screen ? t('huddle.stopShare') : t('huddle.share')} active={call.screen} onClick={() => void calls.toggleScreen()} />}
       <div className="shrink-0"><RoundControl caption="Raise hand" icon="hand" label={call.hand ? 'Lower your hand' : 'Raise your hand'} active={call.hand} onClick={() => calls.toggleHand()} /></div>
       <RoundControl caption="React" icon="smile" label="Send a reaction" active={menu === 'react'} onClick={() => setMenu(value => value === 'react' ? null : 'react')} />
+      <RoundControl caption="Captions" icon="captions" label={call.captionsVisible ? "Hide captions" : "Show captions"} active={call.captionsVisible} onClick={toggleCaptions} />
       {user && call.sessionId && <RoundControl caption="Meeting notes" icon="file" label="Meeting notes" active={notesOpen || !!call.sharingNotes && call.captionsOn} onClick={() => { setMenu(null); setNotesOpen(true); }} />}
       <RoundControl caption="Audio" icon="settings" label="Audio settings" active={menu === 'settings'} onClick={() => setMenu(value => value === 'settings' ? null : 'settings')} />
       <div className="ml-2 flex w-16 flex-col items-center gap-1 sm:ml-4">

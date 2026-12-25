@@ -121,11 +121,20 @@ class CallManager {
       if (playing) this.capture?.pause('Capture paused during a mandatory privacy disclosure; speech during playback is unavailable.');
       else this.announcementResume = setTimeout(() => { if (!this.state.muted) this.capture?.resume(); }, 350);
     });
-    socket.on('call:disclosure', (data: { channelId: string; event: SoundEvent; id: string }) => {
-      if (data.channelId !== this.state.channelId || !['transcription_started', 'transcription_stopped'].includes(data.event)) return;
-      if (data.event === 'transcription_started') this.disclosedMeetings.add(data.id.split(':')[2]);
-      this.emit({ disclosure: data.event === 'transcription_started' ? 'Speech transcription is active. Finalized speech is saved as a raw transcript for meeting participants.' : 'Speech transcription has stopped.' });
-      announceSound(data.event, data.id);
+    socket.on('call:disclosure', (data: { channelId: string; event: SoundEvent; id: string; active?: boolean; notesActive?: boolean }) => {
+      if (data.channelId !== this.state.channelId || !['transcription_started', 'transcription_stopped', 'notes_enabled', 'notes_stopped'].includes(data.event)) return;
+      const active = data.active ?? data.event === 'transcription_started';
+      if (active) this.disclosedMeetings.add(data.id.split(':')[2]);
+      const disclosure = data.event === 'notes_enabled'
+        ? 'AI meeting notes are enabled. Consented speech is transcribed and saved for meeting participants.'
+        : data.event === 'notes_stopped'
+          ? (active ? 'AI meeting notes capture has stopped. Speech transcription is still active.' : 'AI meeting notes capture has stopped.')
+          : active ? 'Speech transcription is active. Finalized speech is saved as a raw transcript for meeting participants.' : 'Speech transcription has stopped.';
+      this.emit({ disclosure });
+      // Captions-only capture has a short alert and a persistent text disclosure.
+      // Only confirmed meeting-notes capture uses the spoken notes announcement.
+      const cue = data.event === 'notes_enabled' || data.event === 'notes_stopped' ? data.event : active ? 'captions_start' : 'captions_stop';
+      announceSound(cue, data.id);
     });
     socket.on('call:resolved', (data: { invitationId: string; status: string }) => {
       if (data.status !== 'ringing' || (data as { declined?: string[] }).declined?.includes(currentUserId() ?? '')) stopRing(data.invitationId, true);
@@ -236,7 +245,7 @@ class CallManager {
     }
     try {
       if (this.audio) this.audio.enabled = !this.state.muted;
-      const result = await chatRequest<{ iceServers: RTCIceServer[]; peers: Omit<Peer, 'stream' | 'speaking'>[]; transcription: { active: boolean; meetingId: string }; sessionId: string; startedAt: string; transcript: (Caption & { segmentId: string })[]; coverage: CallState['coverage'] }>(
+      const result = await chatRequest<{ iceServers: RTCIceServer[]; peers: Omit<Peer, 'stream' | 'speaking'>[]; transcription: { active: boolean; meetingId: string; notesActive?: boolean }; sessionId: string; startedAt: string; transcript: (Caption & { segmentId: string })[]; coverage: CallState['coverage'] }>(
         'call:join', { channelId, invitationId });
       if (this.state.sessionId && this.state.sessionId !== result.sessionId) { this.capture?.dispose(); this.capture = null; this.emit({ captionsOn: false, sharingNotes: false, captions: [], coverage: [] }); }
       this.emit({ sessionId: result.sessionId, startedAt: result.startedAt, coverage: result.coverage ?? [] });
@@ -252,8 +261,8 @@ class CallManager {
       playSound(this.reconnecting ? 'reconnection' : 'huddle_start', 'huddles'); this.reconnecting = false;
       if (result.transcription?.active && !this.disclosedMeetings.has(result.transcription.meetingId)) {
         this.disclosedMeetings.add(result.transcription.meetingId);
-        this.emit({ disclosure: 'Speech transcription is active. Finalized speech is saved as a raw transcript for meeting participants.' });
-        announceSound('transcription_active', `transcription-active:${channelId}:${result.transcription.meetingId}:${currentUserId()}`);
+        this.emit({ disclosure: result.transcription.notesActive ? 'AI meeting notes are enabled. Consented speech is transcribed and saved for meeting participants.' : 'Speech transcription is active. Finalized speech is saved as a raw transcript for meeting participants.' });
+        announceSound(result.transcription.notesActive ? 'notes_enabled' : 'captions_start', `transcription-active:${channelId}:${result.transcription.meetingId}:${currentUserId()}`);
       }
       for (const [from, signal] of this.queued.splice(0)) void this.onSignal(from, signal);
       await chatRequest('call:state', { channelId, muted: this.state.muted || !this.audio, camera: this.state.camera, screen: this.state.screen, hand: this.state.hand, captions: this.state.captionsOn }).catch(cause => { this.capture?.pause('Transcription state could not be synchronized'); this.emit({ error: cause instanceof Error ? cause.message : 'Huddle state could not be synchronized.' }); });

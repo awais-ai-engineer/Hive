@@ -26,8 +26,8 @@ export function SoundSettings() {
       <summary className="cursor-pointer text-sm font-semibold">{label}</summary>
       <div className="mt-3 space-y-2">
         <label className="flex items-center justify-between gap-3 text-sm">Enable {label.toLowerCase()}<Checkbox checked={value[category]} onChange={event => update({ [category]: event.target.checked })} /></label>
-        {category === 'announcements' && <p className="text-xs text-white/60">This switch controls optional announcements. Required transcription and recording disclosures always play. Recording and AI notes previews demonstrate wording; they only play in a meeting when that feature actually exists and is active.</p>}
-        {(Object.keys(soundEvents) as SoundEvent[]).filter(event => soundEvents[event].category === category).map(event => <div key={event} className="flex items-center gap-3 py-1">
+        {category === 'announcements' && <p className="text-xs text-white/60">This switch controls optional announcements. Meeting-notes announcements and privacy cues play when the corresponding feature is active. Captions-only transcription uses a short cue and a text disclosure.</p>}
+        {(Object.keys(soundEvents) as SoundEvent[]).filter(event => soundEvents[event].category === category && !event.startsWith('transcription_')).map(event => <div key={event} className="flex items-center gap-3 py-1">
           <label className="flex min-w-0 flex-1 items-center gap-3 text-sm"><Checkbox checked={value.events[event] !== false} onChange={change => update({ events: { ...value.events, [event]: change.target.checked } })} /><span>{soundEvents[event].label}</span></label>
           <Button type="button" className="btn-ghost shrink-0 !px-2 !py-1 text-xs" aria-label={`Preview ${soundEvents[event].label}`} onClick={() => previewSound(event, value.volume)}>Preview</Button>
         </div>)}

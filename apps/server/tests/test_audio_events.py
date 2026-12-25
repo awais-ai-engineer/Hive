@@ -27,6 +27,36 @@ async def test_disclosure_is_authoritative_aggregate_and_late_join_snapshot(clie
         assert stopped['event'] == 'transcription_stopped' and stopped['id'] != first['id']
 
 
+async def test_notes_disclosure_distinct_from_captions_and_repeated_opt_in(client, setup_chat, live_server):
+    alice, bob, carol, _, _, ch, _, channel = setup_chat
+    await client.post("/api/spaces/chat/join", headers=ch)
+    async with connected(live_server, alice) as (a, aq), connected(live_server, bob) as (b, bq), connected(live_server, carol) as (c, cq):
+        joined = await call(a, 'call:join', {'channelId': channel})
+        await call(b, 'call:join', {'channelId': channel})
+        await call(a, 'call:state', {'channelId': channel, 'captions': True})
+        caption = await event(aq['call:disclosure'])
+        assert caption == await event(bq['call:disclosure'])
+        assert caption['event'] == 'transcription_started' and not caption['notesActive']
+        await call(b, 'call:state', {'channelId': channel, 'captions': True})
+        await quiet(aq['call:disclosure'])
+        notes = {'channelId': channel, 'captions': True, 'shareNotes': True, 'notesSessionId': joined['sessionId']}
+        assert (await call(a, 'call:state', notes))['ok']
+        enabled = await event(aq['call:disclosure'])
+        assert enabled == await event(bq['call:disclosure'])
+        assert enabled['event'] == 'notes_enabled' and enabled['active'] and enabled['notesActive']
+        await call(a, 'call:state', notes)
+        await quiet(aq['call:disclosure'])
+        late = await call(c, 'call:join', {'channelId': channel})
+        assert late['transcription']['active'] and late['transcription']['notesActive']
+        await call(a, 'call:state', {'channelId': channel, 'captions': False})
+        stopped = await event(cq['call:disclosure'])
+        assert stopped['event'] == 'notes_stopped' and stopped['active'] and not stopped['notesActive']
+        assert stopped['id'] != enabled['id']
+        await call(b, 'call:state', {'channelId': channel, 'captions': False})
+        final = await event(cq['call:disclosure'])
+        assert final['event'] == 'transcription_stopped' and not final['active']
+
+
 async def test_invitation_decline_reaches_caller_and_all_recipient_devices(client, setup_chat, live_server):
     alice, bob, carol, ah, _, _, _, _ = setup_chat
     dm = (await client.post('/api/dms', headers=ah, json={'usernames': ['bob']})).json()['id']
