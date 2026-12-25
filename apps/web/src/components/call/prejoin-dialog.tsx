@@ -101,7 +101,7 @@ export function PrejoinDialog() {
         {control(camera, 'video', camera ? 'Turn camera off' : 'Turn camera on', () => setCamera(value => !value))}
       <div className="hive-join-actions">
       <UiButton type="button" className="btn-ghost px-4 py-2" onClick={() => finish(null)}>Cancel</UiButton>
-      <UiButton type="button" className="flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 font-semibold text-emerald-950 hover:bg-emerald-400" onClick={() => finish({ muted, camera })}>
+      <UiButton type="button" className="flex items-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2 font-semibold text-[var(--on-brand)] hover:bg-[var(--brand-strong)]" onClick={() => finish({ muted, camera })}>
         <Icon name="headphones" size={16} />Join huddle</UiButton>
       </div>
     </div>

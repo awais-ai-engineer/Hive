@@ -5,6 +5,7 @@ import { AlertDialog, Tooltip as UiTooltip } from '@hive/ui';
 import { Button as UiButton, Select as UiSelect } from '@hive/ui';
 
 import { useEffect, useRef, useState } from 'react';
+import { MeetingNotes } from './meeting-notes';
 import { useT } from '../../lib/i18n';
 import { calls, captionsSupported, REACTIONS, type Reaction } from '../../lib/call';
 import { useCall } from '../../lib/use-call';
@@ -70,6 +71,7 @@ export function CallStage() {
   const { user } = useAuth();
   const { t } = useT();
   const [full, setFull] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [consent, setConsent] = useState(false);
   const toggleCaptions = () => calls.setCaptionsVisible();
   const toggleTranscription = () => { if (call.captionsOn) void calls.toggleTranscription(user?.username ?? 'You'); else setConsent(true); };
@@ -87,13 +89,13 @@ export function CallStage() {
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (notesOpen || consent || event.key !== 'Escape') return;
       if (menu) setMenu(null); else if (full) setFull(false); else calls.setStageOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, full, menu]);
-  useEffect(() => { if (!open) { setFull(false); setMenu(null); } }, [open]);
+  }, [open, full, menu, notesOpen, consent]);
+  useEffect(() => { if (!open) { setNotesOpen(false); setFull(false); setMenu(null); } }, [open]);
 
   if (!open) return null;
   const me = socket.id ?? 'me';
@@ -125,7 +127,7 @@ export function CallStage() {
 
   const sidePanel = <aside aria-label="Huddle details" className="hidden w-80 shrink-0 flex-col border-l border-[rgb(255_255_255/0.08)] lg:flex">
     <div role="tablist" className="flex gap-1 border-b border-[rgb(255_255_255/0.08)] px-3 pt-2 text-sm">
-      {([['people', `People · ${count}`], ['captions', 'Notes']] as const).map(([value, label]) => <UiButton key={value} type="button" role="tab" aria-selected={panel === value}
+      {([['people', `People · ${count}`], ['captions', 'Transcript']] as const).map(([value, label]) => <UiButton key={value} type="button" role="tab" aria-selected={panel === value}
         onClick={() => setPanel(value)} className={`-mb-px border-b-2 px-3 py-2 font-medium ${panel === value ? 'border-[var(--brand)]' : 'border-transparent'}`}
         style={panel === value ? WHITE : MUTED_TEXT}>{label}</UiButton>)}
     </div>
@@ -200,7 +202,7 @@ export function CallStage() {
       <div className="shrink-0"><RoundControl caption="Raise hand" icon="hand" label={call.hand ? 'Lower your hand' : 'Raise your hand'} active={call.hand} onClick={() => calls.toggleHand()} /></div>
       <RoundControl caption="React" icon="smile" label="Send a reaction" active={menu === 'react'} onClick={() => setMenu(value => value === 'react' ? null : 'react')} />
       <div className="shrink-0"><RoundControl caption="Captions" icon="captions" label={call.captionsVisible ? 'Hide captions' : 'Show captions'} active={call.captionsVisible} onClick={toggleCaptions} /></div>
-      {captionsSupported() && <div className="shrink-0"><RoundControl caption="Transcribe" icon="file" label={call.captionsOn ? 'Stop microphone transcription' : 'Start microphone transcription'} active={call.captionsOn} onClick={toggleTranscription} /></div>}
+      {user && call.sessionId && <RoundControl caption="Meeting notes" icon="file" label="Meeting notes" active={notesOpen} onClick={() => { setMenu(null); setNotesOpen(true); }} />}
       <RoundControl caption="Audio" icon="settings" label="Audio settings" active={menu === 'settings'} onClick={() => setMenu(value => value === 'settings' ? null : 'settings')} />
       <div className="ml-2 flex w-16 flex-col items-center gap-1 sm:ml-4">
         <UiButton type="button" onClick={() => void calls.leave()} aria-label={t('huddle.leave')} tooltip={t('huddle.leave')}
@@ -214,6 +216,9 @@ export function CallStage() {
           className="rounded-xl px-2 py-1 text-2xl transition hover:bg-[rgb(255_255_255/0.12)]">{emoji}</UiButton>)}
       </div>}
       {menu === 'settings' && <div className="absolute bottom-full left-1/2 mb-2 w-72 -translate-x-1/2 rounded-xl bg-[var(--call-panel)] p-3 shadow-xl">
+        {captionsSupported() && <UiButton type="button" className="mb-3 w-full rounded-lg bg-white/10 p-2 text-sm" onClick={() => { setMenu(null); toggleTranscription(); }}>
+          {call.captionsOn ? 'Stop microphone transcription' : 'Start microphone transcription'}
+        </UiButton>}
         <label className="mb-3 block text-xs font-medium" style={MUTED_TEXT}>Transcription language<UiSelect aria-label="Transcription language" value={call.language} onChange={event => calls.setLanguage(event.target.value)} className="auth-input mt-1"><option value="en-US">English</option><option value="ur-PK">Urdu</option><option value="auto">Automatic / mixed language (speech worker)</option></UiSelect></label>
         <label className="block text-xs font-medium" style={MUTED_TEXT}>Microphone
           <UiSelect aria-label="Microphone" className="mt-1 w-full rounded-lg border border-[rgb(255_255_255/0.15)] bg-[var(--call-surface)] px-2 py-2 text-sm" style={WHITE}
@@ -225,5 +230,7 @@ export function CallStage() {
       </div>}
     </footer>
   </section>
-  </div></>;
+  </div>
+  {notesOpen && user && call.sessionId && <MeetingNotes key={call.sessionId} userId={user.id} sessionId={call.sessionId} onClose={() => setNotesOpen(false)} />}
+  </>;
 }

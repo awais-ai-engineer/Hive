@@ -221,6 +221,15 @@ test('Huddle preview stays private until Join on desktop and mobile', async ({ p
   await expect.poll(() => events.filter(event => ['call:join', 'call:ring'].includes(event))).toEqual(['call:join', 'call:ring']);
   await expect(page.getByRole('dialog', { name: /Huddle in/ })).toBeVisible();
   await page.screenshot({ animations: 'disabled', path: '../../output/playwright/approved-huddle-active.png' });
+  const notes = page.getByRole('button', { name: 'Meeting notes', exact: true });
+  await notes.click();
+  const editor = page.getByRole('textbox', { name: 'Meeting notes' });
+  await editor.fill('Review the launch plan');
+  await page.keyboard.press('Escape');
+  await notes.click();
+  await expect(editor).toHaveValue('Review the launch plan');
+  await page.screenshot({ animations: 'disabled', path: '../../output/playwright/approved-huddle-notes.png' });
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
 });
 
 test('toolbar spans the shell and search remains available on mobile without duplicated controls', async ({ page }) => {

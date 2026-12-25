@@ -109,6 +109,7 @@ test('two independent accounts resolve ringing and receive one authoritative tra
     await pb.getByRole('link', { name: 'Feed', exact: true }).first().click();
     await expect(pb).toHaveURL(/\/feed/, { timeout: 60000 });
     await expect.poll(() => pb.locator('audio').evaluateAll(nodes => nodes.some(node => { const stream = (node as HTMLAudioElement).srcObject; return stream instanceof MediaStream && stream.getAudioTracks().some(track => track.readyState === 'live'); }))).toBe(true);
+    await pa.getByRole('button', { name: 'Audio settings', exact: true }).click();
     await pa.getByRole('button', { name: 'Start microphone transcription', exact: true }).click();
     await pa.getByRole('button', { name: 'Enable transcription', exact: true }).click();
     for (const [index, page] of [pa, pb].entries()) {
