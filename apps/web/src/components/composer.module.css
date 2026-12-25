@@ -1,16 +1,24 @@
-/* A single send pill, with a reserved non-interactive reveal surface during a deliberate swipe. */
-.sendGroup { margin-inline-start: auto; position: relative; isolation: isolate; display: flex; flex: 0 0 auto; align-items: center; border-radius: 11px; }
-.sendGesture { z-index: 1; touch-action: pan-y; user-select: none; white-space: nowrap; transition: transform 180ms cubic-bezier(.2,.8,.2,1), background-color 140ms, box-shadow 140ms; }
-.sendGesture[data-schedulable=true] { width: 106px; cursor: grab; justify-content: center; }
-.sendTrack { pointer-events: none; position: absolute; inset: 0 0 0 -78px; z-index: 0; display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 0 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--brand); font-size: 12px; font-weight: 600; border-radius: 10px; opacity: 0; transition: opacity 120ms ease; }
-.sendGroup[data-dragging=true] .sendTrack { opacity: 1; }
-.sendGroup[data-dragging=true] .sendGesture { transform: translateX(calc(-1 * var(--send-drag, 0px))); transition: background-color 120ms, box-shadow 120ms; cursor: grabbing; }
-.sendGroup[data-armed=true] .sendGesture { box-shadow: 0 0 0 3px var(--brand-soft); }
-.sendGroup[data-armed=true] .sendTrack { border-color: var(--brand); }
+/* A single Send pill in a visible, non-interactive rightward scheduling track. */
+.sendGroup { margin-inline-start: auto; position: relative; isolation: isolate; display: flex; flex: 0 0 auto; align-items: center; border-radius: 12px; }
+.sendGroup[data-schedule-supported=true] { padding: 3px; border: 1px solid var(--border); background: var(--surface-2); box-shadow: inset 0 1px 3px rgb(20 39 54 / .05); }
+.sendGesture { position: relative; z-index: 1; touch-action: pan-y; user-select: none; white-space: nowrap; transition: transform 180ms cubic-bezier(.2,.8,.2,1), background-color 140ms, box-shadow 140ms; }
+.sendGesture[data-schedulable=true] { flex: 0 0 96px; width: 96px; cursor: grab; justify-content: center; padding: 0 4px; box-shadow: 0 1px 3px rgb(20 39 54 / .15); }
+.sendGesture[data-schedulable=true]:disabled { color: var(--muted); background: var(--surface); border: 1px solid var(--border); opacity: 1; box-shadow: none; cursor: not-allowed; }
+.sendLabel { display: inline; }
+.sendTrack { width: 94px; flex: 0 0 94px; display: flex; align-items: center; justify-content: center; gap: 7px; height: 36px; pointer-events: none; position: relative; color: var(--muted); text-align: left; }
+.sendTrackCopy { display: grid; font-size: 10px; font-weight: 500; line-height: 1.16; }
+.sendTrackCopy > span:first-child { display: flex; align-items: center; gap: 3px; font-weight: 700; font-size: 11px; }
+.sendTrackClock { color: var(--muted); }
+.sendGroup[data-schedule-ready=true] .sendTrack { color: var(--brand-soft-fg); }
+.sendGroup[data-schedule-ready=true] .sendTrackClock { color: var(--brand); }
+.sendGroup[data-dragging=true] .sendGesture { transform: translateX(var(--send-drag, 0px)); transition: background-color 120ms, box-shadow 120ms; cursor: grabbing; }
+.sendGroup[data-dragging=true] .sendTrackCopy { opacity: .4; }
+.sendGroup[data-armed=true] .sendGesture { box-shadow: 0 0 0 2px var(--brand-soft); }
+.sendGroup[data-armed=true] { border-color: var(--brand); }
 .schedulePanel { left: auto; right: 8px; width: min(20rem, calc(100% - 16px)); max-height: min(28rem, 65vh); overflow: auto; }
-@media (prefers-reduced-motion: reduce) { .sendGesture, .sendTrack { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .sendGesture { transition: none !important; } }
 @media (pointer: coarse), (width < 760px) {
   .sendGesture { min-width: 44px !important; min-height: 44px; }
-  .sendGesture[data-schedulable=true] { width: 44px; }
-  .sendTrackText { display: none; }
+  .sendGesture[data-schedulable=true] { flex-basis: 76px; width: 76px; }
+  .sendTrack { height: 44px; }
 }
