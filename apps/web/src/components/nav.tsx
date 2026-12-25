@@ -90,7 +90,7 @@ export default function Nav() {
   if (pathname?.startsWith('/home')) return null;
 
   const link = (href: string, label: string) => {
-    const active = pathname === href || (href !== '/' && pathname?.startsWith(href));
+    const active = pathname === href || (href !== '/' && pathname?.startsWith(`${href}/`)) || (href === '/feed' && pathname?.startsWith('/p/'));
     return <Link href={href} aria-current={active ? 'page' : undefined}
       className={`rounded-xl px-3 py-2 text-sm font-medium transition ${active ? 'bg-brand-soft text-brand' : 'text-white/65 hover:bg-[var(--surface-2)] hover:text-white'}`}>{label}</Link>;
   };
@@ -121,7 +121,7 @@ export default function Nav() {
                 <Avatar name={user.username} src={user.avatar_url} size={36} /></UiButton>
               {menu && <div role="menu" className="card animate-in absolute right-0 z-40 mt-2 w-48 p-1 shadow-[var(--shadow-pop)]">
                 {([[`/u/${user.username}`, 'Your profile'], ['/home?view=saved', 'Saved items'], ['/home?view=files', 'All files'], ['/settings', 'Settings'], ['/communities/manage', 'Manage communities'], ['/policies', 'Help & policies']] as const).map(([href, label]) =>
-                  <Link key={href} role="menuitem" href={href} className="block rounded-lg px-3 py-2 text-sm hover:bg-[var(--surface-2)]">{label}</Link>)}
+                  <Link key={href} role="menuitem" href={href} onClick={() => setMenu(false)} className="block rounded-lg px-3 py-2 text-sm hover:bg-[var(--surface-2)]">{label}</Link>)}
                 {install && <UiButton type="button" role="menuitem" onClick={() => { setMenu(false); void install(); }} className="block w-full rounded-lg px-3 py-2 text-left justify-start text-sm hover:bg-[var(--surface-2)]">Install Hive</UiButton>}
                 <UiButton type="button" role="menuitem" onClick={signOut} disabled={busy} className="block w-full rounded-lg px-3 py-2 text-left justify-start text-sm hover:bg-[var(--surface-2)] disabled:opacity-40">Log out</UiButton>
               </div>}
@@ -135,8 +135,8 @@ export default function Nav() {
       {error && <p role="alert" className="pb-2 text-center text-sm text-rose-500">{error}</p>}
       {/* Phones: the main sections move to a bottom tab bar. */}
       <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-white/10 bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
-        {([['/home', 'Home', 'home'], ['/feed', 'Feed', 'layers'], ['/spaces', 'Explore', 'compass'], [user ? '/settings' : '/login', user ? 'You' : 'Log in', 'users']] as const).map(([href, label, icon]) => {
-          const active = pathname?.startsWith(href);
+        {(user ? ([['/home', 'Home', 'home'], ['/feed', 'Feed', 'layers'], ['/spaces', 'Explore', 'compass'], [`/u/${encodeURIComponent(user.username)}`, 'You', 'users']] as const) : ([['/', 'Home', 'home'], ['/guide', 'Guide', 'file'], ['/policies', 'Policies', 'lock'], ['/login', 'Log in', 'users']] as const)).map(([href, label, icon]) => {
+          const active = pathname === href || (href !== '/' && pathname?.startsWith(`${href}/`)) || (href === '/feed' && pathname?.startsWith('/p/')) || (label === 'You' && pathname === '/settings');
           return <Link key={href} href={href} aria-current={active ? 'page' : undefined}
             className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${active ? 'text-brand' : 'text-white/55'}`}>
             <Icon name={icon} size={22} />{label}{href === '/home' && unread > 0 && <span className="sr-only">{unread} unread</span>}

@@ -19,7 +19,7 @@ test('individual previews decode bundled assets and preferences save without pre
     };
   });
   await page.goto('/settings');
-  await page.getByRole('button', { name: 'Sounds & availability', exact: true }).click();
+  await page.getByRole('link', { name: 'Sounds & availability', exact: true }).click();
   await page.locator('summary').filter({ hasText: /^Messages$/ }).click();
   await expect(page.getByRole('button', { name: 'Preview Message delivered', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Preview Message delivered', exact: true }).click();
@@ -31,7 +31,7 @@ test('individual previews decode bundled assets and preferences save without pre
   expect((saved?.events as Record<string, boolean>)?.incoming).toBe(false);
   expect(saved?.controls).toBe(false); // inherited from the legacy Huddle switch
   await page.reload();
-  await page.getByRole('button', { name: 'Sounds & availability', exact: true }).click();
+  await page.getByRole('link', { name: 'Sounds & availability', exact: true }).click();
   await page.locator('summary').filter({ hasText: /^Messages$/ }).click();
   await expect(page.getByLabel('Incoming direct message', { exact: true })).not.toBeChecked();
   await page.getByRole('button', { name: 'Reset to defaults', exact: true }).click();

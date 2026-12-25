@@ -8,7 +8,8 @@ import { FileDropzone as UiFileDropzone, Button as UiButton, Input as UiInput, T
 import { CommunicationSettings } from '../../components/communication-settings';
 import { LanguagePicker } from '../../components/language-picker';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Avatar } from '../../components/ui/avatar';
 import { InterestsSettings } from '../../components/communities/interests-settings';
 import { StatusDialog } from '../../components/status-dialog';
@@ -97,9 +98,9 @@ function ProfileCard({ user, updateUser }: { user: User; updateUser: (user: User
       </div>
     </div>
 
-    <div>
+    <div id="profile-cover" className="scroll-mt-24">
       <h2 className="text-lg font-bold">Cover image</h2>
-      <div className="mt-3 h-24 overflow-hidden rounded-xl bg-gradient-to-br from-[#fcd77f] via-[#f2a516] to-[#15171c]">
+      <div className="mt-3 h-24 overflow-hidden rounded-xl hive-profile-cover">
         {user.cover_url && <img src={user.cover_url.startsWith('/') ? `${API_URL}${user.cover_url}` : user.cover_url} alt="" className="h-full w-full object-cover" />}
       </div>
       <div className="mt-2 flex flex-wrap gap-2">
@@ -211,6 +212,7 @@ function TranslateCard({ user, updateUser }: { user: User; updateUser: (user: Us
 
 function NotificationsCard() {
   const [prefs, setPrefs] = useState<Record<string, boolean> | null>(null);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const load = useCallback(() => {
     setError('');
@@ -218,7 +220,8 @@ function NotificationsCard() {
   }, []);
   useEffect(() => { load(); }, [load]);
   async function toggle(type: NotificationType) {
-    if (!prefs) return;
+    if (!prefs || saving) return;
+    setSaving(true);
     const next = !prefs[type];
     setPrefs({ ...prefs, [type]: next });
     setError('');
@@ -226,6 +229,7 @@ function NotificationsCard() {
       const result = await apiData<{ preferences: Record<string, boolean> }>('/api/notifications/preferences', { method: 'PUT', body: JSON.stringify({ preferences: { [type]: next } }) });
       setPrefs(result.preferences);
     } catch (cause) { setPrefs(current => current && { ...current, [type]: !next }); setError(requestError(cause)); }
+    finally { setSaving(false); }
   }
   return <section className="card p-5 sm:p-6">
     <h2 className="text-lg font-bold">Notifications</h2>
@@ -234,7 +238,7 @@ function NotificationsCard() {
     {!prefs ? !error && <LoadingState layout="inline" label="Loading notification settings" />
       : <ul className="mt-3 divide-y divide-white/10">{notificationTypes.map(type => <li key={type} className="flex items-start justify-between gap-4 py-3">
         <div><p id={`pref-${type}`} className="font-medium">{TYPE_LABELS[type].title}</p><p className="text-sm text-white/60">{TYPE_LABELS[type].hint}</p></div>
-        <UiButton type="button" role="switch" aria-checked={prefs[type]} aria-labelledby={`pref-${type}`} onClick={() => void toggle(type)}
+        <UiButton type="button" role="switch" disabled={saving} aria-checked={prefs[type]} aria-labelledby={`pref-${type}`} onClick={() => void toggle(type)}
           className={`relative mt-1 h-6 w-11 shrink-0 rounded-full transition ${prefs[type] ? 'bg-brand' : 'bg-white/20'}`}>
           <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-[#fff] shadow transition-all ${prefs[type] ? 'left-[22px]' : 'left-0.5'}`} /></UiButton>
       </li>)}</ul>}
@@ -272,24 +276,27 @@ function BlockedCard() {
   </section>;
 }
 
-export default function SettingsPage() {
+export default function SettingsPage() { return <Suspense fallback={<LoadingState label="Loading settings" />}><SettingsContent /></Suspense>; }
+
+function SettingsContent() {
   const { user, loading, updateUser } = useAuth();
-  const [section, setSection] = useState<Section>('profile');
-  useEffect(() => { const wanted = new URLSearchParams(window.location.search).get('section'); if (sections.some(([id]) => id === wanted)) setSection(wanted as Section); }, []);
+  const search = useSearchParams();
+  const wanted = search.get('section');
+  const section: Section = sections.some(([id]) => id === wanted) ? wanted as Section : 'profile';
   if (loading) return <LoadingState label="Loading settings" />;
   if (!user) return <main className="p-16 text-center"><Link className="font-semibold text-brand hover:underline" href="/login?next=/settings">Log in to see your settings</Link></main>;
   return <main className="mx-auto max-w-4xl px-4 py-8">
     <header className="mb-6 flex items-center gap-3 border-b border-[var(--border)] pb-5"><span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-brand"><Icon name="settings" size={23} /></span><div><h1 className="text-2xl font-bold tracking-tight">Settings</h1><p className="mt-1 text-sm text-white/60">Make Hive work the way you do.</p></div></header>
     <div className="grid gap-6 md:grid-cols-[200px_1fr]">
       <nav aria-label="Settings sections" className="flex self-start gap-1 overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-2 md:flex-col">
-        {sections.map(([id, label]) => <UiButton key={id} type="button" aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}
-          className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-3 py-2 text-left justify-start text-sm font-medium transition ${section === id ? 'border-[var(--border)] bg-[var(--surface)] text-[var(--brand-soft-fg)] shadow-sm' : 'border-transparent text-white/65 hover:bg-[var(--surface)] hover:text-white'}`}><Icon name={sectionIcons[id]} size={16} />{label}</UiButton>)}
+        {sections.map(([id, label]) => <Link key={id} href={`/settings?section=${id}`} scroll={false} aria-current={section === id ? 'page' : undefined}
+          className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-3 py-2 text-left justify-start text-sm font-medium transition ${section === id ? 'border-[var(--border)] bg-[var(--surface)] text-[var(--brand-soft-fg)] shadow-sm' : 'border-transparent text-white/65 hover:bg-[var(--surface)] hover:text-white'}`}><Icon name={sectionIcons[id]} size={16} />{label}</Link>)}
         <Link href="/communities/manage" className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm text-brand hover:bg-[var(--surface)]"><Icon name="directory" size={16} />Manage communities</Link>
       </nav>
       <div className="min-w-0">
         {section === 'communication' && <CommunicationSettings />}
         {section === 'profile' && <><ProfileCard user={user} updateUser={updateUser} /><section className="card mt-5 p-5 sm:p-6"><LanguagePicker /><p className="mt-2 text-sm text-white/60">Changes the language of Hive's menus and buttons on this device.</p></section><TranslateCard user={user} updateUser={updateUser} /></>}
-        {section === 'notifications' && <><div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-sm"><p>Choose which events play a sound, and preview the audio collection.</p><UiButton type="button" className="btn-ghost" onClick={() => setSection('communication')}>Manage sounds</UiButton></div><NotificationsCard /><PushCard /></>}
+        {section === 'notifications' && <><div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-sm"><p>Choose which events play a sound, and preview the audio collection.</p><Link className="btn-ghost" href="/settings?section=communication" scroll={false}>Manage sounds</Link></div><NotificationsCard /><PushCard /></>}
         {section === 'privacy' && <><PrivacyCard user={user} updateUser={updateUser} /><DevicesCard /></>}
         {section === 'blocked' && <BlockedCard />}
         {section === 'interests' && <InterestsSettings />}

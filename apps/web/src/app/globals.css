@@ -577,3 +577,9 @@ body {
   .hive-tooltip[data-state=delayed-open], .hive-tooltip[data-state=instant-open] { animation: hive-tooltip-in .13s ease-out both; }
   @keyframes hive-tooltip-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
 }
+
+/* Consistent Coastal Glass identity on account surfaces. */
+.hive-profile-cover { background: radial-gradient(ellipse at 78% 20%, color-mix(in srgb,var(--chrome-mark) 33%,transparent),transparent 55%), linear-gradient(125deg,var(--rail),var(--toolbar-from) 52%,var(--sidebar-from)); }
+
+/* Fixed mobile section navigation must never cover the last form controls or policy links. */
+@media (width < 640px) { body:has(nav[aria-label="Sections"]) { padding-bottom: calc(58px + env(safe-area-inset-bottom)); } }

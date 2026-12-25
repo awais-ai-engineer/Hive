@@ -7,6 +7,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { postCreateSchema, type Attachment } from '@hive/shared';
 import { UploadPicker } from '../../../../components/upload-picker';
+import { secondaryTabs, secondaryTab } from '../../../../components/ui/secondary-view';
 import { useAuth } from '../../../../lib/auth';
 import { apiData, requestError } from '../../../../lib/spaces';
 import type { Post } from '../../../../lib/posts';
@@ -24,8 +25,9 @@ export default function SubmitPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   if (loading) return <LoadingState label="Loading account" />;
-  if (!user) return <main className="p-8"><Link className="text-amber-400" href={`/login?next=${encodeURIComponent(`/s/${slug}/submit`)}`}>Log in</Link> to create a post.</main>;
+  if (!user) return <main className="p-8"><Link className="text-brand" href={`/login?next=${encodeURIComponent(`/s/${slug}/submit`)}`}>Log in</Link> to create a post.</main>;
   return <main className="mx-auto max-w-2xl px-4 py-8">
+    <Link className="mb-3 inline-block text-sm font-medium text-brand hover:underline" href={`/s/${encodeURIComponent(slug)}?tab=posts`}>← Back to posts</Link>
     <h1 className="mb-6 text-2xl font-bold">Create post</h1>
     <form className="space-y-4" onSubmit={async event => {
       event.preventDefault(); setError('');
@@ -38,7 +40,7 @@ export default function SubmitPage() {
       } catch (cause) { setError(requestError(cause)); }
       finally { setBusy(false); }
     }}>
-      <div className="flex gap-3">{['text', 'link', 'media'].map(value => <UiButton type="button" key={value} aria-pressed={kind === value} className={`rounded px-4 py-2 capitalize ${kind === value ? 'bg-white/10 text-amber-400' : ''}`} onClick={() => { setKind(value); setFiles([]); setUploading(false); }}>{value}</UiButton>)}</div>
+      <div className={secondaryTabs}>{['text', 'link', 'media'].map(value => <UiButton type="button" key={value} aria-pressed={kind === value} className={`${secondaryTab(kind === value)} capitalize`} onClick={() => { setKind(value); setFiles([]); setUploading(false); }}>{value}</UiButton>)}</div>
       <label className="block">Title<UiInput className="auth-input mt-1" value={title} maxLength={300} required onChange={event => setTitle(event.target.value)} /></label>
       <p className="text-right text-xs text-white/40">{title.length}/300</p>
       {kind === 'media' && <UploadPicker path={`/api/spaces/${encodeURIComponent(slug)}/uploads`} mediaOnly maxFiles={10} onChange={setFiles} onBusy={setUploading} />}

@@ -16,6 +16,7 @@ import { useAuth } from '../../../../lib/auth';
 import { apiData, requestError, spaceKindLabel, type Channel, type Space } from '../../../../lib/spaces';
 import { DomainInput } from '../../../../components/spaces/domain-input';
 import { SettingsTabs } from '../../../../components/apps/parts';
+import { ViewError } from '../../../../components/ui/secondary-view';
 
 type Invite = { id: string; code: string; max_uses: number | null; uses: number;
   expires_at: string | null; revoked_at: string | null; created_at: string };
@@ -108,6 +109,7 @@ export default function SettingsPage() {
   }
 
   async function removeChannel(channel: Channel) {
+    if (!await UiConfirm(`Delete #${channel.name}? This cannot be undone.`)) return;
     try { await apiData(`/api/spaces/${encodeURIComponent(slug)}/channels/${channel.id}`, { method: 'DELETE' }); await load(); }
     catch (cause) { setError(requestError(cause)); }
   }
@@ -127,6 +129,7 @@ export default function SettingsPage() {
   }
 
   async function revoke(invite: Invite) {
+    if (!await UiConfirm('Revoke this invite? Anyone using it will no longer be able to join.')) return;
     try { await apiData(`/api/spaces/${encodeURIComponent(slug)}/invites/${invite.id}`, { method: 'DELETE' }); await load(); }
     catch (cause) { setError(requestError(cause)); }
   }
@@ -143,14 +146,14 @@ export default function SettingsPage() {
   }
 
   if (loading || !space) return <main className="mx-auto max-w-3xl px-4 py-10">
-    <Link href={`/s/${slug}`} className="text-amber-400">← Back to space</Link>
-    {error && (error.startsWith('Loading') ? <LoadingState label="Loading space settings" /> : <p role="alert" className="mt-4 text-rose-400">{error}</p>)}
+    <Link href={`/s/${slug}`} className="text-brand">← Back to space</Link>
+    {error && (error.startsWith('Loading') ? <LoadingState label="Loading space settings" /> : <ViewError title="Couldn’t load space settings" detail={error} retry={() => { setError('Loading settings…'); void load().catch(cause => setError(requestError(cause))); }} />)}
   </main>;
   if (!space.my_role || rank[space.my_role] < rank.admin) return <main className="mx-auto max-w-3xl px-4 py-10">
     <p role="alert" className="text-rose-400">Insufficient role</p></main>;
 
   return <main className="mx-auto max-w-3xl space-y-10 px-4 py-10">
-    <div><Link href={`/s/${slug}`} className="text-sm text-amber-400">← {space.name}</Link>
+    <div><Link href={`/s/${slug}`} className="text-sm text-brand">← {space.name}</Link>
       <h1 className="mt-2 text-3xl font-bold">Space settings</h1></div>
     <SettingsTabs slug={slug} active="general" />
     {error && !error.startsWith('Loading') && <p role="alert" className="text-rose-400">{error}</p>}
@@ -199,7 +202,7 @@ export default function SettingsPage() {
         <UiButton className="auth-button">Create invite</UiButton>
       </form>
       {newInvite && <div className="mt-4 flex flex-wrap items-center gap-3 rounded border border-white/10 p-3">
-        <a href={newInvite} className="break-all text-amber-400">{newInvite}</a>
+        <a href={newInvite} className="break-all text-brand">{newInvite}</a>
         <UiButton onClick={() => navigator.clipboard.writeText(newInvite)} className="auth-button">Copy</UiButton>
       </div>}
       <ul className="mt-4 space-y-2">{invites.map(invite => <li key={invite.id} className="flex items-center justify-between gap-4 border-b border-white/10 py-2">

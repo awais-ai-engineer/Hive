@@ -4,6 +4,7 @@ import { Button as UiButton, confirmAction as UiConfirm, LoadingState } from '@h
 
 import { Avatar } from '../../../components/ui/avatar';
 import { Icon, type IconName } from '../../../components/ui/icons';
+import { ViewError } from '../../../components/ui/secondary-view';
 import { CommunityGames } from '../../../components/communities/community-side';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -41,7 +42,7 @@ export default function SpacePage() {
   useEffect(() => {
     if (loading) return;
     let active = true;
-    setError('Loading space…');
+    setError('Loading space…'); setSpace(null); setChannels([]); setMembers([]);
     Promise.all([
       apiData<Space>(`/api/spaces/${encodeURIComponent(slug)}`),
       apiData<Channel[]>(`/api/spaces/${encodeURIComponent(slug)}/channels`),
@@ -84,12 +85,13 @@ export default function SpacePage() {
   }, [user?.id, channel?.id, clearUnread]);
 
   useEffect(() => {
+    if (space?.my_role && user) return;
     if (channels.length > 0 && !search.get('c')) {
       const params = new URLSearchParams(search.toString());
       params.set('c', channels[0].id);
       router.replace(`/s/${slug}?${params}`);
     }
-  }, [channels, search, slug, router]);
+  }, [channels, search, slug, router, space?.my_role, user?.id]);
 
   async function changeMembership(action: 'join' | 'leave') {
     setBusy(true); setError('');
@@ -150,7 +152,7 @@ export default function SpacePage() {
         <h2 className="text-2xl font-bold">{tab === 'posts' ? 'Home feed' : `#${channel?.name ?? ''}`}</h2>
         <p className="text-sm text-white/55">{tab === 'posts' ? `Posts from ${space.name}, ranked by what’s active right now.` : channel?.topic || `Chat with the ${space.name} community.`}</p>
       </div>}
-      {error && (error.startsWith('Loading') ? <LoadingState label="Loading space" /> : <p role="alert" className="text-rose-400">{error}</p>)}
+      {error && (error.startsWith('Loading') ? <LoadingState label="Loading space" /> : <ViewError title="Couldn’t load space" detail={error} retry={() => { setError('Loading space…'); void load().catch(cause => setError(requestError(cause))); }} />)}
       {space && tab === 'posts' && <>
         {space.my_role && rank[space.my_role] >= rank.member && <Link href={`/s/${slug}/submit`}
           className="card mb-4 flex items-center gap-3 p-3 transition hover:border-[var(--brand)]">
