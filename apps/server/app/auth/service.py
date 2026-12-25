@@ -62,8 +62,9 @@ async def authenticate_google(session: AsyncSession, claims: dict) -> User:
             raise HTTPException(401, "Google sign-in is unavailable for this account")
         if user.google_sub and user.google_sub != subject:
             raise HTTPException(409, "This email is connected to a different Google account")
-        user.google_sub = subject
-        return user
+        # Never attach a verified external identity to an unverified password
+        # account: someone else may have registered that address first.
+        raise HTTPException(409, "Sign in with your existing password account; contact support to link Google safely")
 
     base = re.sub(r"[^a-zA-Z0-9_]", "_", email.split("@", 1)[0]).strip("_")[:24]
     if len(base) < 3:

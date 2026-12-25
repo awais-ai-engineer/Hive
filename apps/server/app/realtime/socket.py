@@ -167,10 +167,17 @@ def chat_event(name, schema):
 
 @chat_event("channel:join", ChannelIn)
 async def join(sid, data, session, user):
-    channel, _ = await service.readable(session, data.channelId, user.id)
+    channel, member = await service.readable(session, data.channelId, user.id)
+    if channel.space_id is not None and member is None:
+        # Serialize a public visitor join with the admin's public-chat privacy transition.
+        space = await session.get(Space, channel.space_id, with_for_update=True, populate_existing=True)
+        if space is None or not space.public_chat:
+            raise HTTPException(403, "Join this community to read its chat")
     await sio.enter_room(sid, f"channel:{channel.id}")
     if channel.space_id is not None:
         await sio.enter_room(sid, f"space:{channel.space_id}")
+        if member is not None:
+            await sio.enter_room(sid, f"member-space:{channel.space_id}")
     return {"channelId": channel.id}
 
 
@@ -251,7 +258,9 @@ async def emit_channel_activity(session, channel: Channel, activity: dict) -> No
     """Public channels tell the whole space; private ones only tell their own members."""
     await emit_space_activity(session, channel)
     if not channel.is_private:
-        await sio.emit("channel:activity", activity, room=f"space:{channel.space_id}")
+        space = await session.get(Space, channel.space_id, populate_existing=True)
+        room = f"space:{channel.space_id}" if space and space.public_chat else f"member-space:{channel.space_id}"
+        await sio.emit("channel:activity", activity, room=room)
         return
     member_ids = await session.scalars(
         select(ChannelMember.user_id).where(ChannelMember.channel_id == channel.id)
@@ -378,16 +387,18 @@ async def thread_read(sid, data, session, user):
 async def watch_space(sid, data, session, user):
     """Follow a space's channel activity and presence without opening one of its channels."""
     space = await session.get(Space, data.spaceId)
-    if space is None or (
-        space.type == SpaceType.workspace and await member_for(session, space.id, user.id) is None
-    ):
+    member = await member_for(session, space.id, user.id) if space else None
+    if space is None or (space.type == SpaceType.workspace and member is None):
         raise HTTPException(404, "Space not found")
     await sio.enter_room(sid, f"space:{space.id}")
+    if member is not None:
+        await sio.enter_room(sid, f"member-space:{space.id}")
 
 
 @chat_event("space:unwatch", SpaceIn)
 async def unwatch_space(sid, data, session, user):
     await sio.leave_room(sid, f"space:{data.spaceId}")
+    await sio.leave_room(sid, f"member-space:{data.spaceId}")
 
 
 @sio.on("post:watch")
@@ -415,7 +426,15 @@ async def watch_post(sid: str, data: object = None) -> dict:
                 and await member_for(session, space.id, user_id) is None
             ):
                 return {"ok": False, "error": {"code": "not_found", "message": "Post not found"}}
-    await sio.enter_room(sid, f"post:{post_id}")
+        # Channel-scoped posts mirror channel privacy; serialize visitor subscription
+        # with the public-chat policy change, including anonymous public readers.
+        if post.channel_id:
+            channel = await session.get(Channel, post.channel_id)
+            if channel and channel.space_id and not await member_for(session, channel.space_id, user_id):
+                space = await session.get(Space, channel.space_id, with_for_update=True, populate_existing=True)
+                if space is None or not space.public_chat or channel.is_private:
+                    return {"ok": False, "error": {"code": "not_found", "message": "Post not found"}}
+        await sio.enter_room(sid, f"post:{post_id}")
     return {"ok": True}
 
 
@@ -467,8 +486,12 @@ async def user_sockets(user_id: str) -> set[str]:
 async def evict_from_channel(user_id: str, channel_id: str) -> None:
     """Stop live messages of one channel for a user who lost access to it."""
     await leave_calls_in(user_id, [channel_id])
+    async with SessionLocal() as session:
+        post_ids = list(await session.scalars(select(Post.id).where(Post.channel_id == channel_id)))
     for sid in await user_sockets(user_id):
         await sio.leave_room(sid, f"channel:{channel_id}")
+        for post_id in post_ids:
+            await sio.leave_room(sid, f"post:{post_id}")
 
 
 # Calls (WebRTC signalling) ----------------------------------------------------------------
@@ -819,11 +842,38 @@ async def evict_from_space(user_id: str, space_id: str) -> None:
     """Stop live updates for a user who lost access to a space (left, kicked)."""
     async with SessionLocal() as session:
         channels = list(await session.scalars(select(Channel.id).where(Channel.space_id == space_id)))
+        post_ids = list(await session.scalars(select(Post.id).where(Post.space_id == space_id)))
     await leave_calls_in(user_id, channels)
     for sid in await user_sockets(user_id):
         await sio.leave_room(sid, f"space:{space_id}")
+        await sio.leave_room(sid, f"member-space:{space_id}")
         for channel_id in channels:
             await sio.leave_room(sid, f"channel:{channel_id}")
+        for post_id in post_ids:
+            await sio.leave_room(sid, f"post:{post_id}")
+
+
+async def evict_public_chat_visitors(session, space_id: str) -> None:
+    """Called while the space policy row is locked and before closing public chat."""
+    active = set(await session.scalars(select(SpaceMember.user_id).where(
+        SpaceMember.space_id == space_id,
+        or_(SpaceMember.banned_until.is_(None), SpaceMember.banned_until <= datetime.now(UTC)),
+    )))
+    channels = list(await session.scalars(select(Channel.id).where(Channel.space_id == space_id)))
+    # Presence is shared through Redis, not the local socket manager alone.
+    prefix = f"{settings.socketio_channel}:user-sockets:"
+    async for key in redis.scan_iter(match=f"{prefix}*"):
+        user_id = key[len(prefix):]
+        if user_id in active:
+            continue
+        for sid in await user_sockets(user_id):
+            for channel_id in channels:
+                await sio.leave_room(sid, f"channel:{channel_id}")
+    # Anonymous public visitors can also subscribe to channel posts. Closing only
+    # channel-post rooms prevents subsequent private comments reaching those visitors.
+    # Members can re-open the post; public community-wide posts remain untouched.
+    for post_id in await session.scalars(select(Post.id).where(Post.channel_id.in_(channels))):
+        await sio.close_room(f"post:{post_id}")
 
 
 @chat_event("poll:vote", PollVoteIn)

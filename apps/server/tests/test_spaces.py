@@ -127,9 +127,10 @@ async def test_join_leave_and_workspace_domain(client):
     await workspace(client, owner_auth, "acme-work", "acme.test")
     assert (await client.post("/api/spaces/acme-work/join", headers=member_auth)).status_code == 403
     _, acme_auth = await account(client, "acme", "employee@acme.test")
-    assert (await client.post("/api/spaces/acme-work/join", headers=acme_auth)).status_code == 200
+    # Signup permits arbitrary email domains without verifying mailbox ownership.
+    assert (await client.post("/api/spaces/acme-work/join", headers=acme_auth)).status_code == 403
     mine = (await client.get("/api/me/spaces", headers=acme_auth)).json()
-    assert [space["slug"] for space in mine] == ["acme-work"]
+    assert "acme-work" not in {space["slug"] for space in mine}
 
 
 async def test_banned_member_cannot_join_or_view_workspace(client):

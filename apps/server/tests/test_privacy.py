@@ -164,3 +164,37 @@ async def test_kick_and_leave_remove_private_membership(client, setup_chat):
         rows = list(await session.scalars(
             select(ChannelMember.user_id).where(ChannelMember.channel_id == secret)))
     assert rows == [alice["user"]["id"]]
+
+
+async def test_closing_public_chat_revokes_live_visitors(client, setup_chat, live_server):
+    alice, bob, carol, ah, _, ch, space, channel = setup_chat
+    history = f"/api/channels/{channel}/messages"
+    assert (await client.patch("/api/spaces/chat", headers=ah, json={"public_chat": True})).status_code == 200
+    async with (
+        connected(live_server, alice) as (a, _),
+        connected(live_server, bob) as (b, bq),
+        connected(live_server, carol) as (c, cq),
+    ):
+        for socket in (a, b, c):
+            assert (await call(socket, "channel:join", {"channelId": channel}))["ok"]
+        assert (await send(a, channel, "synthetic public marker"))["ok"]
+        assert (await event(cq["message:new"]))["body"] == "synthetic public marker"
+        await event(bq["message:new"])
+        await event(cq["channel:activity"])
+        await event(bq["channel:activity"])
+        assert (await client.patch("/api/spaces/chat", headers=ah, json={"public_chat": False})).status_code == 200
+        assert (await client.get(history, headers=ch)).status_code == 403
+        assert not (await call(c, "channel:join", {"channelId": channel}))["ok"]
+        assert (await send(a, channel, "synthetic members-only marker"))["ok"]
+        assert (await event(bq["message:new"]))["body"] == "synthetic members-only marker"
+        assert (await event(bq["channel:activity"]))["channelId"] == channel
+        await quiet(cq["message:new"])
+        await quiet(cq["channel:activity"])
+    async with connected(live_server, carol) as (c, cq):
+        assert not (await call(c, "channel:join", {"channelId": channel}))["ok"]
+        assert (await call(c, "space:watch", {"spaceId": space["id"]}))["ok"]
+        async with connected(live_server, alice) as (a, _):
+            assert (await call(a, "channel:join", {"channelId": channel}))["ok"]
+            assert (await send(a, channel, "synthetic reconnect marker"))["ok"]
+            await quiet(cq["message:new"])
+            await quiet(cq["channel:activity"])

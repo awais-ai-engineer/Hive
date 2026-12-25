@@ -61,7 +61,7 @@ async def set_timer(session: AsyncSession, user: User, channel_id: str, seconds:
 
 
 async def announce(session: AsyncSession, channel_id: str, result: dict) -> None:
-    from app.realtime.socket import public_message, sio
+    from app.realtime.socket import call_audience, public_message, sio
 
     event = {"channelId": channel_id, "seconds": result["seconds"]}
     room = f"channel:{channel_id}"
@@ -73,7 +73,8 @@ async def announce(session: AsyncSession, channel_id: str, result: dict) -> None
         ):
             await sio.emit("channel:disappearing", event, room=f"user:{person}")
     elif channel.space_id:
-        await sio.emit("channel:disappearing", event, room=f"space:{channel.space_id}")
+        for audience in await call_audience(session, channel):
+            await sio.emit("channel:disappearing", event, room=audience)
     if result.get("message"):
         await sio.emit("message:new", public_message(result["message"]), room=room)
 
