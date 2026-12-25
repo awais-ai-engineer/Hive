@@ -45,7 +45,9 @@ async def test_groq_strict_multilingual_recap_has_fixed_models_pseudonyms_and_bo
         assert b"alice" not in request.content and b"bob" not in request.content
         return httpx.Response(200, json=answer(RESULT))
 
-    response = await summarize_groq(SPEECH, "synthetic-key", transport=httpx.MockTransport(send))
+    evidence = []
+    response = await summarize_groq(SPEECH, "synthetic-key", transport=httpx.MockTransport(send), action_evidence=evidence)
+    assert evidence == [{"text": "Send the report Monday", "sources": [2]}]
     assert response == ({"points": [], "decisions": ["alice · Ship Tuesday"],
                          "actions": ["bob · Send the report Monday"], "questions": []},
                         GROQ_MODELS[0])

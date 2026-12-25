@@ -21,6 +21,7 @@ class TaskCreate(BaseModel):
 
 
 class TaskPatch(BaseModel):
+    confirm_capture: bool = False
     title: Title | None = None
     notes: Notes | None = None
     assignee_id: str | None = None
@@ -49,6 +50,9 @@ class TaskOut(BaseModel):
     channel_id: str | None
     place: Place | None
     source_message_id: str | None
+    capture_kind: Literal["chat", "huddle"] | None = None
+    needs_review: bool = False
+    due_hint: str | None = None
     position: int
     created_at: datetime
     updated_at: datetime

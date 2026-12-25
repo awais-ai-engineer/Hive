@@ -449,7 +449,7 @@ async def test_openrouter_huddle_requires_fresh_consent_for_each_speaker(
 
     requests = []
 
-    async def fake_remote(utterances, api_key):
+    async def fake_remote(utterances, api_key, **kwargs):
         requests.append((utterances, api_key))
         if mode == "provider_failure":
             return None
@@ -510,7 +510,7 @@ async def test_groq_huddle_requires_distinct_fresh_speaker_consent(
     groq_requests = []
     old_requests = []
 
-    async def fake_groq(utterances, api_key):
+    async def fake_groq(utterances, api_key, **kwargs):
         groq_requests.append((utterances, api_key))
         if mode == "failure":
             return None
@@ -518,7 +518,7 @@ async def test_groq_huddle_requires_distinct_fresh_speaker_consent(
             "openai/gpt-oss-20b"
         )
 
-    async def fake_old(utterances, api_key):
+    async def fake_old(utterances, api_key, **kwargs):
         old_requests.append((utterances, api_key))
         return {"points": ["Legacy plan"], "decisions": [], "actions": [], "questions": []}
 

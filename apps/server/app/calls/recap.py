@@ -47,18 +47,27 @@ async def _generate(session, meeting):
     groq = {m.user_id for m in members if m.consented and m.share_notes and m.groq_notes}
     external = {m.user_id for m in members if m.consented and m.share_notes and m.openrouter_notes}
     utterances = [(row.speaker, row.text) for row in rows]
+    action_evidence: list = []
+
+    def bound_actions():
+        # Preserve stable segment identity instead of trusting array positions
+        # after the provider returns; a late final caption may reorder rows.
+        return [{"text": item["text"], "sources": [
+            (rows[i - 1].user_id, rows[i - 1].segment_id, rows[i - 1].revision)
+            for i in item["sources"]
+        ]} for item in action_evidence]
     if all(row.user_id in groq for row in rows):
         if settings.groq_free_plan_confirmed and settings.groq_api_key:
-            generated_groq = await summarize_groq(utterances, settings.groq_api_key)
+            generated_groq = await summarize_groq(utterances, settings.groq_api_key, action_evidence=action_evidence)
             if generated_groq:
                 sections, model = generated_groq
                 return {"state": "ready", "partial": partial, "engine": "groq",
-                        "model": model, **sections}
+                        "model": model, "_action_evidence": bound_actions(), **sections}
         # If Groq fails or is disabled, fall back locally, never to another provider.
     elif settings.openrouter_api_key and all(row.user_id in external for row in rows):
-        generated = await summarize_free(utterances, settings.openrouter_api_key)
+        generated = await summarize_free(utterances, settings.openrouter_api_key, action_evidence=action_evidence)
         if generated:
-            return {"state": "ready", "partial": partial, "engine": "openrouter", **generated}
+            return {"state": "ready", "partial": partial, "engine": "openrouter", "_action_evidence": bound_actions(), **generated}
     ranked = await asyncio.to_thread(summarize, [row.text for row in rows])
     if not any(ranked.values()):
         return {"state": "empty"}
@@ -130,9 +139,21 @@ async def publish_next() -> bool:
             if message and recap["state"] == "pending"
             else None
         )
+        evidence = recap.pop("_action_evidence", [])
         meeting.shared_notes = recap if message else None
+        if message and recap["state"] == "ready":
+            from app.tasks.capture import capture_huddle
+
+            try:
+                async with session.begin_nested():
+                    await capture_huddle(session, meeting, message, evidence)
+            except Exception as exc:  # noqa: BLE001 - preserve recap if capture fails
+                log.warning("Huddle task capture failed (%s)", type(exc).__name__)
         await session.commit()
         if message and meeting.notes_due_at is None:
             payload = await messages.message_out(session, message, message.author_id)
             await sio.emit("message:updated", public_message(payload), room=f"channel:{channel_id}")
+            from app.tasks.router import announce_captured
+
+            await announce_captured(session, message.id)
         return True

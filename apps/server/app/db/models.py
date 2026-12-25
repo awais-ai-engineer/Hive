@@ -763,6 +763,7 @@ class Task(Base):
         Index("ix_tasks_created_by", "created_by"),
         Index("ix_tasks_assignee_id", "assignee_id"),
         Index("ix_tasks_channel_id", "channel_id"),
+        UniqueConstraint("capture_key", name="uq_tasks_capture_key"),
     )
 
     id: Mapped[str] = pk()
@@ -774,6 +775,10 @@ class Task(Base):
     source_message_id: Mapped[str | None] = mapped_column(
         ForeignKey("messages.id", ondelete="SET NULL")
     )
+    capture_key: Mapped[str | None] = mapped_column(String(64))
+    capture_kind: Mapped[str | None] = mapped_column(String(8))
+    needs_review: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    due_hint: Mapped[str | None] = mapped_column(String(80))
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     status: Mapped[str] = mapped_column(String(8), default="open", server_default="open")
     priority: Mapped[str | None] = mapped_column(String(8))

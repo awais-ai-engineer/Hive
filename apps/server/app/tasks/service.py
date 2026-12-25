@@ -43,6 +43,7 @@ async def serialize(session: AsyncSession, tasks: list[Task], viewer: User) -> l
             completed_at=t.completed_at, created_by=who.get(t.created_by),
             assignee=who.get(t.assignee_id) if t.assignee_id else None, channel_id=t.channel_id,
             place=where.get(t.channel_id), source_message_id=t.source_message_id,
+            capture_kind=t.capture_kind, needs_review=t.needs_review, due_hint=t.due_hint,
             position=t.position, created_at=t.created_at, updated_at=t.updated_at,
         )
         for t in tasks
@@ -60,6 +61,8 @@ async def _check_assignee(session: AsyncSession, channel_id: str | None, user: U
 
 async def _visible(session: AsyncSession, task: Task, user: User) -> None:
     """404 unless the viewer may see the task (channel tasks follow the channel's read rule)."""
+    if task.needs_review and task.created_by != user.id:
+        raise HTTPException(404, "To-do not found")
     if task.channel_id is None:
         if user.id not in (task.created_by, task.assignee_id):
             raise HTTPException(404, "To-do not found")
@@ -99,11 +102,28 @@ async def update_task(
     session: AsyncSession, task_id: str, data: TaskPatch, user: User
 ) -> tuple[Task, str | None]:
     """Returns the task and the previous assignee (who also needs to hear about the change)."""
-    task = await load(session, task_id, user)
+    task = await session.get(Task, task_id, with_for_update=True)
+    if task is None:
+        raise HTTPException(404, "To-do not found")
+    await _visible(session, task, user)
     if task.channel_id is not None:
         await check_write(session, task.channel_id, user)
     previous = task.assignee_id
     fields = data.model_fields_set
+    if task.needs_review:
+        if data.confirm_capture:
+            if not data.assignee_id:
+                raise HTTPException(422, "Choose an assignee before confirming")
+            if not task.source_message_id or not task.channel_id:
+                raise HTTPException(422, "The original conversation is no longer available")
+            source = await session.get(Message, task.source_message_id)
+            if source is None or source.deleted_at is not None:
+                raise HTTPException(422, "The original message is no longer available")
+            task.needs_review = False
+        elif "assignee_id" in fields or "status" in fields:
+            raise HTTPException(422, "Confirm this suggested task first")
+    elif data.confirm_capture:
+        raise HTTPException(409, "This task has already been confirmed")
     if "assignee_id" in fields:
         if data.assignee_id is not None:
             await _check_assignee(session, task.channel_id, user, data.assignee_id)
@@ -151,7 +171,7 @@ def _in_reach(user: User):
 async def list_tasks(
     session: AsyncSession, user: User, scope: str, channel_id: str | None
 ) -> list[Task]:
-    query = select(Task)
+    query = select(Task).where(or_(Task.needs_review.is_(False), Task.created_by == user.id))
     if scope == "channel":
         if channel_id is None:
             raise HTTPException(422, "channel_id is required for this scope")
@@ -179,7 +199,7 @@ async def list_tasks(
 async def due_count(session: AsyncSession, user: User, until: datetime) -> int:
     return await session.scalar(
         select(func.count()).select_from(Task).where(
-            Task.status != "done", _yours(user), _in_reach(user),
+            Task.status != "done", Task.needs_review.is_(False), _yours(user), _in_reach(user),
             Task.due_at.is_not(None), Task.due_at <= until)
     ) or 0
 

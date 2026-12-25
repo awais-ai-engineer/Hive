@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import get_current_user
@@ -24,6 +25,9 @@ async def announce(
     people who can read that channel. This keeps rail badges and open lists fresh."""
     event = {"action": action, "taskId": task.id, "channelId": task.channel_id,
              "assigneeId": task.assignee_id, "createdBy": task.created_by}
+    if task.needs_review:
+        await sio.emit("task:updated", event, room=f"user:{task.created_by}")
+        return
     rooms: list[str] = []
     for person in dict.fromkeys([task.created_by, task.assignee_id, *extra]):
         if person and (task.channel_id is None or await service.can_read(session, task.channel_id, person)):
@@ -34,6 +38,16 @@ async def announce(
             rooms.extend(await call_audience(session, channel))
     for room in dict.fromkeys(rooms):
         await sio.emit("task:updated", event, room=room)
+
+
+async def announce_captured(session: AsyncSession, source_id: str) -> None:
+    tasks = await session.scalars(select(Task).where(
+        Task.source_message_id == source_id, Task.capture_key.is_not(None)
+    ))
+    for task in tasks:
+        await announce(session, "created", task)
+        if task.assignee_id and task.assignee_id != task.created_by and not task.needs_review:
+            await sio.emit("audio:event", {"event": "task_assigned", "id": f"task-assigned:{task.id}:{task.updated_at.isoformat()}"}, room=f"user:{task.assignee_id}")
 
 
 @router.get("", response_model=list[TaskOut])

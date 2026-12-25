@@ -1,3 +1,4 @@
+import logging
 import re
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
@@ -52,6 +53,7 @@ from app.storage.attachments import serialize_files
 from app.users.blocks import blocked_among
 
 MAX_REACTION_KINDS = 20
+log = logging.getLogger(__name__)
 
 
 async def in_private_channel(session: AsyncSession, channel_id: str, user_id: str | None) -> bool:
@@ -524,14 +526,14 @@ async def send(
             .returning(Message)
         )
         if existing is not None:
-            return await _finish_insert(session, user, data, existing, commit=commit)
+            return await _finish_insert(session, user, data, existing, commit=commit, capture=not trusted)
         existing = await session.scalar(existing_query)  # lost a race with a concurrent retry
     if existing.channel_id != data.channelId or existing.parent_id != data.parentId:
         raise HTTPException(422, "Client message ID belongs to another message")
     return await message_out(session, existing, user.id), False, None
 
 
-async def _finish_insert(session, user, data: SendIn, message: Message, *, commit=True):
+async def _finish_insert(session, user, data: SendIn, message: Message, *, commit=True, capture=True):
     if data.kind == "voice":
         audio = await session.get(Attachment, data.attachmentIds[0])
         if audio is None or audio.kind != "audio" or audio.duration_ms is None or audio.waveform is None:
@@ -567,6 +569,14 @@ async def _finish_insert(session, user, data: SendIn, message: Message, *, commi
             update(Message).where(Message.id == data.parentId)
             .values(reply_count=Message.reply_count + 1).returning(Message)
         )
+    if capture:
+        from app.tasks.capture import capture_chat
+
+        try:
+            async with session.begin_nested():
+                await capture_chat(session, message, user)
+        except Exception as exc:  # noqa: BLE001 - isolate optional task capture from message delivery
+            log.warning("Chat task capture failed (%s)", type(exc).__name__)
     if commit:
         await session.commit()
     else:
