@@ -57,15 +57,15 @@ type Dialog = { mode: 'new'; moveId?: string } | { mode: 'rename'; section: Cust
 
 function Count({ value }: { value: number }) {
   if (!value) return null;
-  return <span aria-label={`${value} unread`} className="ml-auto shrink-0 rounded-full bg-[var(--brand)] px-1.5 text-[11px] font-semibold leading-5" style={{ color: 'var(--on-brand)' }}>{badge(value)}</span>;
+  return <span aria-label={`${value} unread`} className="hive-sidebar-count ml-auto shrink-0 rounded-full bg-[var(--brand)] px-1.5 text-[11px] font-semibold leading-5" style={{ color: 'var(--on-brand)' }}>{badge(value)}</span>;
 }
 
 function NavItem({ icon, label, active, count, onClick, href }: {
   icon: IconName; label: string; active?: boolean; count?: number; onClick?: () => void; href?: string;
 }) {
   const body = <><Icon name={icon} size={17} className="shrink-0 opacity-80" /><span className="truncate">{label}</span><Count value={count ?? 0} /></>;
-  const style = `flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left justify-start text-[14px] transition ${active ? 'hive-sidebar-selected font-semibold' : 'text-white/80 hover:bg-white/10 hover:text-white'}`;
-  return <li>{href ? <Link href={href} className={style}>{body}</Link> : <UiButton type="button" onClick={onClick} className={style}>{body}</UiButton>}</li>;
+  const style = `hive-sidebar-shortcut flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left justify-start text-[14px] transition ${active ? 'hive-sidebar-selected font-semibold' : 'text-white/80 hover:bg-white/10 hover:text-white'}`;
+  return <li>{href ? <Link href={href} className={style}>{body}</Link> : <UiButton type="button" tooltip={count ? `${label} · ${count} unread` : label} onClick={onClick} className={style} aria-current={active ? 'page' : undefined}>{body}</UiButton>}</li>;
 }
 
 const hint = (text: string) => <li className="px-2.5 py-0.5 text-xs text-white/50">{text}</li>;
@@ -188,7 +188,7 @@ export function Sidebar(props: Props) {
     return <li key={entry.id} onContextMenu={event => { event.preventDefault(); openMenu({ x: event.clientX, y: event.clientY }, `Actions for ${entry.label}`, entryMenu(entry)); }}
       className={`group flex items-center rounded-lg transition ${active ? 'hive-sidebar-selected font-semibold' : 'hover:bg-white/[0.06]'} ${quiet && !active ? 'opacity-60' : ''}`}>
       <UiButton type="button" onClick={() => { props.onOpen(entry.id); if (entry.channel?.type === 'voice') void calls.join(entry.id, entry.label); }} aria-current={active ? 'page' : undefined}
-        tooltip={quiet ? `Notifications: ${LEVEL_LABELS[level]}` : undefined}
+        tooltip={quiet ? `${entry.label} · Notifications: ${LEVEL_LABELS[level]}` : entry.unread ? `${entry.label} · ${entry.unread} unread` : entry.label}
         className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left justify-start text-[14px] ${active ? '' : entry.unread && !quiet ? 'font-semibold text-white' : 'text-white/75 hover:text-white'}`}>
         {entry.kind === 'channel' && <Icon name={entry.channel?.type === 'voice' ? 'volume' : entry.channel?.is_private ? 'lock' : 'hash'} size={16} className="shrink-0 opacity-70" />}
         {entry.kind === 'group' && <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white/15 text-[11px] font-semibold">{(entry.conversation?.participants.length ?? 0) + 1}</span>}
@@ -223,8 +223,8 @@ export function Sidebar(props: Props) {
       {add && <UiButton type="button" onClick={add} aria-haspopup={key === 'channels' ? 'menu' : undefined} aria-label={addLabel} tooltip={addLabel} className="rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white"><Icon name={key === 'channels' ? 'more' : 'edit'} size={16} /></UiButton>}
     </div>;
   const quickAction = (label: string, onClick: (event: ReactMouseEvent<HTMLElement>) => void) =>
-    <li><UiButton type="button" onClick={onClick} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left justify-start text-[13px] text-white/60 hover:bg-white/10 hover:text-white">
-      <Icon name="layers" size={15} className="shrink-0" /><span className="truncate">{label}</span></UiButton></li>;
+    <li><UiButton type="button" onClick={onClick} tooltip="Create a personal sidebar section" className="hive-sidebar-new-section flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left justify-start text-[13px] text-white/80 hover:bg-white/10 hover:text-white">
+      <Icon name="sectionAdd" size={17} className="shrink-0" /><span className="truncate">{label}</span></UiButton></li>;
 
   return <nav aria-label="Conversations" className="on-sidebar flex h-full min-h-0 flex-col border-r border-[var(--border)] bg-[var(--sidebar)] px-3 pb-3">
     <div className="space-sidebar-heading">
@@ -232,11 +232,11 @@ export function Sidebar(props: Props) {
         menuTrigger={<UiButton type="button" aria-label={space ? `Current space: ${space.name}` : 'No space yet'} className="workspace-title">
           <span className="truncate">{space?.name ?? 'No space yet'}</span>
         </UiButton>} />
-      <DropdownMenu label="Create menu" trigger={<UiButton type="button" aria-label="Create" className="workspace-edit"><Icon name="edit" size={18} /></UiButton>}
+      <DropdownMenu label="Create menu" trigger={<UiButton type="button" aria-label="Create" tooltip="Create a new message, channel or huddle" className="workspace-edit"><Icon name="edit" size={18} /></UiButton>}
         items={[
-          { label: 'New message', onSelect: () => props.onView('directory') },
-          ...(space && isAdmin ? [{ label: 'New channel', onSelect: () => setCreatingChannel(true) }] : []),
-          { label: 'New huddle', disabled: !space, onSelect: props.onNewHuddle },
+          { label: 'New message', icon: <Icon name="message" size={17} />, onSelect: () => props.onView('directory') },
+          ...(space && isAdmin ? [{ label: 'New channel', icon: <Icon name="hash" size={17} />, onSelect: () => setCreatingChannel(true) }] : []),
+          { label: 'New huddle', icon: <Icon name="headphones" size={17} />, disabled: !space, onSelect: props.onNewHuddle },
         ]} />
     </div>
     {!space && <div className="my-4 rounded-xl border border-white/15 p-4">

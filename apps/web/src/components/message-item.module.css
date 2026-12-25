@@ -1,0 +1,69 @@
+.row {
+  display: flex;
+  position: relative;
+  align-items: flex-start;
+  gap: .65rem;
+  padding: .4rem .55rem;
+  border-radius: .65rem;
+  container: message-row / inline-size;
+  transition: background-color 150ms ease;
+}
+.row:hover, .row:focus-within { background: color-mix(in srgb, var(--surface-2) 65%, transparent); }
+.newGroup { margin-top: .55rem; }
+.grouped { padding-block: .15rem; }
+.mentioned { border-inline-start: 2px solid var(--brand); background: var(--brand-soft); }
+.content { flex: 1 1 0%; min-width: 0; }
+.groupTime { padding-top: .2rem; text-align: right; font-size: .625rem; color: var(--muted); visibility: hidden; }
+.row:hover .groupTime, .row:focus-within .groupTime { visibility: visible; }
+.tools { flex: 0 0 auto; align-self: flex-start; display: flex; align-items: center; }
+.desktopTools { display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.compactTools { display: none; }
+.desktopTools > button, .compactTools > button {
+  width: 30px; height: 30px; padding: 0; display: grid; place-items: center; border-radius: 7px;
+  color: var(--muted); transition: color 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+.desktopTools > button:hover, .compactTools > button:hover { color: var(--brand); background: var(--brand-soft); }
+.desktopTools > button:active, .compactTools > button:active { transform: scale(.95); }
+@media (hover: hover) and (pointer: fine) {
+  .desktopTools { opacity: 0; pointer-events: none; transform: translateY(-2px); transition: opacity 150ms ease, transform 150ms ease; }
+  .row:hover .desktopTools, .row:focus-within .desktopTools, .tools[data-open=true] .desktopTools, .desktopTools:has([aria-expanded=true]) {
+    opacity: 1; pointer-events: auto; transform: translateY(0);
+  }
+}
+@container message-row (max-width: 460px) {
+  .desktopTools { display: none; }
+  .compactTools { display: block; }
+}
+.reactionPopover {
+  width: min(224px, var(--radix-popover-content-available-width, 224px));
+  padding: 6px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface);
+  box-shadow: var(--shadow-pop); max-height: var(--radix-popover-content-available-height, 100vh); overflow: auto;
+}
+.reactionPicker { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
+.reactionChoice { min-width: 0; padding: 3px !important; min-height: 34px; font-size: 19px; border-radius: 7px; transition: background-color 150ms ease, transform 150ms ease; }
+.reactionChoice:hover, .reactionChoice:focus-visible { background: var(--brand-soft); }
+.reactionChoice:active { transform: scale(.94); }
+.reactions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: .375rem; }
+.reaction { display: flex; align-items: center; gap: 4px; min-height: 26px; border-radius: 999px; border: 1px solid var(--border); padding: 2px 8px; background: var(--surface-2); transition: background-color 120ms ease, border-color 120ms ease; }
+.reaction:hover { border-color: var(--muted); }
+.reaction[aria-pressed=true] { border-color: color-mix(in srgb, var(--brand) 55%, var(--border)); background: var(--brand-soft); }
+.reactionEmoji { font-size: 14px; line-height: 1; }
+.reacted { animation: reaction-pop 230ms ease-out; }
+@keyframes reaction-pop { 0% { transform: scale(.96); } 55% { transform: scale(1.045); } 100% { transform: scale(1); } }
+.huddleEvent { margin: .9rem .55rem; padding-block: .4rem; border-block: 1px solid var(--border); }
+.huddleRow { display: flex; align-items: center; gap: .65rem; padding: .15rem 0; }
+.huddleIcon { flex: 0 0 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; color: var(--muted); background: var(--surface-2); }
+.huddleContent { flex: 1; min-width: 0; font-size: .8rem; line-height: 1.45; }
+.huddleContent strong { display: block; font-weight: 600; color: var(--fg-base); }
+.huddleContent span { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.huddleTime { flex: 0 0 auto; font-size: .7rem; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) {
+  .row, .desktopTools, .desktopTools > button, .compactTools > button, .reactionChoice, .reaction { transition: none; transform: none; }
+  .reacted { animation: none; }
+}
+@media (pointer: coarse), (width < 760px) {
+  .desktopTools { display: none; }
+  .compactTools { display: block; }
+  .compactTools > button { width: 44px; height: 44px; }
+  .reaction { min-width: 44px; min-height: 32px; }
+}

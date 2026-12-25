@@ -1,0 +1,21 @@
+.focus-session-form { display: grid; gap: 18px; padding-block: 12px; }
+.focus-duration-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 8px; }
+.focus-duration-option { justify-content: center; min-height: 38px; border: 1px solid var(--border); border-radius: 8px; transition: background 150ms, box-shadow 150ms; }
+.focus-duration-option:hover, .focus-duration-option[aria-pressed=true] { background: color-mix(in srgb,var(--brand) 14%, var(--surface)); border-color: var(--brand); color: var(--fg-base); }
+.focus-exception { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border-radius: 10px; border: 1px solid var(--border); }
+.focus-exception input { margin-top: 4px; accent-color: var(--brand); }
+.focus-exception strong, .focus-exception small { display: block; }
+.focus-exception small { margin-top: 4px; line-height: 1.45; color: var(--muted); }
+.focus-session-time { display:flex; align-items:center; justify-content:center; gap:10px; font-variant-numeric:tabular-nums; font-size:2.5rem; font-weight:600; }
+.focus-session-badge { min-height: 34px; border: 1px solid currentColor; border-radius: 9px; display:flex; align-items:center; gap:8px; padding: 4px 9px; font-size:12px; white-space:nowrap; }
+.focus-session-badge b { font-variant-numeric:tabular-nums; font-weight:600; }
+.focus-unread-dot { width:8px!important; min-width:8px!important; height:8px!important; padding:0!important; border-radius:50%; }
+.focus-unread-dot > span { clip-path:inset(50%); position:absolute; width:1px; height:1px; overflow:hidden; }
+.focus-mobile-session { display:none; }
+@media (width < 760px) {
+  .focus-session-badge span { display:none; }
+  .focus-session-badge { min-width: 40px; padding-inline:5px; }
+  .hive-home[data-mobile-screen=chat] .focus-mobile-session { position:fixed; right:12px; bottom:100px; z-index:26; display:flex; align-items:center; gap:5px; background:var(--surface); color:var(--fg-base); box-shadow:0 2px 8px rgb(0 0 0 / .1); border:1px solid var(--border); border-radius:14px; padding:6px 10px;font-size:11px; font-variant-numeric:tabular-nums; }
+}
+.home-content-shell[data-focus=true] .space-mention { width:9px; height:9px; min-width:9px; padding:0; }
+.home-content-shell[data-focus=true] .space-mention::after { content:none; }

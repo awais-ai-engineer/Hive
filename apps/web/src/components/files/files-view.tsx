@@ -1,5 +1,7 @@
 'use client';
 
+import { ViewError, secondaryTabs, secondaryTab } from '../ui/secondary-view';
+
 import { Tooltip as UiTooltip } from '@hive/ui';
 
 import { Button as UiButton, Select as UiSelect, Input as UiInput, EmptyState, LoadingState } from '@hive/ui';
@@ -31,6 +33,7 @@ export function FilesView({ channelId, spaces }: { channelId?: string; spaces?: 
   const [ready, setReady] = useState(false);
   const [more, setMore] = useState(false);
   const [error, setError] = useState('');
+  const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const run = useRef(0);
 
@@ -38,7 +41,8 @@ export function FilesView({ channelId, spaces }: { channelId?: string; spaces?: 
 
   const fetchPage = useCallback(async (next: string | null) => {
     const id = ++run.current;
-    if (next) setMore(true); else setReady(false);
+    setError('');
+    if (next) setMore(true); else { setReady(false); setFailed(false); setItems([]); setCursor(null); setOpen(null); }
     try {
       const page = await loadFiles({ channelId, spaceId, kind, uploaderId, q, cursor: next });
       if (id !== run.current) return;
@@ -46,7 +50,7 @@ export function FilesView({ channelId, spaces }: { channelId?: string; spaces?: 
       setPeople(page.uploaders);
       setCursor(page.nextCursor);
       setError('');
-    } catch (cause) { if (id === run.current) setError(requestError(cause)); }
+    } catch (cause) { if (id === run.current) { setError(requestError(cause)); if (!next) setFailed(true); } }
     finally { if (id === run.current) { setReady(true); setMore(false); } }
   }, [channelId, spaceId, kind, uploaderId, q]);
   useEffect(() => { void fetchPage(null); }, [fetchPage]);
@@ -55,12 +59,12 @@ export function FilesView({ channelId, spaces }: { channelId?: string; spaces?: 
   const media = items.filter(file => file.kind === 'image' || file.kind === 'video');
   const rest = items.filter(file => file.kind !== 'image' && file.kind !== 'video');
   const filtered = kind !== 'all' || !!uploaderId || !!q || !!spaceId;
-  const chip = (active: boolean) => `rounded-full border px-3 py-1 text-sm font-medium transition ${active ? 'border-brand bg-brand-soft text-brand' : 'border-white/10 text-white/65 hover:bg-[var(--surface-2)]'}`;
+
 
   return <div className="min-h-0 flex-1 overflow-y-auto pr-1">
     <div className="mb-4 flex flex-wrap items-center gap-2">
-      <div role="group" aria-label="File type" className="flex flex-wrap gap-1.5">
-        {KINDS.map(([value, label]) => <UiButton key={value} type="button" aria-pressed={kind === value} className={chip(kind === value)} onClick={() => setKind(value)}>{label}</UiButton>)}
+      <div role="group" aria-label="File type" className={`${secondaryTabs} !mb-0 flex-wrap`}>
+        {KINDS.map(([value, label]) => <UiButton key={value} type="button" aria-pressed={kind === value} className={secondaryTab(kind === value)} onClick={() => setKind(value)}>{label}</UiButton>)}
       </div>
       <div className="ml-auto flex flex-wrap items-center gap-2">
         {spaces && <UiSelect aria-label="Space" className="auth-input !mt-0 !w-auto" value={spaceId} onChange={event => setSpaceId(event.target.value)}>
@@ -76,10 +80,10 @@ export function FilesView({ channelId, spaces }: { channelId?: string; spaces?: 
           className="auth-input !mt-0 !w-48" onChange={event => setText(event.target.value)} />
       </div>
     </div>
-    {error && <p role="alert" className="mb-3 text-sm text-rose-500">{error}</p>}
+    {error && <ViewError title={failed ? "Couldn’t load files" : "Couldn’t load more files"} detail={error} retry={() => void fetchPage(failed ? null : cursor)} />}
 
     {!ready ? <LoadingState label="Loading files" />
-      : !items.length ? <EmptyState icon={<Icon name="folder" size={28} />} title={filtered ? 'No matching files' : 'No files yet'}
+      : failed ? null : !items.length ? <EmptyState icon={<Icon name="folder" size={28} />} title={filtered ? 'No matching files' : 'No files yet'}
         description={filtered ? 'Try clearing the filters to see more files.' : channelId ? 'Files shared in this conversation will appear here.' : 'Files shared in your conversations will appear here.'}>
         {filtered && <UiButton type="button" className="btn-ghost" onClick={() => { setKind('all'); setUploaderId(''); setSpaceId(''); setText(''); }}>Clear filters</UiButton>}
       </EmptyState> : <>

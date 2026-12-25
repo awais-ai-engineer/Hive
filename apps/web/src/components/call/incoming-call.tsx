@@ -3,6 +3,7 @@ import { Button } from '@hive/ui';
 import { useState } from 'react';
 import { calls } from '../../lib/call';
 import { currentUserId } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
 import { respondInvitation, useInvitations } from '../../lib/call-invitations';
 import { requestError } from '../../lib/spaces';
 import { stopRing } from '../../lib/sounds';
@@ -10,9 +11,9 @@ import { Avatar } from '../ui/avatar';
 
 /** Authoritative, recoverable invitation UI. Route changes never own or resolve a call. */
 export function IncomingCall({ titleFor, onAccept }: { titleFor: (channelId: string, caller: string) => string; onAccept?: (channelId: string) => void }) {
-  const rows = useInvitations(); const user = currentUserId();
+  const rows = useInvitations(); const user = currentUserId(); const { focus } = useAuth();
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
-  const incoming = rows.find(row => row.status === 'ringing' && row.from.id !== user && row.recipients.includes(user ?? '') && !row.declined.includes(user ?? '') && row.expiresAt > Date.now());
+  const incoming = !focus ? rows.find(row => row.status === 'ringing' && row.from.id !== user && row.recipients.includes(user ?? '') && !row.declined.includes(user ?? '') && row.expiresAt > Date.now()) : undefined;
   const outgoing = rows.find(row => row.from.id === user && ['ringing', 'accepted', 'connecting'].includes(row.status) && row.expiresAt > Date.now());
   const row = incoming ?? outgoing;
   if (!row) return error ? <p role="alert" className="card fixed bottom-20 right-4 z-[60] max-w-xs p-3 text-sm text-rose-500">{error}<Button type="button" className="btn-ghost" onClick={() => setError('')}>Dismiss</Button></p> : null;

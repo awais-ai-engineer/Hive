@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -8,7 +8,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import get_current_user
-from app.availability.service import active, announce, channel_policy
+from app.availability.service import active, announce, channel_policy, FOCUS_STATUSES
 from app.db.models import AvailabilitySchedule, User
 from app.db.session import get_session
 
@@ -49,6 +49,7 @@ def serialize(item):
 async def mine(user: CurrentUser, session: Session):
     rows = await session.scalars(select(AvailabilitySchedule).where(
         AvailabilitySchedule.user_id == user.id, AvailabilitySchedule.cancelled_at.is_(None),
+        AvailabilitySchedule.status.not_in(FOCUS_STATUSES),
         AvailabilitySchedule.ends_at > datetime.now(UTC)).order_by(AvailabilitySchedule.starts_at))
     return [serialize(item) for item in rows]
 
@@ -127,7 +128,7 @@ async def update_sounds(data: SoundsIn, user: CurrentUser, session: Session):
 @router.put("/me/availability/{schedule_id}")
 async def edit(schedule_id: str, data: ScheduleIn, user: CurrentUser, session: Session):
     item = await session.get(AvailabilitySchedule, schedule_id)
-    if item is None or item.user_id != user.id or item.cancelled_at:
+    if item is None or item.user_id != user.id or item.cancelled_at or item.status in FOCUS_STATUSES:
         raise HTTPException(404, "Schedule not found")
     if data.exceptions:
         ids = set(await session.scalars(select(User.id).where(User.id.in_(data.exceptions))))
@@ -140,6 +141,50 @@ async def edit(schedule_id: str, data: ScheduleIn, user: CurrentUser, session: S
     return serialize(item)
 
 
+class FocusIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    minutes: Literal[15, 25, 30, 60, 90, 120]
+    allow_mentions: bool = False
+
+
+def focus_state(schedules):
+    item = next((item for item in schedules if item.status in FOCUS_STATUSES), None)
+    return None if item is None else {
+        "id": item.id, "ends_at": item.ends_at, "allow_mentions": item.status == "focus_mentions",
+    }
+
+
+@router.post("/me/focus")
+async def start_focus(data: FocusIn, user: CurrentUser, session: Session):
+    await session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": f"availability:{user.id}"})
+    schedules = await active(session, user.id)
+    existing = focus_state(schedules)
+    if existing is not None:
+        return existing
+    now = datetime.now(UTC)
+    item = AvailabilitySchedule(
+        user_id=user.id, status="focus_mentions" if data.allow_mentions else "focus",
+        message="Focusing", starts_at=now, ends_at=now + timedelta(minutes=data.minutes),
+        timezone="UTC", restrictions=[], exceptions=[], suppress_notifications=True,
+    )
+    session.add(item)
+    await session.commit()
+    await announce(user.id)
+    return focus_state([item])
+
+
+@router.delete("/me/focus/{schedule_id}", status_code=204)
+async def end_focus(schedule_id: str, user: CurrentUser, session: Session):
+    await session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": f"availability:{user.id}"})
+    item = await session.get(AvailabilitySchedule, schedule_id)
+    if item is None or item.user_id != user.id or item.status not in FOCUS_STATUSES:
+        raise HTTPException(404, "Focus session not found")
+    if item.cancelled_at is None:
+        item.cancelled_at = datetime.now(UTC)
+        await session.commit()
+        await announce(user.id)
+
+
 @router.get("/me/communication-state")
 async def communication_state(user: CurrentUser, session: Session):
     from app.push.service import in_quiet_hours
@@ -148,4 +193,5 @@ async def communication_state(user: CurrentUser, session: Session):
     quiet = in_quiet_hours(user.quiet_start, user.quiet_end, user.quiet_tz)
     away = bool(user.out_of_office_until and user.out_of_office_until >= datetime.now(UTC).date())
     return {"sounds": SoundsIn.model_validate(user.sound_preferences or {}),
-            "suppress": quiet or away or any(item.suppress_notifications for item in schedules)}
+            "suppress": quiet or away or any(item.suppress_notifications for item in schedules),
+            "focus": focus_state(schedules)}

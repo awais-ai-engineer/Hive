@@ -9,12 +9,13 @@ import { socket } from '../lib/socket';
 import { useChannelMessages, type ChatMessage } from '../lib/use-channel-messages';
 import { JoinPrompt } from './join-prompt';
 import { Composer } from './composer';
-import { MessageItem } from './message-item';
+import { MessageItem, canGroupMessages } from './message-item';
 import { ThreadPanel } from './thread-panel';
 import { SecretNotice } from './secret-notice';
 import { useSecretChat } from '../lib/secret';
 import { requestError } from '../lib/spaces';
 import { EmptyState, LoadingState } from '@hive/ui';
+import styles from './chat-surface.module.css';
 
 type Props = {
   channel: { id: string; name: string };
@@ -238,7 +239,7 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
 
   return <div className="flex min-h-0 min-w-0 flex-1 gap-4">
    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-    {user && !chat.connected && <p role="status" className="mb-2 rounded bg-amber-400/10 px-3 py-2 text-sm text-amber-400">Reconnecting…</p>}
+    {user && !chat.connected && <p role="status" className={styles.connectionStatus}><span aria-hidden className={styles.connectionDot}/>Reconnecting…</p>}
     {(error || chat.error) && <p role="alert" className="mb-2 text-sm text-rose-400">{error || chat.error}</p>}
     <PinnedMessages
       pins={pins}
@@ -266,15 +267,7 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
     currentDate.toDateString() !==
       new Date(previous.created_at).toDateString();
 
-  const grouped =
-    !showDateSeparator &&
-    !!previous &&
-    message.kind !== 'huddle' &&
-    previous.kind !== 'huddle' &&
-    previous.author.id === message.author.id &&
-    !previous.reply_count &&
-    Date.parse(message.created_at) -
-      Date.parse(previous.created_at) < 300000;
+  const grouped = !showDateSeparator && canGroupMessages(previous, message);
 
   return (
     <Fragment key={message.id}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button as UiButton, DropdownMenu, Input as UiInput, Sheet, Tooltip } from '@hive/ui';
+import { Button as UiButton, Checkbox as UiCheckbox, DropdownMenu, Input as UiInput, Sheet, Tooltip } from '@hive/ui';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
@@ -14,6 +14,7 @@ import { OPEN_SEARCH } from '../search/search-palette';
 import { StatusDialog } from '../status-dialog';
 import { SpaceIcon, SpaceTiles } from './space-tiles';
 import { SpaceSwitcher } from './space-switcher';
+import './focus-mode.css';
 
 function useTheme() {
   const [dark, setDark] = useState(false);
@@ -46,11 +47,42 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
   /** Starts a huddle in an available voice channel. */
   onNewHuddle: () => void;
 }) {
-  const { user, logout, updateUser } = useAuth();
+  const { user, logout, updateUser, focus, refreshFocus } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
-  const [focusMode, setFocusMode] = useState(false);
+  const focusMode = !!focus;
+  const [focusDialog, setFocusDialog] = useState(false);
+  const [focusMinutes, setFocusMinutes] = useState(25);
+  const [allowMentions, setAllowMentions] = useState(false);
+  const [focusBusy, setFocusBusy] = useState(false);
+  const [focusError, setFocusError] = useState('');
+  const [remaining, setRemaining] = useState(0);
+  useEffect(() => {
+    if (!focus) return;
+    const tick = () => setRemaining(Math.max(0, Math.ceil((Date.parse(focus.ends_at) - Date.now()) / 1000)));
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [focus]);
+  const timerText = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`;
+  async function startFocus() {
+    if (focusBusy) return;
+    setFocusBusy(true); setFocusError('');
+    try {
+      const next = await apiData<NonNullable<typeof focus>>('/api/me/focus', { method: 'POST', body: JSON.stringify({ minutes: focusMinutes, allow_mentions: allowMentions }) });
+      refreshFocus(next); setFocusDialog(false);
+    } catch (cause) { setFocusError(requestError(cause)); }
+    finally { setFocusBusy(false); }
+  }
+  async function endFocus() {
+    if (!focus || focusBusy) return;
+    setFocusBusy(true); setFocusError('');
+    try { await apiData(`/api/me/focus/${focus.id}`, { method: 'DELETE' }); refreshFocus(null); setFocusDialog(false); }
+    catch (cause) { setFocusError(requestError(cause)); setFocusDialog(true); }
+    finally { setFocusBusy(false); }
+  }
+  const openFocus = () => { setFocusError(''); setFocusDialog(true); };
   const [help, setHelp] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [join, setJoin] = useState(false);
@@ -112,14 +144,14 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
   const navItem = (href: string, icon: IconName, label: string, count = 0) => {
     const view = new URLSearchParams(href.split('?')[1]).get('view');
     const isActive = pathname === href.split('?')[0] && (view ? search.get('view') === view : !['inbox', 'todos', 'directory', 'files'].includes(search.get('view') ?? ''));
-    return <Tooltip key={href} content={label}><Link href={href} aria-current={isActive ? 'page' : undefined} className={`rail-global-link ${isActive ? 'rail-global-active' : ''}`}>
-      <Icon name={icon} size={20} /><span>{label}</span>{count > 0 && <span className="rail-global-badge" aria-label={`${count} unread`}>{count > 99 ? '99+' : count}</span>}
+    return <Tooltip key={href} content={"Home: Your workspace and conversations|DMs: Recent direct messages|Activity: Mentions and updates|Tasks: Your assigned work|Teams: Manage spaces".split('|').find(text => text.startsWith(label + ':')) ?? label}><Link href={href} aria-current={isActive ? 'page' : undefined} className={`rail-global-link ${isActive ? 'rail-global-active' : ''}`}>
+      <Icon name={icon} size={20} /><span>{label}</span>{count > 0 && <span className={`rail-global-badge ${focusMode ? 'focus-unread-dot' : ''}`} aria-label={`${count} unread`}><span>{count > 99 ? '99+' : count}</span></span>}
     </Link></Tooltip>;
   };
   const destinations = [
-    { label: 'All files', onSelect: () => router.push('/home?view=files') },
-    { label: 'Feed', onSelect: () => router.push('/feed') },
-    { label: 'Explore', onSelect: () => router.push('/spaces') },
+    { label: 'All files', icon: <Icon name="folder" />, onSelect: () => router.push('/home?view=files') },
+    { label: 'Feed', icon: <Icon name="activity" />, onSelect: () => router.push('/feed') },
+    { label: 'Explore', icon: <Icon name="compass" />, onSelect: () => router.push('/spaces') },
   ];
   const globalNav = <>
     {navItem('/home', 'home', 'Home')}
@@ -131,24 +163,24 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
       aria-label={switcherOpen ? 'Teams — Hide space switcher' : 'Teams — Show space switcher'} tooltip="Teams · Ctrl Shift S" className="rail-global-link">
       <Icon name="users" size={20} /><span>Teams</span>
     </UiButton>}
-    <DropdownMenu label="More destinations" triggerTooltip="More" trigger={
+    <DropdownMenu label="More destinations" triggerTooltip="More destinations" trigger={
       <UiButton type="button" aria-label="More" className="rail-global-link"><Icon name="more" size={20} /><span>More</span></UiButton>
     } items={[
       ...destinations,
     ]} />
   </>;
   const profileItems = [
-    { label: dark ? 'Use light theme' : 'Use dark theme', onSelect: toggle },
-    { label: 'Set a status', onSelect: () => setStatusDialog(true) },
-    { label: 'Quiet hours', onSelect: () => router.push('/settings?section=notifications') },
-    { label: 'Preferences', onSelect: () => router.push('/settings') },
+    { label: dark ? 'Use light theme' : 'Use dark theme', icon: <Icon name={dark ? 'sun' : 'moon'} />, onSelect: toggle },
+    { label: 'Set a status', icon: <Icon name="smile" />, onSelect: () => setStatusDialog(true) },
+    { label: 'Quiet hours', icon: <Icon name="bellOff" />, onSelect: () => router.push('/settings?section=notifications') },
+    { label: 'Preferences', icon: <Icon name="settings" />, onSelect: () => router.push('/settings') },
     { separator: true, label: '' },
-    { label: 'Sign out', onSelect: () => { void logout().catch(cause => setError(requestError(cause))); } },
+    { label: 'Sign out', icon: <Icon name="logout" />, onSelect: () => { void logout().catch(cause => setError(requestError(cause))); } },
   ];
   const controls = <>
 
-    {user && <DropdownMenu label="Your profile" triggerTooltip={`Your profile: ${status}`} trigger={<UiButton type="button" aria-label={`Your profile and status: ${status}`} className="rail-profile-trigger"><Avatar name={user.username} src={user.avatar_url} size={30} status={status} statusBorder="var(--rail)" /></UiButton>}
-      header={<><strong>{user.username}</strong><span className="ui-menu-subtitle">{status}</span></>} items={profileItems} />}
+    {user && <DropdownMenu label="Your profile" triggerTooltip={`Your profile: ${focusMode ? "Focusing" : status}`} trigger={<UiButton type="button" aria-label={`Your profile and status: ${focusMode ? "Focusing" : status}`} className="rail-profile-trigger"><Avatar name={user.username} src={user.avatar_url} size={30} status={status} statusBorder="var(--rail)" /></UiButton>}
+      header={<><strong>{user.username}</strong><span className="ui-menu-subtitle">{focusMode ? "Focusing" : status}</span></>} items={profileItems} />}
   </>;
   const createMenu = (trigger: ReactNode, label = 'Create') => <DropdownMenu label={`${label} menu`} triggerTooltip={label} trigger={trigger} items={[
     { label: 'New message', onSelect: () => router.push('/home?view=directory') },
@@ -203,8 +235,8 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
         </UiButton>
       </div>
       <div className="workspace-toolbar-actions">
-        <UiButton type="button" className="rail-control" onClick={toggle} aria-label={dark ? 'Use light theme' : 'Use dark theme'}><Icon name={dark ? 'sun' : 'moon'} /></UiButton>
-        <UiButton type="button" className="rail-control" aria-label="Workspace shortcuts" onClick={() => setHelp(true)}><Icon name="help" /></UiButton>
+        {focusMode && <UiButton type="button" className="focus-session-badge" onClick={openFocus} tooltip="Manage your Focus session" aria-label="Manage Focus session"><Icon name="focus" size={16} /><span>Focusing</span><b>{timerText}</b></UiButton>}
+        <UiButton type="button" className="rail-control" aria-label="Workspace shortcuts" tooltip="Workspace shortcuts" onClick={() => setHelp(true)}><Icon name="help" /></UiButton>
       </div>
       <div className="mobile-compose">{createMenu(<UiButton type="button" aria-label="Create" className="rail-control"><Icon name="edit" /></UiButton>)}</div>
     </header>
@@ -222,9 +254,10 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
         <div className="rail-global">{globalNav}</div>
         <div className="rail-personal">
           <UiButton type="button" className="rail-global-link" aria-pressed={focusMode} aria-label="Focus mode"
-            tooltip={focusMode ? 'Show conversations' : 'Hide conversations'} onClick={() => setFocusMode(value => !value)}>
+            tooltip={focusMode ? 'Manage your Focus session' : 'Start a timed Focus session'} onClick={openFocus}>
             <Icon name="focus" size={20} /><span>Focus</span>
           </UiButton>
+          <UiButton type="button" className="rail-global-link rail-theme-control" onClick={toggle} aria-label={dark ? 'Use light theme' : 'Use dark theme'} tooltip={dark ? 'Switch to light theme' : 'Switch to dark theme'}><Icon name={dark ? 'sun' : 'moon'} size={20}/><span>Theme</span></UiButton>
           {controls}
         </div>
         {error && <p role="alert" className="px-2 text-xs text-rail-muted">{error}</p>}
@@ -233,10 +266,23 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
     {children}
     </div>
     <nav aria-label="Global navigation" className="rail-mobile-tabs">
-      {navItem('/home', 'home', 'Home')}{navItem('/home?view=directory&dir=recent', 'message', 'DMs')}{navItem('/home?view=inbox', 'bell', 'Activity')}{navItem('/home?view=todos', 'checkSquare', 'Tasks')}
+      {navItem('/home', 'home', 'Home')}{navItem('/home?view=directory&dir=recent', 'message', 'DMs')}{navItem('/home?view=inbox', 'bell', 'Activity', unread)}{navItem('/home?view=todos', 'checkSquare', 'Tasks')}
       <DropdownMenu label="More destinations" trigger={<UiButton type="button" aria-label="More" className="rail-global-link"><Icon name="more" size={20} /><span>More</span></UiButton>}
-        items={[...destinations, { label: 'Teams', onSelect: () => setSheet(true) }]} />
+        items={[...destinations, { label: 'Teams', onSelect: () => setSheet(true) }, { label: focusMode ? 'Manage Focus session' : 'Start Focus session', icon: <Icon name="focus" />, onSelect: openFocus }]} />
     </nav>
+    {focusMode && <UiButton type="button" className="focus-mobile-session" onClick={openFocus} aria-label="Manage Focus session"><Icon name="focus" size={16}/> Focus · {timerText}</UiButton>}
+    <Sheet open={focusDialog} onOpenChange={setFocusDialog} title={focusMode ? 'Focus session' : 'Start a Focus session'} description={focusMode ? 'Messages and unread activity are still saved. Your regular preferences resume after Focus.' : 'Make room for concentrated work. Optional sounds and notifications pause; your messages keep arriving.'} center>
+      {focusMode ? <div className="focus-session-form">
+        <div className="focus-session-time" aria-label="Time remaining"><Icon name="focus" size={24}/><span>{timerText}</span></div>
+        <p className="text-sm text-muted">Your focus status is visible to others. {focus?.allow_mentions ? 'Direct mention notifications are allowed when your other preferences permit.' : 'Notifications are paused.'}</p>
+        <UiButton type="button" className="auth-button min-h-11" disabled={focusBusy} onClick={() => void endFocus()}>{focusBusy ? 'Ending…' : 'End Focus'}</UiButton>
+      </div> : <div className="focus-session-form">
+        <fieldset><legend className="text-sm font-semibold">Session duration</legend><div className="focus-duration-options">{[15, 25, 30, 60, 90, 120].map(minutes => <UiButton key={minutes} type="button" className="focus-duration-option" aria-pressed={focusMinutes === minutes} onClick={() => setFocusMinutes(minutes)}>{minutes} min</UiButton>)}</div></fieldset>
+        <label className="focus-exception"><UiCheckbox checked={allowMentions} onChange={event => setAllowMentions(event.target.checked)} /><span><strong>Allow direct mentions</strong><small>Keep mention notifications you normally receive. Other quiet hours and muted conversations still apply.</small></span></label>
+        <UiButton type="button" className="auth-button min-h-11" disabled={focusBusy} onClick={() => void startFocus()}>{focusBusy ? 'Starting…' : 'Start Focus'}</UiButton>
+      </div>}
+      {focusError && <p role="alert" className="mt-2 text-sm text-rose-500">{focusError}</p>}
+    </Sheet>
     <Sheet open={help} onOpenChange={setHelp} title="Workspace shortcuts" description="Keyboard shortcuts for navigating Hive." center>
       <div className="grid grid-cols-2 gap-4 py-4"><span>Search</span><kbd>Ctrl / ⌘ K</kbd><span>Switch teams</span><kbd>Ctrl / ⌘ 1–9</kbd><span>Close panel</span><kbd>Esc</kbd></div>
     </Sheet>

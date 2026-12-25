@@ -1,0 +1,9 @@
+.sendGroup { margin-inline-start: auto; display: flex; flex: 0 0 auto; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 11px; }
+.scheduleButton { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 8px; color: var(--brand); transition: background-color 150ms ease, color 150ms ease; }
+.scheduleButton:hover, .scheduleButton[aria-expanded=true] { background: var(--brand-soft); }
+.scheduleButton:disabled { color: var(--muted); opacity: .55; }
+.schedulePanel { left: auto; right: 8px; width: min(20rem, calc(100% - 16px)); max-height: min(28rem, 65vh); overflow: auto; }
+@media (prefers-reduced-motion: reduce) { .scheduleButton { transition: none; } }
+@media (pointer: coarse), (width < 760px) {
+  .scheduleButton { width: 44px; height: 44px; }
+}

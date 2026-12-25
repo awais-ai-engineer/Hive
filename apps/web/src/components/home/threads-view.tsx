@@ -1,5 +1,7 @@
 'use client';
 
+import { ViewError } from '../ui/secondary-view';
+
 import { Button as UiButton, EmptyState, LoadingState } from '@hive/ui';
 
 import { useCallback, useEffect, useState } from 'react';
@@ -20,22 +22,24 @@ export function ThreadsView({ version, userId, onOpen }: Props) {
   const [more, setMore] = useState(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(async (before?: string) => {
+    setFailed(false); setError('');
     try {
       const page = await apiData<{ items: ThreadItem[]; has_more: boolean }>(
         `/api/me/threads${before ? `?before=${before}` : ''}`);
       setItems(current => before ? [...current, ...page.items] : page.items);
       setMore(page.has_more); setError('');
-    } catch (cause) { setError(requestError(cause)); }
+    } catch (cause) { setError(requestError(cause)); if (!before) setFailed(true); }
     finally { setReady(true); }
   }, []);
   useEffect(() => { void load(); }, [load, version]);
 
   if (!ready) return <LoadingState label="Loading threads" />;
   return <div>
-    {error && <p role="alert" className="mb-2 text-sm text-rose-400">{error}</p>}
-    {!items.length && <EmptyState title="No threads yet" description="Reply to any message to start a thread. Replies will stay together here." />}
+    {error && <ViewError title={failed ? "Couldn’t load threads" : "Couldn’t complete the request"} detail={error} retry={failed ? () => void load() : undefined} />}
+    {!items.length && !failed && <EmptyState title="No threads yet" description="Reply to any message to start a thread. Replies will stay together here." />}
     <ul className="space-y-4">{items.map(item => {
       const fresh = item.unread_replies > 0;
       return <li key={item.parent.id}>
@@ -52,7 +56,7 @@ export function ThreadsView({ version, userId, onOpen }: Props) {
             {item.latest_replies.map(message => <MessageItem key={message.id} message={message} grouped={false} userId={userId}
               canWrite={false} canModerate={false} onRetry={() => {}} onError={() => {}} />)}
           </div>
-          <UiButton type="button" onClick={() => onOpen(item)} className="mt-2 text-sm font-semibold text-amber-400">
+          <UiButton type="button" onClick={() => onOpen(item)} className="btn-ghost mt-2 text-sm font-semibold text-brand">
             Open thread · {item.reply_count} {item.reply_count === 1 ? 'reply' : 'replies'}
           </UiButton>
         </article>

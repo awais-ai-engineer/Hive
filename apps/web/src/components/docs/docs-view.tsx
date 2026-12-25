@@ -1,8 +1,10 @@
 'use client';
 
+import { ViewError } from '../ui/secondary-view';
+
 import { Button as UiButton, EmptyState, LoadingState } from '@hive/ui';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { docsApi, timeAgo, type DocSummary, type DocUpdate } from '../../lib/docs';
 import { socket } from '../../lib/socket';
 import { requestError } from '../../lib/spaces';
@@ -15,12 +17,16 @@ export function DocsView({ channelId, slug, userId, canWrite, docId, onOpen }: {
 }) {
   const [docs, setDocs] = useState<DocSummary[] | null>(null);
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const version = useRef(0);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
-    docsApi.list(channelId).then(list => { setDocs(list); setError(''); }).catch(cause => setError(requestError(cause)));
+    const request = ++version.current;
+    setLoadError('');
+    docsApi.list(channelId).then(list => { if (request === version.current) setDocs(list); }).catch(cause => { if (request === version.current) setLoadError(requestError(cause)); });
   }, [channelId]);
-  useEffect(() => { setDocs(null); load(); }, [load]);
+  useEffect(() => { setDocs(null); load(); return () => { version.current++; }; }, [load]);
   useEffect(() => {
     const onUpdate = (data: DocUpdate) => { if (data.channelId === channelId) load(); };
     socket.on('doc:updated', onUpdate).on('connect', load);
@@ -46,9 +52,10 @@ export function DocsView({ channelId, slug, userId, canWrite, docId, onOpen }: {
         <p className="text-sm text-white/60">Docs keep notes, plans and checklists next to the chat.</p>
         {docs && docs.length > 0 && newButton}
       </div>
-      {error && <p role="alert" className="mb-3 text-sm text-rose-500">{error}</p>}
-      {docs === null && !error && <LoadingState label="Loading docs" />}
-      {docs?.length === 0 && <EmptyState icon={<Icon name="file" size={24} />} title="No docs yet"
+      {error && <ViewError title="Couldn’t create document" detail={error} />}
+      {loadError && <ViewError title="Couldn’t load documents" detail={loadError} retry={load} />}
+      {docs === null && !loadError && <LoadingState label="Loading docs" />}
+      {docs?.length === 0 && !loadError && <EmptyState icon={<Icon name="file" size={24} />} title="No docs yet"
         description={`Docs keep notes, plans and checklists next to the chat.${canWrite ? ' Start one for this conversation.' : ' Someone with posting access can start one.'}`}>
         {newButton}
       </EmptyState>}

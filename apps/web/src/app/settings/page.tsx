@@ -1,11 +1,14 @@
 'use client';
 
+import { ViewError } from '../../components/ui/secondary-view';
+import { Icon, type IconName } from '../../components/ui/icons';
+
 import { FileDropzone as UiFileDropzone, Button as UiButton, Input as UiInput, Textarea as UiTextarea, Radio as UiRadio, Select as UiSelect, LoadingState, EmptyState } from '@hive/ui';
 
 import { CommunicationSettings } from '../../components/communication-settings';
 import { LanguagePicker } from '../../components/language-picker';
 import Link from 'next/link';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Avatar } from '../../components/ui/avatar';
 import { InterestsSettings } from '../../components/communities/interests-settings';
 import { StatusDialog } from '../../components/status-dialog';
@@ -20,6 +23,7 @@ import { useAiStatus } from '../../lib/ai';
 import { DevicesCard, PushCard } from '../../components/settings-extras';
 
 type Section = 'communication' | 'profile' | 'notifications' | 'privacy' | 'blocked' | 'interests';
+const sectionIcons: Record<Section, IconName> = { communication: 'volume', profile: 'user', notifications: 'bell', privacy: 'lock', blocked: 'users', interests: 'sparkles' };
 const sections: [Section, string][] = [['communication', 'Sounds & availability'], ['profile', 'Profile'], ['notifications', 'Notifications'], ['privacy', 'Privacy'], ['blocked', 'Blocked people'], ['interests', 'Interests']];
 
 function Saved({ show }: { show: boolean }) {
@@ -208,9 +212,11 @@ function TranslateCard({ user, updateUser }: { user: User; updateUser: (user: Us
 function NotificationsCard() {
   const [prefs, setPrefs] = useState<Record<string, boolean> | null>(null);
   const [error, setError] = useState('');
-  useEffect(() => {
+  const load = useCallback(() => {
+    setError('');
     apiData<{ preferences: Record<string, boolean> }>('/api/notifications/preferences').then(result => setPrefs(result.preferences)).catch(cause => setError(requestError(cause)));
   }, []);
+  useEffect(() => { load(); }, [load]);
   async function toggle(type: NotificationType) {
     if (!prefs) return;
     const next = !prefs[type];
@@ -224,7 +230,7 @@ function NotificationsCard() {
   return <section className="card p-5 sm:p-6">
     <h2 className="text-lg font-bold">Notifications</h2>
     <p className="mt-1 text-sm text-white/60">Choose what lands in your inbox. Muted spaces and quiet conversations still only let mentions through.</p>
-    {error && <p role="alert" className="mt-2 text-sm text-rose-500">{error}</p>}
+    {error && <ViewError detail={error} retry={!prefs ? load : undefined} />}
     {!prefs ? !error && <LoadingState layout="inline" label="Loading notification settings" />
       : <ul className="mt-3 divide-y divide-white/10">{notificationTypes.map(type => <li key={type} className="flex items-start justify-between gap-4 py-3">
         <div><p id={`pref-${type}`} className="font-medium">{TYPE_LABELS[type].title}</p><p className="text-sm text-white/60">{TYPE_LABELS[type].hint}</p></div>
@@ -240,7 +246,11 @@ type Blocked = { id: string; username: string; avatar_url: string | null };
 function BlockedCard() {
   const [list, setList] = useState<Blocked[] | null>(null);
   const [error, setError] = useState('');
-  useEffect(() => { apiData<Blocked[]>('/api/me/blocks').then(setList).catch(cause => setError(requestError(cause))); }, []);
+  const load = useCallback(() => {
+    setError('');
+    apiData<Blocked[]>('/api/me/blocks').then(setList).catch(cause => setError(requestError(cause)));
+  }, []);
+  useEffect(() => { load(); }, [load]);
   async function unblock(person: Blocked) {
     setError('');
     try {
@@ -251,7 +261,7 @@ function BlockedCard() {
   }
   return <section className="card p-5 sm:p-6">
     <h2 className="text-lg font-bold">Blocked people</h2>
-    {error && <p role="alert" className="mt-2 text-sm text-rose-500">{error}</p>}
+    {error && <ViewError detail={error} retry={list === null ? load : undefined} />}
     {list === null ? !error && <LoadingState layout="inline" label="Loading blocked people" />
       : list.length === 0 ? <EmptyState layout="compact" title="No blocked people" description="People you block will appear here." />
       : <ul className="mt-3 divide-y divide-white/10">{list.map(person => <li key={person.id} className="flex items-center gap-3 py-3">
@@ -269,12 +279,12 @@ export default function SettingsPage() {
   if (loading) return <LoadingState label="Loading settings" />;
   if (!user) return <main className="p-16 text-center"><Link className="font-semibold text-brand hover:underline" href="/login?next=/settings">Log in to see your settings</Link></main>;
   return <main className="mx-auto max-w-4xl px-4 py-8">
-    <h1 className="mb-6 text-3xl font-extrabold tracking-tight">Settings</h1>
+    <header className="mb-6 flex items-center gap-3 border-b border-[var(--border)] pb-5"><span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-brand"><Icon name="settings" size={23} /></span><div><h1 className="text-2xl font-bold tracking-tight">Settings</h1><p className="mt-1 text-sm text-white/60">Make Hive work the way you do.</p></div></header>
     <div className="grid gap-6 md:grid-cols-[200px_1fr]">
-      <nav aria-label="Settings sections" className="flex gap-1 overflow-x-auto md:flex-col">
+      <nav aria-label="Settings sections" className="flex self-start gap-1 overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-2 md:flex-col">
         {sections.map(([id, label]) => <UiButton key={id} type="button" aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}
-          className={`shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-left justify-start text-sm font-medium transition ${section === id ? 'bg-brand-soft text-brand' : 'text-white/65 hover:bg-[var(--surface-2)] hover:text-white'}`}>{label}</UiButton>)}
-        <Link href="/communities/manage" className="shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-sm text-brand">Manage communities</Link>
+          className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-3 py-2 text-left justify-start text-sm font-medium transition ${section === id ? 'border-[var(--border)] bg-[var(--surface)] text-[var(--brand-soft-fg)] shadow-sm' : 'border-transparent text-white/65 hover:bg-[var(--surface)] hover:text-white'}`}><Icon name={sectionIcons[id]} size={16} />{label}</UiButton>)}
+        <Link href="/communities/manage" className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm text-brand hover:bg-[var(--surface)]"><Icon name="directory" size={16} />Manage communities</Link>
       </nav>
       <div className="min-w-0">
         {section === 'communication' && <CommunicationSettings />}

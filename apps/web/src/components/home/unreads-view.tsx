@@ -70,6 +70,8 @@ export function UnreadsView({ items, ready, userId, onOpen, onMarkRead }: Props)
 
   const byChannel = new Map(items.map(item => [item.channel.id, item]));
   const shared = { userId, onOpen, onMarkRead };
+  const ratedIds = new Set((ratings ?? []).filter(rating => GROUPS.some(group => group.level === rating.level)).map(rating => rating.channelId));
+  const unrated = items.filter(item => !ratedIds.has(item.channel.id));
   return <div>
     {ai && <div className="mb-4 flex flex-wrap items-start gap-x-4 gap-y-2">
       <CatchUp />
@@ -86,6 +88,7 @@ export function UnreadsView({ items, ready, userId, onOpen, onMarkRead }: Props)
         <ul className="space-y-4">{rated.map(rating => <Card key={rating.channelId} {...shared} item={byChannel.get(rating.channelId)!} reason={rating.reason} />)}</ul>
       </section>;
     }) : <ul className="space-y-4">{items.map(item => <Card key={item.channel.id} {...shared} item={item} />)}</ul>}
+    {sorted && ratings && !busy && unrated.length > 0 && <section className="mb-5" aria-label="Other unread conversations"><h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-white/55">Other unread conversations</h3><ul className="space-y-4">{unrated.map(item => <Card key={item.channel.id} {...shared} item={item} />)}</ul></section>}
     {sorted && ratings && <p className="mt-2 text-xs text-white/40">Sorted by AI from your unread messages. It can make mistakes.</p>}
   </div>;
 }

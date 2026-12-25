@@ -4,7 +4,7 @@ import { Tooltip as UiTooltip } from '@hive/ui';
 
 import { Button as UiButton } from '@hive/ui';
 
-import { conversationAudible, playSound, type SoundEvent } from '../lib/sounds';
+import { conversationAudible, playFocusMention, playSound, type SoundEvent } from '../lib/sounds';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -19,7 +19,7 @@ import { useNotificationCount } from '../lib/notifications';
 import { OPEN_SEARCH } from './search/search-palette';
 
 export default function Nav() {
-  const { user, loading, logout } = useAuth();
+  const { user, focus, loading, logout } = useAuth();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -48,7 +48,9 @@ export default function Nav() {
       if (data.sound === false || data.actor?.id === user.id || !conversationAudible(data.channelId)) return;
       const mapping: Record<string, SoundEvent> = { dm: 'incoming', mention: 'mention', reply: 'reply', post_comment: 'reply', invite_accepted: 'invite_accepted' };
       const event = mapping[data.type];
-      if (event) playSound(event, undefined, data.messageId ? `message:${data.messageId}` : `notification:${data.id}`);
+      const soundId = data.messageId ? `message:${data.messageId}` : `notification:${data.id}`;
+      if (event === 'mention' && focus?.allow_mentions && data.sound === true) playFocusMention(soundId);
+      else if (event) playSound(event, undefined, soundId);
     };
     const reminderSound = (data: { id: string }) => playSound('deadline', undefined, `reminder:${data.id}`);
     const scheduledFailed = (data: { id: string }) => playSound('message_failed', undefined, `scheduled-failed:${data.id}`);
@@ -66,7 +68,7 @@ export default function Nav() {
       socket.off('dm:activity', refresh).off('space:activity', refresh).off('spaces:updated', refresh).off('read:updated', refresh).off('connect', refresh);
       window.removeEventListener(DMS_CHANGED, refresh);
     };
-  }, [user, pathname]);
+  }, [user, pathname, focus?.allow_mentions]);
 
   useEffect(() => { setMenu(false); }, [pathname]);
   useEffect(() => {

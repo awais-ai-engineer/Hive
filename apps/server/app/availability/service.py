@@ -16,12 +16,25 @@ async def active(session, user_id, now=None):
     ).order_by(AvailabilitySchedule.starts_at.desc(), AvailabilitySchedule.id.desc())))
 
 
+FOCUS_STATUSES = {"focus", "focus_mentions"}
+
+
+def suppress_notification(schedules, *, mention=False):
+    return any(item.suppress_notifications and not (
+        mention and item.status == "focus_mentions"
+    ) for item in schedules)
+
+
 async def policy(session, recipient_id, sender_id):
     schedules = await active(session, recipient_id)
     applicable = [item for item in schedules if sender_id not in item.exceptions]
     blocked = sorted({kind for item in applicable for kind in item.restrictions})
-    return {"userId": recipient_id, "status": schedules[0].status if schedules else "available",
-            "message": schedules[0].message if schedules else None,
+    visible = next((item for item in applicable if item.restrictions), None) if blocked else None
+    if visible is None:
+        visible = next((item for item in schedules if item.status in FOCUS_STATUSES), schedules[0] if schedules else None)
+    visible_status = "focus" if visible and visible.status in FOCUS_STATUSES else visible.status if visible else "available"
+    return {"userId": recipient_id, "status": visible_status,
+            "message": visible.message if visible else None,
             "until": max((item.ends_at for item in applicable), default=None),
             "blocked": blocked, "suppressNotifications": any(item.suppress_notifications for item in schedules)}
 
@@ -63,12 +76,13 @@ async def decorate_status(session, people):
     ).order_by(AvailabilitySchedule.starts_at.desc(), AvailabilitySchedule.id.desc()))
     latest = {}
     for item in rows:
-        latest.setdefault(item.user_id, item)
+        if item.user_id not in latest or (item.status in FOCUS_STATUSES and latest[item.user_id].status not in FOCUS_STATUSES):
+            latest[item.user_id] = item
     symbols = {"available": "🟢", "busy": "🟠", "in_a_meeting": "📅", "out_of_office": "🌴",
-               "do_not_disturb": "⛔", "on_leave": "🌴", "custom": "💬"}
+               "do_not_disturb": "⛔", "on_leave": "🌴", "custom": "💬", "focus": "🎯", "focus_mentions": "🎯"}
     for person in people:
         item = latest.get(person.id)
         if item:
             person.status_text = item.message or item.status.replace("_", " ").title()
-            person.status_emoji = symbols[item.status]
+            person.status_emoji = symbols.get(item.status, "💬")
             person.status_expires_at = item.ends_at

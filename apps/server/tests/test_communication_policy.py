@@ -144,3 +144,46 @@ async def test_expiration_restores_profile_and_media_kind_cannot_bypass_voice_po
         await session.commit()
     assert (await client.get(f'/api/channels/{dm}/availability', headers=ah)).json()[0]['blocked'] == []
     assert (await client.get('/api/users/bob', headers=ah)).json()['status_text'] is None
+
+
+async def test_focus_is_durable_and_does_not_replace_availability_or_sound_preferences(client, setup_chat):
+    from sqlalchemy import update
+    from app.db.models import AvailabilitySchedule
+    from app.availability.service import active, suppress_notification
+    alice, bob, _, ah, bh, _, _, _ = setup_chat
+    dm = (await client.post('/api/dms', headers=ah, json={'usernames': ['bob']})).json()['id']
+    initial_sounds = (await client.get('/api/me/sounds', headers=bh)).json()
+    await client.patch('/api/me', headers=bh, json={'status_text': 'Building a prototype', 'status_emoji': '🧪'})
+    item = (await client.post('/api/me/focus', headers=bh, json={'minutes': 25, 'allow_mentions': True})).json()
+    assert item['allow_mentions']
+    retry = (await client.post('/api/me/focus', headers=bh, json={'minutes': 15})).json()
+    assert retry == item
+    state = (await client.get('/api/me/communication-state', headers=bh)).json()
+    assert state['focus'] == item
+    assert state['suppress'] is True
+    assert state['sounds'] == initial_sounds
+    assert (await client.get(f'/api/channels/{dm}/availability', headers=ah)).json()[0]['blocked'] == []
+    assert (await client.get('/api/users/bob', headers=ah)).json()['status_text'] == 'Focusing'
+    async with SessionLocal() as session:
+        schedules = await active(session, bob['user']['id'])
+        assert suppress_notification(schedules)
+        assert not suppress_notification(schedules, mention=True)
+    assert (await client.delete(f"/api/me/focus/{item['id']}", headers=ah)).status_code == 404
+    assert (await client.delete(f"/api/me/focus/{item['id']}", headers=bh)).status_code == 204
+    assert (await client.get('/api/users/bob', headers=ah)).json()['status_text'] == 'Building a prototype'
+    assert not (await client.get('/api/me/communication-state', headers=bh)).json()['suppress']
+    item = (await client.post('/api/me/focus', headers=bh, json={'minutes': 25, 'allow_mentions': True})).json()
+    assert (await client.post('/api/me/availability', headers=bh, json=schedule(restrictions=['voice']))).status_code == 201
+    async with SessionLocal() as session:
+        assert suppress_notification(await active(session, bob['user']['id']), mention=True)
+    assert (await client.delete(f"/api/me/focus/{item['id']}", headers=bh)).status_code == 204
+    state = (await client.get('/api/me/communication-state', headers=bh)).json()
+    assert state['focus'] is None and state['suppress'] is True
+    assert (await client.get('/api/users/bob', headers=ah)).json()['status_text'] == 'In A Meeting'
+    second = (await client.post('/api/me/focus', headers=bh, json={'minutes': 15})).json()
+    async with SessionLocal() as session:
+        await session.execute(update(AvailabilitySchedule).where(AvailabilitySchedule.id == second['id']).values(
+            starts_at=datetime.now(UTC)-timedelta(hours=2), ends_at=datetime.now(UTC)-timedelta(hours=1)))
+        await session.commit()
+    state = (await client.get('/api/me/communication-state', headers=bh)).json()
+    assert state['focus'] is None and state['sounds'] == initial_sounds and state['suppress'] is True

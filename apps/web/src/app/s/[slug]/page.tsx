@@ -2,7 +2,7 @@
 
 import { Button as UiButton, confirmAction as UiConfirm, LoadingState } from '@hive/ui';
 
-import { Avatar, colourFor } from '../../../components/ui/avatar';
+import { Avatar } from '../../../components/ui/avatar';
 import { Icon, type IconName } from '../../../components/ui/icons';
 import { CommunityGames } from '../../../components/communities/community-side';
 import Link from 'next/link';
@@ -111,8 +111,7 @@ export default function SpacePage() {
   return <main className="mx-auto grid max-w-7xl gap-6 px-4 py-6 md:grid-cols-[250px_1fr] xl:grid-cols-[250px_1fr_300px]">
     <aside className="on-sidebar flex flex-col gap-4 rounded-2xl border border-[var(--border)] bg-[var(--sidebar)] p-4 md:sticky md:top-20 md:max-h-[calc(100dvh-6rem)] md:overflow-y-auto">
       <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-bold" style={{ background: space ? colourFor(space.slug) : 'var(--surface-2)', color: '#fff' }}>
-          {space?.name.split(/\s+/).slice(0, 2).map(word => word[0]?.toUpperCase()).join('') ?? '?'}</span>
+        <Avatar name={space?.name ?? 'Space'} seed={space?.id ?? slug} src={space?.iconUrl} size={44} square />
         <div className="min-w-0">
           <h1 className="truncate text-lg font-bold">{space?.name ?? (error === 'Space not found' ? 'Space not found' : 'Space')}</h1>
           {space && <p className="flex items-center gap-1 text-xs text-white/55"><SpaceKind space={space} />{spaceKindLabel(space)} · {space.member_count} members · {online.length} online</p>}
