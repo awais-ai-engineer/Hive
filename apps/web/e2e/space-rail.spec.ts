@@ -150,7 +150,7 @@ test('zero spaces still has useful empty-state actions', async ({ page }) => {
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Add a space', exact: true })).toBeVisible();
 });
 
-async function connectedWorkspace(page: Page) {
+async function connectedWorkspace(page: Page, withRecap = false) {
   const events: string[] = [];
   await mockApi(page, undefined, true);
   // Simulate the connected workspace for screenshots without a live server.
@@ -183,7 +183,13 @@ async function connectedWorkspace(page: Page) {
   await page.route('**/api/messages/msg-00/thread**', route => route.fulfill({ json: {
     parent: messages[0], items: [{ ...messages[1], id: 'reply-01', parent_id: 'msg-00', body: 'Ready for review.' }], has_more: false,
   } }));
-  await page.route('**/api/channels/studio-channel/messages',r=>r.fulfill({json:{items:messages,has_more:false}}));
+  const recap = { ...messages[1], kind: 'huddle', body: 'A huddle happened.', huddle: {
+    sessionId: 'completed', startedAt: '2026-12-25T03:30:00Z', endedAt: '2026-12-25T04:01:00Z',
+    sharedNotes: { state: 'ready', partial: true, points: ['The team reviewed launch readiness.'],
+      decisions: ['Launch on Tuesday'], actions: ['Maya will send the checklist.'] },
+  } };
+  if (withRecap) await page.route('**/api/ai/status', r => r.fulfill({ json: { enabled: true, languages: [] } }));
+  await page.route('**/api/channels/studio-channel/messages',r=>r.fulfill({json:{items:withRecap ? [messages[0], recap] : messages,has_more:false}}));
   await page.route('**/api/channels/studio-channel/draft**',r=>r.fulfill({json:null}));
   await page.route('**/api/channels/studio-channel/messages/visibility**',r=>r.fulfill({json:{hiddenIds:[]}}));
   await page.goto('/home?s=studio&c=studio-channel');
@@ -191,6 +197,25 @@ async function connectedWorkspace(page: Page) {
   await expect(page.getByText('Reconnecting…')).toBeHidden();
   return events;
 }
+
+test('channel members see a shared AI recap without generating it themselves', async ({ page }) => {
+  await connectedWorkspace(page, true);
+  const recap = page.getByRole('region', { name: 'AI meeting notes' });
+  await expect(recap.getByText('Launch on Tuesday')).toBeVisible();
+  await expect(recap.getByText('Maya will send the checklist.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Generate AI meeting notes' })).toHaveCount(0);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await recap.scrollIntoViewIfNeeded();
+    await page.screenshot({ animations: 'disabled', style: 'nextjs-portal {display:none}', path: `../../output/playwright/ai-recap-${width}.png` });
+  }
+  await page.getByRole('button', { name: 'Start a huddle', exact: true }).click();
+  const consent = page.getByRole('button', { name: 'AI meeting notes', exact: true });
+  await expect(consent).toHaveAttribute('aria-pressed', 'false');
+  await consent.click();
+  await expect(page.getByText(/Transcribe my mic for participants/)).toBeVisible();
+  await page.keyboard.press('Escape');
+});
 
 test('Huddle preview stays private until Join on desktop and mobile', async ({ page }) => {
   await page.addInitScript(() => {
@@ -223,13 +248,12 @@ test('Huddle preview stays private until Join on desktop and mobile', async ({ p
   await page.screenshot({ animations: 'disabled', path: '../../output/playwright/approved-huddle-active.png' });
   const notes = page.getByRole('button', { name: 'Meeting notes', exact: true });
   await notes.click();
-  const editor = page.getByRole('textbox', { name: 'Meeting notes' });
-  await editor.fill('Review the launch plan');
+  await expect(page.getByRole('dialog', { name: 'AI meeting notes' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Meeting notes' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await notes.click();
-  await expect(editor).toHaveValue('Review the launch plan');
-  await page.screenshot({ animations: 'disabled', path: '../../output/playwright/approved-huddle-notes.png' });
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Include my speech' })).toBeDisabled();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
 });
 
 test('toolbar spans the shell and search remains available on mobile without duplicated controls', async ({ page }) => {

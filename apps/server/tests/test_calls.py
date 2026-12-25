@@ -408,3 +408,31 @@ async def test_huddle_notes_become_a_doc_for_the_channel(client, setup_chat, liv
     texts = [block["text"] for block in full["body"]]
     assert "alice: Launch moves to Tuesday" in texts and "bob: I will update the release notes" in texts
     assert sum("Launch moves" in text for text in texts) == 1  # interim captions are not saved
+
+
+async def test_shared_ai_recap_live_delivery(client, setup_chat, live_server, monkeypatch):
+    from app.ai import factory
+    from app.ai.fake import FakeProvider
+    from app.calls.recap import publish_next
+
+    ai = FakeProvider(["## Key points\n- Launch is Tuesday [1]"])
+    monkeypatch.setattr(factory, "get_provider", lambda: ai)
+    alice, bob, _, _, _, _, _, channel = setup_chat
+    async with connected(live_server, alice) as (a, aq), connected(live_server, bob) as (b, _):
+        await call(a, "channel:join", {"channelId": channel})
+        joined = await call(a, "call:join", {"channelId": channel})
+        assert (await call(b, "call:join", {"channelId": channel}))["ok"]
+        opt_in = {"channelId": channel, "captions": True, "shareNotes": True}
+        assert not (await call(a, "call:state", {**opt_in, "notesSessionId": "stale"}))["ok"]
+        assert (await call(a, "call:state", {**opt_in, "notesSessionId": joined["sessionId"]}))["ok"]
+        assert (await call(a, "call:caption", {"channelId": channel, "segmentId": "ai-segment",
+                                              "text": "Launch on Tuesday", "final": True}))["ok"]
+        await call(a, "call:leave", {"channelId": channel})
+        assert not await publish_next()
+        await call(b, "call:leave", {"channelId": channel})
+        posted = await event(aq["message:new"])
+        assert posted["huddle"]["sharedNotes"]["state"] == "pending"
+        assert await publish_next()
+        updated = await event(aq["message:updated"])
+        assert updated["id"] == posted["id"]
+        assert updated["huddle"]["sharedNotes"]["points"] == ["Launch is Tuesday"]

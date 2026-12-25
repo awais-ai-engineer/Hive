@@ -235,7 +235,7 @@ async function hideMessage(requireConfirmation = true) {
         </span>
         <UiTooltip content={new Date(message.created_at).toLocaleString()}><time dateTime={message.created_at} className={styles.huddleTime}>{time}</time></UiTooltip>
       </div>
-      {!message.id.startsWith('pending:') && <HuddleNotes messageId={message.id} channelId={message.channel_id} sessionId={message.huddle?.sessionId} userId={userId} />}
+      {!message.id.startsWith('pending:') && <HuddleNotes sharedNotes={message.huddle?.sharedNotes} messageId={message.id} channelId={message.channel_id} sessionId={message.huddle?.sessionId} userId={userId} />}
     </div>;
   }
 return <><ContextMenu label="Message actions" items={actions} disabled={!live}><article data-message-id={message.id} className={`${styles.row} group ${mentioned?styles.mentioned:''} ${grouped ? styles.grouped : styles.newGroup}`}>    <div className="w-9 shrink-0">

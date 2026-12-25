@@ -679,11 +679,17 @@ async def call_signal(sid, data, session, user):
 
 @chat_event("call:state", StateIn)
 async def call_state(sid, data, session, user):
-    if sid not in await calls.participants(data.channelId):
+    participant = (await calls.participants(data.channelId)).get(sid)
+    if not participant:
         raise HTTPException(403, "You are not in this call")
+    if data.shareNotes:
+        from app.ai.service import require_enabled
+        require_enabled()
+        if not data.captions or not data.notesSessionId or data.notesSessionId != participant.get("sessionId"):
+            raise HTTPException(409, "Confirm sharing in the current Huddle")
     if data.captions is not None:
         await calls.caption_consent(data.channelId, sid, user.id, data.captions)
-    changes = data.model_dump(exclude_none=True, exclude={"channelId", "shareNotes"})
+    changes = data.model_dump(exclude_none=True, exclude={"channelId", "shareNotes", "notesSessionId"})
     entry = await calls.update_state(data.channelId, sid, changes)
     if entry is None:
         raise HTTPException(403, "You are not in this call")
@@ -693,7 +699,7 @@ async def call_state(sid, data, session, user):
         member = await session.get(HuddleMember, (entry['sessionId'], user.id))
         if member:
             member.consented = member.consented or data.captions
-            if data.captions and data.shareNotes:
+            if data.captions and data.shareNotes and entry['sessionId'] == data.notesSessionId:
                 member.share_notes = True
             if not data.captions and member.capture_state not in ('stopped', 'inactive'):
                 member.capture_state = 'stopped'
