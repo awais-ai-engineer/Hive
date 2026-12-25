@@ -219,11 +219,11 @@ export function Sidebar(props: Props) {
         className="flex items-center gap-1 text-xs font-semibold tracking-wide text-white/75 hover:text-white">
         <Icon name={collapsed(key) ? 'chevronRight' : 'chevronDown'} size={14} />{label}
       </UiButton>
-      {add && <UiButton type="button" onClick={add} aria-haspopup={key === 'channels' ? 'menu' : undefined} aria-label={addLabel} tooltip={addLabel} className="rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white"><Icon name="plus" size={16} /></UiButton>}
+      {add && <UiButton type="button" onClick={add} aria-haspopup={key === 'channels' ? 'menu' : undefined} aria-label={addLabel} tooltip={addLabel} className="rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white"><Icon name={key === 'channels' ? 'more' : 'edit'} size={16} /></UiButton>}
     </div>;
   const quickAction = (label: string, onClick: (event: ReactMouseEvent<HTMLElement>) => void) =>
     <li><UiButton type="button" onClick={onClick} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left justify-start text-[13px] text-white/60 hover:bg-white/10 hover:text-white">
-      <Icon name="plus" size={15} className="shrink-0" /><span className="truncate">{label}</span></UiButton></li>;
+      <Icon name="layers" size={15} className="shrink-0" /><span className="truncate">{label}</span></UiButton></li>;
 
   return <nav aria-label="Conversations" className="on-sidebar flex h-full min-h-0 flex-col border-r border-[var(--border)] bg-[var(--sidebar)] px-3 py-4">
     <SpaceSwitcher current={space} onOpenSwitcher={props.onOpenSwitcher} spaces={props.spaces} onSwitch={props.onSwitchSpace} stripOpen={props.switcherOpen} onToggleStrip={props.onToggleSwitcher} />

@@ -10,7 +10,7 @@
  * light/dark themes stay in sync.
  *
  * The existing components were written against white-on-dark utilities (text-white/60,
- * bg-white/5, border-white/10) with an amber accent. Remapping those palette entries to tokens
+ * bg-white/5, border-white/10) with an indigo accent. Remapping those palette entries to tokens
  * turns them into "foreground at N% opacity" and "brand colour", so every page follows the
  * active theme without rewriting each class.
  */
@@ -18,7 +18,7 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   --color-white: var(--fg);
-  --color-black: var(--on-brand);
+  --color-black: #10121b;
   --color-amber-300: var(--brand-soft-fg);
   --color-amber-400: var(--brand);
   --color-amber-500: var(--brand-strong);
@@ -44,12 +44,12 @@
   --rail-border: #3b3e47;
   --avatar-lilac: #d9d0fa;
   --avatar-pink: #f8d1e1;
-  --avatar-sand: #f6dfae;
+  --avatar-sand: #ccdafa;
   --avatar-mint: #bce8d6;
   --avatar-blue: #c0dff6;
   --avatar-fg: #292638;
   --status-active: #28b879;
-  --status-away: #f2a516;
+  --status-away: #a78bfa;
   --status-offline: #9298a5;
   color-scheme: light;
   --canvas: #ffffff;          /* page background */
@@ -58,12 +58,12 @@
   --fg: #15171c;              /* main text (also the "white" utilities) */
   --fg-base: #15171c;
   --muted: #5b6170;
-  --brand: #f2a516;           /* Hive amber */
-  --brand-strong: #d98e08;
-  --brand-soft: #fdf1dc;
-  --brand-soft-fg: #744f0b;
-  --on-brand: #15171c;
-  --ring: #f2a516;
+  --brand: #5554d8;           /* Hive indigo */
+  --brand-strong: #4644bc;
+  --brand-soft: #edeeff;
+  --brand-soft-fg: #4541ab;
+  --on-brand: #ffffff;
+  --ring: #5554d8;
   --border: #e3e5e9;
   /* Light sidebar next to a dark rail. */
   --sidebar: #f6f7f9;
@@ -71,31 +71,31 @@
   --sidebar-to: #f6f7f9;
   --sidebar-fg: #15171c;
   --sidebar-active: #e3e5e9;
-  --rail: #15171c;
+  --rail: #191b32;
   --rail-fg: #ffffff;
 }
 
 .dark {
   color-scheme: dark;
   --canvas: #0f1115;
-  --surface: #16181d;
-  --surface-2: #1e2128;
+  --surface: #151721;
+  --surface-2: #212433;
   --fg: #e8eaee;
   --fg-base: #e8eaee;
   --muted: #9aa0ac;
-  --brand: #f2a516;
-  --brand-strong: #f6b93b;
-  --brand-soft: #33270f;
-  --brand-soft-fg: #f8cc74;
-  --on-brand: #15171c;
-  --ring: #f6b93b;
-  --border: #2a2e36;
-  --sidebar: #121418;
-  --sidebar-from: #121418;
-  --sidebar-to: #121418;
+  --brand: #a7aaff;
+  --brand-strong: #c2c2ff;
+  --brand-soft: #2c2e50;
+  --brand-soft-fg: #b8baff;
+  --on-brand: #131429;
+  --ring: #c2c2ff;
+  --border: #303343;
+  --sidebar: #191b2b;
+  --sidebar-from: #191b2b;
+  --sidebar-to: #191b2b;
   --sidebar-fg: #e8eaee;
   --sidebar-active: #23262e;
-  --rail: #0a0b0e;
+  --rail: #101222;
   --rail-fg: #ffffff;
 }
 
@@ -115,7 +115,7 @@ body {
 /* Inside the dark rail, "white" utilities really are white. */
 .on-dark {
   --fg: var(--rail-fg);
-  --brand-soft-fg: #f8cc74;
+  --brand-soft-fg: #b8baff;
   color: var(--rail-fg);
 }
 
@@ -248,28 +248,28 @@ body {
   --overlay: rgb(0 0 0 / 0.55);
   --control-off: #6b7280;
   --emoji-background-rgb: 255, 255, 255;
-  --accent-preset-amber: #f2a516;
+  --accent-preset-amber: #5554d8;
   --accent-preset-blue: #2b5fd9;
   --accent-preset-green: #16a34a;
   --accent-preset-purple: #7c5cff;
-  --auth-hero-mid: #1f1a10;
-  --auth-hero-end: #3a2a0a;
+  --auth-hero-mid: #1c2037;
+  --auth-hero-end: #272a54;
   --call-surface: #16131c;
   --call-panel: #26222f;
-  --call-highlight: #f8cc74;
+  --call-highlight: #b8baff;
   --call-foreground: #e8eaee;
   --warning: #d97706;
 }
 .dark { --danger-text: #fda4af; --danger-soft: #3d1420; --emoji-background-rgb: 22, 24, 29; }
-/* Composer: the plus turns into a cross while its menu is open, like a close button. */
-.composer-plus svg { transition: transform 180ms ease; }
-.composer-plus[aria-expanded='true'] svg { transform: rotate(45deg); }
-.composer-plus[aria-expanded='true'] { background: var(--brand-soft); color: var(--brand); }
-@media (prefers-reduced-motion: reduce) { .composer-plus svg { transition: none; } }
+
+.composer-attach svg { transition: transform 180ms ease; }
+.composer-attach[aria-expanded='true'] svg { transform: rotate(-12deg); }
+.composer-attach[aria-expanded='true'] { background: var(--brand-soft); color: var(--brand); }
+@media (prefers-reduced-motion: reduce) { .composer-attach svg { transition: none; } }
 
 /* The static halo follows the panel; only overlay opacity animates. */
-.huddle-halo { position: relative; box-shadow: 0 0 0 1px var(--brand), 0 0 28px rgb(242 165 22 / .2), 0 24px 70px rgb(0 0 0 / .4); }
-.huddle-halo::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border: 1px solid var(--brand); border-radius: inherit; box-shadow: inset 0 0 20px rgb(242 165 22 / .12); animation: huddle-halo 3s ease-in-out infinite; }
+.huddle-halo { position: relative; box-shadow: 0 0 0 1px var(--brand), 0 0 28px rgb(119 121 246 / .2), 0 24px 70px rgb(0 0 0 / .4); }
+.huddle-halo::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border: 1px solid var(--brand); border-radius: inherit; box-shadow: inset 0 0 20px rgb(119 121 246 / .12); animation: huddle-halo 3s ease-in-out infinite; }
 @keyframes huddle-halo { 0%, 100% { opacity: .35; } 50% { opacity: .9; } }
 .ui-select-trigger > svg, .ui-button[role='combobox'] > svg { transition: transform 140ms ease; }
 .ui-select-trigger[data-state='open'] > svg, .ui-button[role='combobox'][aria-expanded='true'] > svg { transform: rotate(180deg); }
@@ -281,9 +281,9 @@ body {
 .workspace-toolbar-left { gap: 12px; }
 .workspace-toolbar-desktop { gap: 6px; }
 .workspace-toolbar-brand { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; font-size: 21px; font-weight: 700; letter-spacing: -.04em; }
-.workspace-toolbar-brand { padding-right: 12px; border-right: 1px solid var(--rail-border); }
+
 .workspace-toolbar-brand svg { flex-shrink: 0; }
-.workspace-toolbar-switcher { display: flex; align-items: center; gap: 8px; border-radius: 8px; background: var(--rail-border); color: var(--rail-fg); min-height: 40px; padding: 0 10px; font-size: 14px; font-weight: 600; min-width: 0; max-width: 170px; }
+.workspace-toolbar-switcher { display: flex; align-items: center; gap: 8px; border-radius: 8px; background: transparent; color: var(--rail-fg); min-height: 40px; padding: 0 10px; font-size: 14px; font-weight: 600; min-width: 0; max-width: 170px; }
 .workspace-toolbar-switcher { min-height: 36px; }
 .workspace-toolbar-switcher:hover { background: color-mix(in srgb,var(--rail-border) 80%,var(--rail-fg)); }
 .workspace-toolbar-search { display: flex; align-items: center; justify-content: flex-start; min-width: 0; height: 36px; padding: 0 12px; gap: 10px; border: 1px solid var(--rail-border); background: color-mix(in srgb,var(--rail) 75%,var(--rail-border)); border-radius: 8px; color: var(--rail-muted); font-size: 14px; }
@@ -291,7 +291,7 @@ body {
 .workspace-toolbar-search span { flex: 1; text-align: left; }
 .workspace-toolbar-search kbd { font: inherit; font-size: 11px; line-height: 1; padding: 4px 6px; border-radius: 4px; background: var(--rail-border); }
 .workspace-toolbar-actions { justify-content: flex-end; gap: 8px; }
-.workspace-toolbar-create { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 9px; min-height: 40px; border: 1px solid var(--brand); color: var(--brand); border-radius: 8px; }
+.workspace-toolbar-create { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 9px; min-height: 40px; color: var(--rail-fg); border-radius: 10px; font-size: 14px; gap: 8px; background: var(--rail-border); }
 .workspace-toolbar-create:hover { background: color-mix(in srgb,var(--brand) 14%,transparent); }
 .home-content-shell .rail-shell { border-right: 1px solid var(--border); }
 @media (width < 1100px) and (width >= 760px) { .workspace-toolbar-switcher { max-width: 115px; } .workspace-toolbar-brand span { display:none; } .hive-workspace-toolbar { gap: 10px; padding: 0 10px; } }
@@ -306,3 +306,72 @@ body {
 /* Active conversations use the currently configured brand, not a new palette. */
 .hive-sidebar-selected { box-shadow: inset 3px 0 var(--brand); font-weight: 600; background: var(--brand-soft); color: var(--brand-soft-fg); }
 .hive-sidebar-selected > .ui-button { color: inherit; }
+
+/* Workspace navigation and motion */
+.hive-workspace-toolbar { border-bottom: 0; }
+.workspace-toolbar-search { border-radius: 12px; background: rgb(255 255 255 / .065); }
+.space-rail { overflow-y: auto; padding-block: 12px; }
+.rail-personal { margin-top: auto; display: grid; justify-items: center; gap: 10px; padding-top: 16px; }
+.rail-global-link { min-height: 52px; gap: 5px; }
+.rail-global-active, .rail-global-link:is([aria-pressed=true],[aria-expanded=true]) {
+  background: #34375e;
+  box-shadow: none;
+  color: #f5f6ff;
+}
+.rail-global-active svg, .rail-global-link[aria-pressed=true] svg { color: #b8baff; }
+.rail-global-active::before {
+  content: ''; position: absolute; width: 3px; height: 22px; left: -8px;
+  border-radius: 0 4px 4px 0; background: #b8baff;
+}
+.space-rail .rail-profile-trigger { border-radius: 14px; background: rgb(255 255 255 / .08); }
+.hive-sidebar-selected { border-radius: 9px; box-shadow: none; }
+.home-sidebar { min-width: 0; }
+@media (width >= 760px) {
+  .home-content-shell[data-focus=true] .home-sidebar { display: none; }
+  .home-content-shell[data-focus=true] > section { padding-inline: clamp(24px, 8vw, 160px); }
+}
+@media (width < 760px) {
+  .rail-mobile-tabs { border-top: 1px solid var(--rail-border); padding-inline: 8px; }
+  .rail-global-active::before { top: -4px; left: calc(50% - 13px); width: 26px; height: 3px; border-radius: 0 0 4px 4px; }
+  .rail-mobile-tabs .rail-global-active { background: transparent; color: #c9cbff; }
+  .rail-mobile-trigger { font-size: 16px; font-weight: 600; }
+  .workspace-toolbar-search { background: transparent; border: none; }
+  .home-sidebar-open { z-index: 45; box-shadow: var(--shadow-pop); }
+  .home-sidebar-open aside { width: min(86vw, 340px); }
+  .home-sidebar-open .on-sidebar { padding-block: 18px; }
+  .home-sidebar-open .on-sidebar li > :is(button,a) { min-height: 42px; }
+  .hive-home [aria-label="Channel views"] [role=tab] { min-height: 40px; font-size: 13px; }
+}
+.search-overlay { backdrop-filter: blur(6px); }
+.search-overlay [role=dialog] { border-radius: 20px; border: 1px solid var(--border); }
+@keyframes hive-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hive-palette { from { transform: translateY(-22px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes hive-drawer { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes hive-tab { from { transform: scaleX(.15); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: no-preference) {
+  .search-overlay { animation: hive-fade 170ms ease-out both; }
+  .search-overlay [role=dialog] { transform-origin: top center; animation: hive-palette 220ms cubic-bezier(.2,.8,.2,1) both; }
+  .search-overlay[data-closing=true] { animation: hive-fade 140ms ease-in reverse both; }
+  .search-overlay[data-closing=true] [role=dialog] { animation: hive-palette 140ms ease-in reverse both; }
+  .workspace-toolbar-search { transition: transform .18s, background-color .18s, border-color .18s; }
+  .workspace-toolbar-search:hover { transform: scale(1.015); background: rgb(255 255 255 / .11); }
+  .rail-global-link svg { transition: transform .16s ease-out; }
+  .rail-global-link:hover svg { transform: translateY(-2px); }
+  .rail-global-link:active svg { transform: scale(.91); }
+  .home-sidebar-open { animation: hive-drawer .22s cubic-bezier(.2,.8,.2,1); }
+  .hive-home header [role=tab][aria-selected=true] { position: relative; border-color: transparent; }
+  .hive-home header [role=tab][aria-selected=true]::after {
+    content: ''; position: absolute; inset: auto 0 0; height: 3px; border-radius: 3px;
+    background: var(--brand); animation: hive-tab .2s ease-out;
+  }
+}
+
+@media (width < 40rem) {
+  /* Keep the reaction trigger mounted as the popover anchor for the mobile menu. */
+  .message-tools > button { position: absolute; visibility: hidden; pointer-events: none; }
+  .message-tools > button[aria-expanded=true] { visibility: visible; background: var(--surface); z-index: 1; }
+  .message-tools > div > button { min-height: 36px; min-width: 36px; }
+  .search-overlay { padding: max(12px, env(safe-area-inset-top)) 8px 8px; }
+  .search-overlay [role=dialog] { max-height: 92dvh; overflow-y: auto; }
+}
+.bg-brand.text-black, .bg-amber-400.text-black, .bg-amber-500.text-black { color: var(--on-brand); }

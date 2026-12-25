@@ -438,34 +438,34 @@ function Home() {
   let main;
   if (view === 'todos' && user) {
     main = <>
-      <ChatHeader {...headerProps} title="Tasks" onMenu={() => setDrawer(true)} />
+      <ChatHeader {...headerProps} title="Tasks" />
       <TodosView userId={user.id} />
     </>;
   } else if (view === 'inbox') {
     main = <>
-      <ChatHeader {...headerProps} title="Activity" onMenu={() => setDrawer(true)} />
+      <ChatHeader {...headerProps} title="Activity" />
       <InboxView />
     </>;
   } else if (view === 'saved') {
     main = <>
-      <ChatHeader {...headerProps} title="Saved items" onMenu={() => setDrawer(true)} />
+      <ChatHeader {...headerProps} title="Saved items" />
       <SavedView />
     </>;
   } else if (view === 'files') {
     main = <>
-      <ChatHeader {...headerProps} title="All files" onMenu={() => setDrawer(true)} />
+      <ChatHeader {...headerProps} title="All files" />
       <FilesView spaces={spaces} />
     </>;
   } else if (view === 'directory') {
     main = <>
-      <ChatHeader {...headerProps} title={directoryTab === 'recent' ? 'Direct messages' : 'Directories'} onMenu={() => setDrawer(true)} />
+      <ChatHeader {...headerProps} title={directoryTab === 'recent' ? 'Direct messages' : 'Directories'} />
       <DirectoryView conversations={conversations} ready={conversationsReady} space={space} tab={directoryTab} onTab={next => go({ view: 'directory', dir: next === 'people' ? null : next })}
         onMessage={username => void openPerson(username)} onOpenChannel={id => go({ c: id })} />
     </>;
   } else if (conversation) {
     main = <>
       <ChatHeader {...headerProps} conversation={conversation} tab={tab} onTab={next => go({ c: conversation.id, tab: next === 'messages' ? null : next })}
-        onMenu={() => setDrawer(true)} onError={setError} onTimerChanged={reloadTimers} {...controls(conversation.id)} />
+        onError={setError} onTimerChanged={reloadTimers} {...controls(conversation.id)} />
       {tab === 'files' ? <FilesView key={conversation.id} channelId={conversation.id} />
         : tab === 'docs' && user ? <DocsView key={conversation.id} channelId={conversation.id} userId={user.id} canWrite docId={docParam}
         onOpen={id => go({ c: conversation.id, tab: 'docs', doc: id })} />
@@ -479,7 +479,7 @@ function Home() {
   } else if (channel && space) {
     main = <>
       <ChatHeader {...headerProps} channel={channel} space={space} tab={tab} onTab={next => go({ c: channel.id, tab: next === 'messages' ? null : next })}
-        onMenu={() => setDrawer(true)} onError={setError} onTimerChanged={reloadTimers} {...controls(channel.id)}
+        onError={setError} onTimerChanged={reloadTimers} {...controls(channel.id)}
         onLeft={() => { void loadChannels().catch(() => {}); go({ c: null }); }} />
       {channel.type === 'voice' ? <VoiceRoom channelId={channel.id} title={channel.name}
         reason={!space.my_role ? 'Join this space to use voice' : space.my_role === 'guest' ? 'Guests can listen only in text channels' : ''} />
@@ -499,17 +499,17 @@ function Home() {
     </>;
   } else if (view === 'drafts') {
     main = <>
-      <ChatHeader {...headerProps} title="Drafts & scheduled" onMenu={() => setDrawer(true)} />
+      <ChatHeader {...headerProps} title="Drafts & scheduled" />
       <DraftsView onOpen={(place, threadId) => openPlace(place, threadId ?? undefined)} />
     </>;
   } else if (view === 'threads') {
     main = <>
-      <ChatHeader {...headerProps} title="Threads" onMenu={() => setDrawer(true)} />
+      <ChatHeader {...headerProps} title="Threads" />
       <ThreadsView version={threadsVersion} userId={user?.id} onOpen={item => openPlace(item.channel, item.parent.id)} />
     </>;
   } else {
     main = <>
-      <ChatHeader {...headerProps} title="Unreads" onMenu={() => setDrawer(true)} />
+      <ChatHeader {...headerProps} title="Unreads" />
       {selected && conversations.length + channels.length > 0 && <p className="mb-3 text-sm text-white/50">That conversation isn&apos;t in this space. Showing your unread messages instead.</p>}
       <UnreadsView items={unreads} ready={unreadsReady} userId={user?.id} onOpen={(place, threadId) => openPlace(place, threadId)} onMarkRead={markUnreadItem} />
     </>;

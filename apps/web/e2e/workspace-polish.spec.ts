@@ -37,3 +37,18 @@ test('DMs opens recent chats and keeps the people directory accessible', async (
   await page.getByRole('tab', { name: 'People' }).click();
   await expect(page.getByRole('searchbox', { name: 'Search people' })).toBeVisible();
 });
+
+test('rail profile and focus leave one workspace title and a reversible reading mode', async ({ page }) => {
+  await mockApi(page, undefined, true);
+  await page.goto('/home?s=studio&c=studio-channel');
+  const main = page.getByRole('navigation', { name: 'Main' });
+  await expect(main.getByRole('button', { name: /Your profile and status/ })).toBeVisible();
+  await expect(page.getByText('Studio Team', { exact: true }).filter({ visible: true })).toHaveCount(1);
+  const focus = main.getByRole('button', { name: 'Focus mode' });
+  const conversations = page.getByRole('navigation', { name: 'Conversations' });
+  await focus.click();
+  await expect(conversations).toBeHidden();
+  await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible();
+  await focus.click();
+  await expect(conversations).toBeVisible();
+});

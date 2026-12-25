@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertDialog, Button as UiButton, DropdownMenu, Sheet, Tooltip } from '@hive/ui';
+import { AlertDialog, Button as UiButton, DropdownMenu, Sheet } from '@hive/ui';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { apiData, requestError, SPACES_CHANGED, type Space } from '../../lib/spaces';
@@ -31,7 +31,7 @@ export function SpaceSwitcher({ current, onOpenSwitcher, compact = false, spaces
   const [error, setError] = useState('');
   const manage = current?.my_role === 'owner' || current?.my_role === 'admin';
   if (!compact) return <div className="space-sidebar-heading flex min-w-0 flex-col gap-1 border-b border-white/10 px-2.5 pb-3">
-    <Tooltip content={current?.name ?? 'No space yet'}><h2 className="truncate text-lg font-semibold leading-tight tracking-tight">{current?.name ?? 'No space yet'}</h2></Tooltip>
+    <h2 className="text-base font-semibold tracking-tight">{current ? 'Conversations' : 'No space yet'}</h2>
     {current && <div className="flex items-center gap-1.5 text-xs text-white/60"><Icon name={current.kind === 'work' ? 'lock' : 'globe'} size={13} />{current.kind === 'work' ? 'Private workspace' : 'Public community'}</div>}
   </div>;
   const trigger = menuTrigger ?? <UiButton type="button" aria-label={current ? `Current space: ${current.name}` : 'No space yet'} aria-current={current ? 'page' : undefined} className={`rail-current-trigger ${current ? 'space-current' : ''}`} disabled={!current}>

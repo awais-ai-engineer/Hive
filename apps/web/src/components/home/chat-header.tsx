@@ -30,7 +30,6 @@ type Props = {
   conversation?: Conversation | null;
   tab?: ChatTab;
   onTab?: (tab: ChatTab) => void;
-  onMenu: () => void;
   starred?: boolean;
   onStar?: () => void;
   level?: NotifyLevel;
@@ -78,7 +77,7 @@ function Tab({ active, icon, label, onClick }: { active: boolean; icon: IconName
 }
 
 /** Top of the main area: what is open, who is in it, and the Messages/Posts tabs for space channels. */
-export function ChatHeader({ title, channel, space, conversation, tab = 'messages', onTab, onMenu, onLeft, onTimerChanged, onError, ...controls }: Props) {
+export function ChatHeader({ title, channel, space, conversation, tab = 'messages', onTab, onLeft, onTimerChanged, onError, ...controls }: Props) {
   const { t } = useT();
   const [members, setMembers] = useState<Member[]>([]);
   const [panel, setPanel] = useState(false);
@@ -91,8 +90,6 @@ export function ChatHeader({ title, channel, space, conversation, tab = 'message
     return () => { active = false; };
   }, [space?.slug, channel?.id]);
 
-  const menu = <>
-    <UiButton tooltip="Open sidebar" type="button" onClick={onMenu} aria-label="Open sidebar" className="rounded-lg p-1 text-white/70 hover:bg-[var(--surface-2)] min-[760px]:hidden"><Icon name="menu" size={22} /></UiButton></>;
   const shell = 'mb-1 border-b border-white/10';
 
   if (conversation) {
@@ -100,7 +97,6 @@ export function ChatHeader({ title, channel, space, conversation, tab = 'message
     const partner = conversation.is_group ? null : conversation.participants[0];
     const away = partner ? activeStatus(partner).away : null;
     return <><header className={shell}><div className="flex items-center gap-3 pb-3">
-      {menu}
       {conversation.is_group ? <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft font-semibold text-brand">{conversation.participants.length + 1}</span>
         : <Avatar name={conversation.participants[0]?.username ?? '?'} src={conversation.participants[0]?.avatar_url} size={40} online={!!conversation.participants[0]?.online} />}
       <div className="min-w-0 flex-1">
@@ -130,7 +126,6 @@ export function ChatHeader({ title, channel, space, conversation, tab = 'message
   if (channel && space) {
     return <><header className={shell}>
       <div className="flex items-center gap-1 sm:gap-3">
-        {menu}
         <div className="min-w-0 flex-1">
           <h1 className="flex items-center gap-1.5 truncate text-lg font-bold">
             <Icon name={channel.type === 'voice' ? 'volume' : channel.is_private ? 'lock' : 'hash'} size={20} className="shrink-0 text-white/45" />{channel.name}</h1>
@@ -162,6 +157,6 @@ export function ChatHeader({ title, channel, space, conversation, tab = 'message
   }
 
   return <header className={`${shell} flex items-center gap-3 pb-3`}>
-    {menu}<h1 className="text-lg font-bold">{title}</h1>
+    <h1 className="text-lg font-bold">{title}</h1>
   </header>;
 }
