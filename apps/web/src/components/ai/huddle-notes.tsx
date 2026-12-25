@@ -1,6 +1,7 @@
 'use client';
 
 import { Button as UiButton, Checkbox as UiCheckbox, Input as UiInput, Select as UiSelect } from '@hive/ui';
+import { MeetingNotes } from '../call/meeting-notes';
 import { useMemo, useState } from 'react';
 import type { AiSummary } from '@hive/shared';
 import { aiPost, useAiStatus } from '../../lib/ai';
@@ -38,6 +39,7 @@ export function HuddleNotes({ messageId, channelId, sessionId, userId }: {
   userId?: string;
 }) {
   const enabled = useAiStatus();
+  const [notesOpen, setNotesOpen] = useState(false);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [transcript, setTranscript] = useState<TranscriptPage | null>(null);
   const [loadingTranscript, setLoadingTranscript] = useState(false);
@@ -126,6 +128,8 @@ export function HuddleNotes({ messageId, channelId, sessionId, userId }: {
 
   return <div className="mx-auto my-2 max-w-2xl text-left">
     <div className="flex flex-wrap items-center justify-center gap-2">
+      {sessionId && userId && <UiButton type="button" variant="ghost" className="text-xs" onClick={() => setNotesOpen(true)}>Meeting notes</UiButton>}
+      {notesOpen && sessionId && userId && <MeetingNotes key={sessionId} userId={userId} sessionId={sessionId} onClose={() => setNotesOpen(false)} />}
       {hasSessionTranscript && <UiButton type="button" variant="secondary" className="rounded-lg px-3 py-1.5 text-xs" aria-expanded={transcriptOpen} onClick={() => void toggleTranscript()}>
         {transcriptOpen ? 'Hide transcript' : 'View transcript'}
       </UiButton>}

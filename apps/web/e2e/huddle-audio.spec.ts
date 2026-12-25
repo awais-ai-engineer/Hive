@@ -65,9 +65,10 @@ test('two independent accounts resolve ringing and receive one authoritative tra
     await expect(pa.getByRole('button', { name: 'Start a huddle', exact: true })).toHaveAttribute('aria-pressed', 'false');
     await expect(pb.getByRole('alertdialog', { name: 'Incoming huddle' })).toHaveCount(0);
     await pa.getByRole('button', { name: 'Start a huddle', exact: true }).click();
-    // The receiver must be alerted before the caller finishes microphone setup.
-    await expect(pb.getByRole('alertdialog', { name: 'Incoming huddle' })).toBeVisible();
+    await expect(pa.getByRole('status', { name: 'Outgoing Huddle' })).toHaveCount(0);
+    await expect(pb.getByRole('alertdialog', { name: 'Incoming huddle' })).toHaveCount(0);
     await pa.getByRole('button', { name: 'Join huddle', exact: true }).click();
+    await expect(pb.getByRole('alertdialog', { name: 'Incoming huddle' })).toBeVisible();
     await expect.poll(() => pb.evaluate(() => (window as unknown as { audioLog: string[] }).audioLog.includes('start:invitation.wav'))).toBe(true);
     await pa.keyboard.press('Escape');
     await pa.getByRole('link', { name: 'Feed', exact: true }).first().click();
@@ -108,6 +109,7 @@ test('two independent accounts resolve ringing and receive one authoritative tra
     await pb.getByRole('link', { name: 'Feed', exact: true }).first().click();
     await expect(pb).toHaveURL(/\/feed/, { timeout: 60000 });
     await expect.poll(() => pb.locator('audio').evaluateAll(nodes => nodes.some(node => { const stream = (node as HTMLAudioElement).srcObject; return stream instanceof MediaStream && stream.getAudioTracks().some(track => track.readyState === 'live'); }))).toBe(true);
+    await pa.getByRole('button', { name: 'Audio settings', exact: true }).click();
     await pa.getByRole('button', { name: 'Start microphone transcription', exact: true }).click();
     await pa.getByRole('button', { name: 'Enable transcription', exact: true }).click();
     for (const [index, page] of [pa, pb].entries()) {

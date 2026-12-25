@@ -208,19 +208,18 @@ class CallManager {
     const choice = this.beforeJoin ? await this.beforeJoin(channelId, title) : { muted: false, camera: false };
     if (!choice) return;
     if (invitationId) await chatRequest('call:respond', { invitationId, action: 'accepted' });
-    await this.joinNow(channelId, title, invitationId);
+    await this.joinNow(channelId, title, invitationId, choice.muted);
     if (!['waiting', 'connecting', 'connected'].includes(this.state.status)) return;
-    if (choice.muted && !this.state.muted) this.toggleMute();
     if (choice.camera && !this.state.camera) await this.toggleCamera();
   }
 
   /** Joins without the pre-join screen (reconnects and confirmed joins). */
-  async joinNow(channelId: string, title = '', invitationId?: string) {
+  async joinNow(channelId: string, title = '', invitationId?: string, muted = this.state.muted) {
     if (this.state.channelId === channelId && !['idle', 'error', 'reconnecting'].includes(this.state.status)) return;
     if (this.joining) return;
     if (this.state.channelId && this.state.channelId !== channelId && !await this.leave()) return;
     this.joining = true;
-    this.emit({ channelId, title, status: 'joining', error: '' });
+    this.emit({ channelId, title, muted, status: 'joining', error: '' });
     void this.audioContext?.resume().catch(() => {});
     if (!this.audio) {
       try {
@@ -232,6 +231,7 @@ class CallManager {
       }
     }
     try {
+      if (this.audio) this.audio.enabled = !this.state.muted;
       const result = await chatRequest<{ iceServers: RTCIceServer[]; peers: Omit<Peer, 'stream' | 'speaking'>[]; transcription: { active: boolean; meetingId: string }; sessionId: string; startedAt: string; transcript: (Caption & { segmentId: string })[]; coverage: CallState['coverage'] }>(
         'call:join', { channelId, invitationId });
       if (this.state.sessionId && this.state.sessionId !== result.sessionId) { this.capture?.dispose(); this.capture = null; this.emit({ captionsOn: false, captions: [], coverage: [] }); }
@@ -373,8 +373,14 @@ class CallManager {
   }
 
   async ring(channelId: string) {
+    const sessionId = this.state.sessionId;
     const result = await chatRequest<{ invitationId: string; expiresAt: number; caller: string; status: string }>('call:ring', { channelId });
     if (result.caller !== currentUserId() || result.status !== 'ringing') return;
+    if (this.state.channelId !== channelId || this.state.sessionId !== sessionId) {
+      stopRing(result.invitationId, true);
+      await chatRequest('call:respond', { invitationId: result.invitationId, action: 'cancelled' });
+      return;
+    }
     if (this.outgoingTimeout) clearTimeout(this.outgoingTimeout);
     this.outgoingTimeout = setTimeout(() => { if (this.outgoingInvitation === result.invitationId) { this.outgoingInvitation = null; this.emit({ outgoing: false }); stopRing(result.invitationId); playSound('unanswered', undefined, `resolved:${result.invitationId}`); } }, Math.max(0, result.expiresAt - Date.now()));
     this.outgoingInvitation = result.invitationId; this.emit({ outgoing: true });

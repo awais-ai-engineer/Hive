@@ -2,6 +2,8 @@
 
 import { Button as UiButton, Dialog } from '@hive/ui';
 import { useEffect, useRef, useState } from 'react';
+import { Avatar } from '../ui/avatar';
+import { useAuth } from '../../lib/auth';
 import { calls } from '../../lib/call';
 import { Icon } from '../ui/icons';
 
@@ -12,6 +14,7 @@ type Pending = { channelId: string; title: string; resolve: (choice: { muted: bo
  * can check how they look and sound before anyone hears them.
  */
 export function PrejoinDialog() {
+  const { user } = useAuth();
   const [pending, setPending] = useState<Pending | null>(null);
   const pendingRef = useRef<Pending | null>(null);
   const [muted, setMuted] = useState(false);
@@ -71,26 +74,37 @@ export function PrejoinDialog() {
 
   const control = (on: boolean, icon: 'mic' | 'video', label: string, toggle: () => void) =>
     <UiButton type="button" onClick={toggle} aria-pressed={on} tooltip={label} aria-label={label}
-      style={{ background: on ? 'rgb(255 255 255 / 0.18)' : 'var(--danger, rgb(244 63 94))', color: 'var(--rail-fg)' }}
-      className="flex h-12 w-12 items-center justify-center rounded-full transition hover:brightness-110">
-      <Icon name={icon} size={20} />{!on && <span aria-hidden className="absolute h-7 w-0.5 rotate-45 rounded bg-white" />}
+      className="hive-device">
+      <Icon name={icon} size={19} />
+      <span>{icon === 'mic' ? 'Microphone' : 'Camera'}</span>
+      <span className="ml-auto text-xs opacity-75">{on ? 'On' : 'Off'}</span>
+      <span className="hive-switch" aria-hidden />
     </UiButton>;
 
-  return <Dialog open={!!pending} onOpenChange={open => { if (!open) finish(null); }} title={pending?.title || 'Join huddle'} description="Check your mic and camera before you join." className="max-w-lg">
-    <div className="relative aspect-video overflow-hidden rounded-2xl bg-[var(--call-surface)]">
-      <video ref={video} muted autoPlay playsInline className={`h-full w-full object-cover ${camera ? '' : 'hidden'}`} />
-      {!camera && <div className="flex h-full flex-col items-center justify-center gap-2" style={{ color: 'rgb(255 255 255 / 0.6)' }}><Icon name="video" size={34} /><span className="text-sm">Camera is off</span></div>}
-      <span aria-hidden className="absolute bottom-3 left-3 flex h-6 items-end gap-0.5">{[0.3, 0.6, 1].map(step => <span key={step} className="w-1.5 rounded-sm bg-emerald-400 transition-all" style={{ height: `${6 + (level >= step * 60 ? 14 : 0)}px`, opacity: muted ? 0.3 : 1 }} />)}</span>
-      <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-3">
-        <span className="relative flex">{control(!muted, 'mic', muted ? 'Unmute microphone' : 'Mute microphone', () => setMuted(value => !value))}</span>
-        <span className="relative flex">{control(camera, 'video', camera ? 'Turn camera off' : 'Turn camera on', () => setCamera(value => !value))}</span>
+  return <Dialog open={!!pending} onOpenChange={open => { if (!open) finish(null); }} title={pending?.title ? `Huddle in ${pending.title}` : 'Join huddle'} description="Only you can see this preview." className="hive-preflight">
+    <div className="hive-setup">
+    <div className="hive-viewfinder">
+      <video ref={video} muted autoPlay playsInline className={`absolute inset-0 h-full w-full -scale-x-100 object-cover ${camera ? '' : 'hidden'}`} />
+      {!camera && <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
+        <span className="hive-portrait" style={{ boxShadow: `0 0 0 ${muted ? 0 : Math.min(level / 4, 14)}px rgb(71 236 196 / .25)` }}><Avatar name={user?.username || 'You'} src={user?.avatar_url} size={88} /></span>
+        <span className="text-xs text-white/80">Camera is off</span>
+      </div>}
+      <span className="absolute bottom-3 left-3 max-w-[75%] truncate rounded-lg bg-black/50 px-2 py-1 text-xs text-white">{user?.username || 'You'}{muted && ' · Muted'}</span>
+      <span aria-hidden className="absolute left-3 top-1/2 h-1/3 w-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-white/20">
+        <span className="block h-full origin-bottom rounded-full bg-emerald-400 transition-transform duration-100 motion-reduce:transition-none"
+          style={{ transform: `scaleY(${muted ? 0 : Math.min(1, level / 50)})` }} />
+      </span>
+    </div>
+    <div className="hive-join-tools">
+    {note && <p role="status" className="mt-3 text-sm opacity-80">{note}</p>}
+        {control(!muted, 'mic', muted ? 'Unmute microphone' : 'Mute microphone', () => setMuted(value => !value))}
+        {control(camera, 'video', camera ? 'Turn camera off' : 'Turn camera on', () => setCamera(value => !value))}
+      <div className="hive-join-actions">
+      <UiButton type="button" className="btn-ghost px-4 py-2" onClick={() => finish(null)}>Cancel</UiButton>
+      <UiButton type="button" className="flex items-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2 font-semibold text-[var(--on-brand)] hover:bg-[var(--brand-strong)]" onClick={() => finish({ muted, camera })}>
+        <Icon name="headphones" size={16} />Join huddle</UiButton>
       </div>
     </div>
-    {note && <p role="status" className="mt-3 text-sm text-amber-500">{note}</p>}
-    <div className="mt-4 flex items-center justify-end gap-2">
-      <UiButton type="button" className="btn-ghost px-4 py-2" onClick={() => finish(null)}>Cancel</UiButton>
-      <UiButton type="button" className="flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2 font-semibold text-white hover:bg-emerald-600" onClick={() => finish({ muted, camera })}>
-        <Icon name="headphones" size={16} />Join huddle</UiButton>
     </div>
   </Dialog>;
 }

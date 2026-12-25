@@ -28,8 +28,8 @@ export function LiveHuddleBanner({ channelId, title }: { channelId: string; titl
       {huddle.count > shown.length && <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--surface-2)] text-[10px] font-semibold ring-2 ring-[var(--canvas)]">+{huddle.count - shown.length}</span>}
     </span>
     <UiButton type="button" onClick={() => { if (joined) calls.setStageOpen(true); else void calls.join(channelId, title).then(() => calls.setStageOpen(true)); }}
-      className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--rail)] px-3 py-1.5 text-sm font-semibold dark:bg-[var(--call-foreground)]"
-      style={{ color: 'var(--canvas)' }}>
+      className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--brand)] px-3 py-1.5 text-sm font-semibold hover:bg-[var(--brand-strong)]"
+      style={{ color: 'var(--on-brand)' }}>
       <Icon name="headphones" size={15} />{joined ? 'Open huddle' : 'Join huddle'}
     </UiButton>
   </div>;
