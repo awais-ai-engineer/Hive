@@ -21,3 +21,45 @@ test('the initiator gets no floating invitation and recipient sees join and decl
   row = {...row,status:'cancelled',version:3};
   await expect(dialog).toHaveCount(0,{timeout:15000});
 });
+
+test('caller who joins a Huddle sees quiet inline progress and can cancel invitation without leaving',async({page})=>{
+  await page.addInitScript(()=>{
+    Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>new AudioContext().createMediaStreamDestination().stream}});
+  });
+  await mockApi(page,undefined,true);
+  const packets:string[]=[];
+  let row:ReturnType<typeof invitation>|undefined;
+  let cancelled=0, left=0;
+  await page.route('**/api/calls/invitations',r=>r.fulfill({json:row?[row]:[]}));
+  await page.route(/\/socket\.io\//,async route=>{
+    const request=route.request();const respond=(body:string)=>route.fulfill({contentType:'text/plain',body});
+    if(!new URL(request.url()).searchParams.has('sid'))return respond('0{"sid":"demo","upgrades":[],"pingInterval":25000,"pingTimeout":20000}');
+    if(request.method()==='POST'){
+      for(const packet of (request.postData()??'').split('\x1e')){
+        if(packet.startsWith('40'))packets.push('40{"sid":"studio"}');
+        const m=packet.match(/^42(\d+)(\[.*\])$/);if(!m)continue;
+        const [event,payload]=JSON.parse(m[2]);let data={};
+        if(event==='call:join')data={sessionId:'session',peers:[],iceServers:[],startedAt:new Date().toISOString()};
+        if(event==='call:ring'){row=invitation('alice','bob');data=row;packets.push('42'+JSON.stringify(['call:invitation',row]));}
+        if(event==='call:respond'&&row){cancelled++;row={...row,status:'cancelled',version:2};data=row;packets.push('42'+JSON.stringify(['call:resolved',row]));}
+        if(event==='call:leave')left++;
+        if(event==='message:pins')data={channelId:payload.channelId,pins:[]};if(event==='sync')data={channels:{}};
+        packets.push('43'+m[1]+JSON.stringify([{ok:true,...data}]));
+      }
+      return respond('ok');
+    }
+    if(!packets.length)await new Promise(resolve=>setTimeout(resolve,100));
+    return respond(packets.splice(0).join('\x1e')||'6');
+  });
+  await page.goto('/home?s=studio&c=studio-channel');await expect(page.getByText('Reconnecting…')).toBeHidden();
+  await page.getByRole('button',{name:'Start a huddle',exact:true}).click();
+  await page.getByRole('button',{name:'Join huddle',exact:true}).click();
+  const stage=page.getByRole('dialog',{name:/Huddle in/});
+  await expect(stage).toBeVisible();
+  await expect(stage.getByRole('status',{name:'Huddle invitation progress'})).toContainText('Invitation sent');
+  await expect(page.getByRole('status',{name:'Outgoing Huddle'})).toHaveCount(0);
+  await expect(page.getByRole('alertdialog',{name:'Incoming huddle'})).toHaveCount(0);
+  await stage.getByRole('button',{name:'Cancel invitation'}).click();
+  await expect(stage.getByRole('status',{name:'Huddle invitation progress'})).toHaveCount(0);
+  await expect(stage).toBeVisible();expect(cancelled).toBe(1);expect(left).toBe(0);
+});
