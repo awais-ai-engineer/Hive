@@ -8,12 +8,30 @@ test('Coastal Glass desktop surfaces, keyboard tab shifter and accessible menu a
   const toolbar = page.getByRole('region', { name: 'Workspace toolbar' });
   const rail = page.getByRole('navigation', { name: 'Main' });
   const sidebar = page.getByRole('navigation', { name: 'Conversations' });
-  const chrome = await page.evaluate(() => ({
-    toolbar: getComputedStyle(document.querySelector('.hive-workspace-toolbar')!).backgroundImage,
-    rail: getComputedStyle(document.querySelector('.space-rail')!).backgroundImage,
-    sidebar: getComputedStyle(document.querySelector('.home-sidebar .on-sidebar')!).backgroundImage,
-  }));
-  expect(new Set(Object.values(chrome)).size).toBe(3);
+  const chrome = () => page.evaluate(() => {
+    const computed = (selector:string) => {
+      const style=getComputedStyle(document.querySelector(selector)!);
+      return {color:style.backgroundColor,image:style.backgroundImage,radius:style.borderRadius,shadow:style.boxShadow};
+    };
+    return {frame:computed('.hive-home'),toolbar:computed('.hive-workspace-toolbar'),rail:computed('.space-rail'),sidebar:computed('.home-sidebar .on-sidebar'),canvas:computed('.conversation-canvas')};
+  });
+  const assertConnected = async () => {
+    const styles=await chrome();
+    expect(styles.toolbar.color).toBe(styles.rail.color);
+    expect(styles.frame.color).toBe(styles.rail.color);
+    expect(styles.sidebar.color).not.toBe(styles.rail.color);
+    expect(styles.canvas.color).not.toBe(styles.sidebar.color);
+    expect(styles.toolbar.image).toBe('none');
+    expect(styles.rail.image).toBe('none');
+    expect(styles.sidebar.image).toBe('none');
+    expect(styles.toolbar.shadow).toBe('none');
+    expect(styles.rail.radius).toBe('0px');
+    expect(styles.sidebar.radius).toBe('0px');
+  };
+  await assertConnected();
+  await page.evaluate(()=>document.documentElement.classList.toggle('dark',true));
+  await assertConnected();
+  await page.evaluate(()=>document.documentElement.classList.toggle('dark',false));
   await expect(toolbar.getByRole('button', { name: 'Search (Ctrl+K)' })).toBeVisible();
   await expect(sidebar.getByRole('button', { name: 'Search', exact: true })).toHaveCount(0);
   const tabs = page.getByRole('tablist', { name: 'Channel views' });

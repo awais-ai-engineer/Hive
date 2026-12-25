@@ -12,6 +12,7 @@ import { Avatar } from '../ui/avatar';
 import { Icon } from '../ui/icons';
 import { RoundControl } from './call-stage';
 import { useCallTimer } from './call-timer';
+import { OutgoingHuddleStatus } from './incoming-call';
 
 /** Compact huddle card at the bottom of the sidebar; it stays while you move around /home. */
 export function CallBar() {
@@ -38,6 +39,7 @@ export function CallBar() {
     </UiButton>
     {call.disclosure && <p role="status" className="mt-2 text-xs opacity-70">{call.disclosure}</p>}
     <p className="mt-1 text-xs opacity-70">{call.status === 'waiting' ? 'Waiting for participants' : call.status === 'connected' ? 'Connected' : call.status === 'reconnecting' ? 'Reconnecting' : 'Connecting'}</p>
+    {!call.stageOpen && <OutgoingHuddleStatus channelId={call.channelId} />}
     {call.error && <p role="alert" className="mt-2 text-xs text-rose-300">{call.error}</p>}
     <div className="mt-3 flex items-center gap-1.5">
       <RoundControl size="sm" icon={call.muted ? 'micOff' : 'mic'} label={call.muted ? t('huddle.unmute') : t('huddle.mute')} warn={call.muted} onClick={() => calls.toggleMute()} />

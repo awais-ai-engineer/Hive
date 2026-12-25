@@ -70,6 +70,9 @@ test('two independent accounts resolve ringing and receive one authoritative tra
     await pa.getByRole('button', { name: 'Join huddle', exact: true }).click();
     await expect(pb.getByRole('alertdialog', { name: 'Incoming huddle' })).toBeVisible();
     await expect.poll(() => pb.evaluate(() => (window as unknown as { audioLog: string[] }).audioLog.includes('start:invitation.wav'))).toBe(true);
+    await expect(pa.getByRole('status', {name:'Outgoing Huddle'})).toHaveCount(0);
+    await expect(pa.getByRole('status', {name:'Huddle invitation progress'})).toBeVisible();
+    expect(await pa.evaluate(() => (window as unknown as { audioLog: string[] }).audioLog.some(event => /start:(invitation|outgoing)\.wav/.test(event)))).toBe(false);
     await pa.keyboard.press('Escape');
     await pa.getByRole('link', { name: 'Feed', exact: true }).first().click();
     await expect(pa).toHaveURL(/\/feed/, { timeout: 60000 });

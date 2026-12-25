@@ -66,6 +66,8 @@
   --ring: #3e688d;
   --border: #e2eaf0;
   /* Workspace surfaces */
+  --workspace-frame: #30485b;
+  --workspace-sidebar: #3c5467;
   --sidebar: #40576a;
   --sidebar-from: #40576a;
   --sidebar-to: #374d60;
@@ -95,6 +97,8 @@
   --on-brand: #18354a;
   --ring: #a5cde9;
   --border: #354959;
+  --workspace-frame: #25394a;
+  --workspace-sidebar: #304658;
   --sidebar: #293e50;
   --sidebar-from: #2f4557;
   --sidebar-to: #283c4a;
@@ -414,14 +418,17 @@ body {
 }
 .bg-brand.text-black, .bg-amber-400.text-black, .bg-amber-500.text-black { color: var(--on-brand); }
 
-/* Coastal Glass — coordinated workspace surfaces; keep focused session palette neutral until chosen. */
+/* Coastal Glass — one continuous frame across the top and global rail. */
 .hive-home {
-  background: linear-gradient(100deg, var(--toolbar-from), var(--toolbar-to));
+  --rail: var(--workspace-frame);
+  --rail-border: color-mix(in srgb, var(--workspace-frame) 88%, white);
+  --sidebar: var(--workspace-sidebar);
+  background: var(--workspace-frame);
   letter-spacing: -.012em;
 }
 .hive-workspace-toolbar {
-  background: linear-gradient(100deg, var(--toolbar-from), var(--toolbar-to));
-  box-shadow: inset 0 -1px 0 rgb(255 255 255 / .09);
+  background: var(--workspace-frame);
+  box-shadow: none;
 }
 .workspace-toolbar-search {
   background: rgb(255 255 255 / .075);
@@ -430,14 +437,14 @@ body {
 }
 .workspace-toolbar-search:hover, .workspace-toolbar-search:focus-visible { background: rgb(255 255 255 / .12); }
 .space-rail {
-  background: linear-gradient(180deg, var(--rail), color-mix(in srgb, var(--rail) 94%, #101d24));
-  border-radius: 0 15px 15px 0;
-  box-shadow: inset -1px 0 0 rgb(255 255 255 / .075);
+  background: var(--workspace-frame);
+  border-radius: 0;
+  box-shadow: none;
 }
 .home-sidebar .on-sidebar {
-  background: linear-gradient(150deg, var(--sidebar-from), var(--sidebar-to));
-  border-radius: 15px 0 0 15px;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .085);
+  background: var(--workspace-sidebar);
+  border-radius: 0;
+  box-shadow: none;
 }
 .on-sidebar { --brand-soft-fg: var(--chrome-mark); }
 .rail-global-active, .rail-global-link:is([aria-pressed=true],[aria-expanded=true]) {
