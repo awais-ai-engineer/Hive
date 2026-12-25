@@ -29,7 +29,7 @@ test('caller who joins a Huddle sees quiet inline progress and can cancel invita
   await mockApi(page,undefined,true);
   const packets:string[]=[];
   let row:ReturnType<typeof invitation>|undefined;
-  let cancelled=0, left=0;
+  let cancelled=0, left=0, joins=0;
   await page.route('**/api/calls/invitations',r=>r.fulfill({json:row?[row]:[]}));
   await page.route(/\/socket\.io\//,async route=>{
     const request=route.request();const respond=(body:string)=>route.fulfill({contentType:'text/plain',body});
@@ -39,7 +39,7 @@ test('caller who joins a Huddle sees quiet inline progress and can cancel invita
         if(packet.startsWith('40'))packets.push('40{"sid":"studio"}');
         const m=packet.match(/^42(\d+)(\[.*\])$/);if(!m)continue;
         const [event,payload]=JSON.parse(m[2]);let data={};
-        if(event==='call:join')data={sessionId:'session',peers:[],iceServers:[],startedAt:new Date().toISOString()};
+        if(event==='call:join'){joins++;data={sessionId:'session',peers:[],iceServers:[],startedAt:new Date().toISOString(),transcript:[{id:'sample',segmentId:'sample',sid:'studio',userId:'alice',username:'Alice',timestamp:new Date().toISOString(),text:'Synthetic transcript must stay off the stage',final:true,sessionId:'session'}]};}
         if(event==='call:ring'){row=invitation('alice','bob');data=row;packets.push('42'+JSON.stringify(['call:invitation',row]));}
         if(event==='call:respond'&&row){cancelled++;row={...row,status:'cancelled',version:2};data=row;packets.push('42'+JSON.stringify(['call:resolved',row]));}
         if(event==='call:leave')left++;
@@ -56,6 +56,37 @@ test('caller who joins a Huddle sees quiet inline progress and can cancel invita
   await page.getByRole('button',{name:'Join huddle',exact:true}).click();
   const stage=page.getByRole('dialog',{name:/Huddle in/});
   await expect(stage).toBeVisible();
+  // First join is fullscreen, and the member list and live transcript UI are hidden by default.
+  await expect(stage.getByRole('button',{name:'Exit full screen'})).toBeVisible();
+  const box = await stage.boundingBox(); expect(box?.width).toBe(page.viewportSize()!.width);
+  const members=stage.getByRole('switch',{name:'Show members'});
+  await expect(members).toHaveAttribute('aria-checked','false');
+  await expect(stage.getByRole('complementary',{name:'Huddle members'})).toHaveCount(0);
+  await expect(stage.getByRole('tab',{name:'Transcript'})).toHaveCount(0);
+  await expect(stage.getByRole('button',{name:'Show captions'})).toHaveCount(0);
+  await expect(stage.getByText('Synthetic transcript must stay off the stage')).toHaveCount(0);
+  await members.click();
+  await expect(stage.getByRole('complementary',{name:'Huddle members'})).toBeVisible();
+  await members.click();
+  await expect(stage.getByRole('complementary',{name:'Huddle members'})).toHaveCount(0);
+  await stage.getByRole('button',{name:'Exit full screen'}).click();
+  await expect(stage.getByRole('button',{name:'Full screen',exact:true})).toBeVisible();
+  await stage.getByRole('button',{name:'Minimise'}).click();
+  await expect(stage).toHaveCount(0);
+  await page.getByRole('button',{name:'Return to huddle',exact:true}).filter({visible:true}).click();
+  await expect(stage.getByRole('button',{name:'Full screen',exact:true})).toBeVisible();
+  await stage.getByRole('button',{name:'Full screen',exact:true}).click();
+  await expect(stage.getByRole('button',{name:'Exit full screen'})).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  await stage.getByRole('button',{name:'Minimise'}).click();
+  await expect(stage).toHaveCount(0);
+  await page.getByRole('button',{name:'Return to huddle',exact:true}).filter({visible:true}).click();
+  await expect(stage.getByRole('button',{name:'Exit full screen'})).toBeVisible();
+  await members.click();
+  await expect(stage.getByRole('complementary',{name:'Huddle members'})).toBeVisible();
+  await stage.getByRole('button',{name:'Close members'}).click();
+  await expect(stage.getByRole('complementary',{name:'Huddle members'})).toHaveCount(0);
+  expect(joins).toBe(1); expect(left).toBe(0);
   await expect(stage.getByRole('status',{name:'Huddle invitation progress'})).toContainText('Invitation sent');
   await expect(page.getByRole('status',{name:'Outgoing Huddle'})).toHaveCount(0);
   await expect(page.getByRole('alertdialog',{name:'Incoming huddle'})).toHaveCount(0);
