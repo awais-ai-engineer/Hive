@@ -102,7 +102,7 @@ export default function Nav() {
   return (
     <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-surface/85 backdrop-blur">
       <nav className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4" aria-label="Main navigation">
-        <Link href={user ? '/home' : '/'} className="mr-3 flex items-center gap-2 text-xl font-extrabold tracking-tight"><Logo size={30} />Hive</Link>
+        <Link href={user ? '/home' : '/'} className="light-brand mr-3 flex items-center gap-2 text-xl font-extrabold tracking-tight"><Logo size={30} /><span className="hive-wordmark">Hive</span></Link>
         <div className="hidden items-center gap-1 sm:flex">
           {user && <Link href="/home" className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-white/65 transition hover:bg-[var(--surface-2)] hover:text-white">Home
             {unread > 0 && <span aria-label={`${unread} unread messages`} className="rounded-full bg-brand px-1.5 text-[11px] font-semibold leading-5 text-white">{unread > 99 ? '99+' : unread}</span>}
