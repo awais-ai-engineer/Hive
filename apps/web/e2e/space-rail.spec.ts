@@ -200,6 +200,8 @@ test('Huddle preview stays private until Join on desktop and mobile', async ({ p
     } } });
   });
   const events = await connectedWorkspace(page);
+  // The Next.js dev badge covers the bottom-left microphone on small screens.
+  await page.addStyleTag({ content: 'nextjs-portal { display: none }' });
   const start = page.getByRole('button', { name: 'Start a huddle', exact: true });
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
@@ -207,7 +209,7 @@ test('Huddle preview stays private until Join on desktop and mobile', async ({ p
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText('Camera is off')).toBeVisible();
     await expect(page.getByRole('status', { name: 'Outgoing Huddle' })).toHaveCount(0);
-    await page.screenshot({ animations: 'disabled', style: 'nextjs-portal {display:none}', path: `../../output/playwright/approved-huddle-${width}.png` });
+    await page.screenshot({ animations: 'disabled', path: `../../output/playwright/approved-huddle-${width}.png` });
     if (width === 390) await dialog.getByRole('button', { name: 'Cancel' }).click();
     else await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
@@ -217,6 +219,8 @@ test('Huddle preview stays private until Join on desktop and mobile', async ({ p
   await page.getByRole('button', { name: 'Mute microphone', exact: true }).click();
   await page.getByRole('button', { name: 'Join huddle', exact: true }).click();
   await expect.poll(() => events.filter(event => ['call:join', 'call:ring'].includes(event))).toEqual(['call:join', 'call:ring']);
+  await expect(page.getByRole('dialog', { name: /Huddle in/ })).toBeVisible();
+  await page.screenshot({ animations: 'disabled', path: '../../output/playwright/approved-huddle-active.png' });
 });
 
 test('toolbar spans the shell and search remains available on mobile without duplicated controls', async ({ page }) => {

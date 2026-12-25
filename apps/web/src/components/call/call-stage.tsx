@@ -31,7 +31,7 @@ function TileView({ tile, big = false, reactions = [] }: { tile: Tile; big?: boo
   }, [tile.stream]);
   const talking = tile.speaking && !tile.muted;
   return <figure aria-label={`${tile.label ?? tile.name}${tile.hand ? ', hand raised' : ''}${tile.muted ? ', muted' : talking ? ', speaking' : ''}`}
-    className={`relative flex min-h-0 items-center justify-center overflow-hidden rounded-2xl bg-[var(--call-panel)] transition-shadow ${big ? 'h-full w-full' : 'aspect-video w-full'} ${talking ? 'shadow-[0_0_0_2px_var(--brand)]' : 'shadow-[0_0_0_1px_rgb(255_255_255/0.06)]'}`}>
+    className={`${tile.video ? '' : 'hive-landscape'} relative flex min-h-0 items-center justify-center overflow-hidden rounded-2xl bg-[var(--call-panel)] transition-shadow ${big ? 'h-full w-full' : 'aspect-video w-full'} ${talking ? 'shadow-[0_0_0_2px_var(--brand)]' : 'shadow-[0_0_0_1px_rgb(255_255_255/0.06)]'}`}>
     {/* Sound plays from the call dock so it continues while this window is closed. */}
     <video ref={element} autoPlay playsInline muted
       className={`h-full w-full ${big ? 'object-contain' : 'object-cover'} ${tile.video ? '' : 'hidden'}`}
@@ -157,13 +157,13 @@ export function CallStage() {
   <section aria-label={`Huddle in ${call.title}`} role="dialog" aria-modal
     className={`animate-in flex flex-col overflow-hidden bg-[var(--call-surface)] ${full
       ? 'h-full w-full'
-      : 'h-[min(88dvh,780px)] w-[min(1200px,100%)] rounded-3xl huddle-halo'}`}
+      : 'hive-stage rounded-2xl'}`}
     style={WHITE}>
     <header className="flex items-center gap-3 border-b border-[rgb(255_255_255/0.08)] px-4 py-3">
       <UiButton type="button" onClick={() => calls.setStageOpen(false)} aria-label={t('huddle.minimise')} tooltip={t('huddle.minimise')}
         className="rounded-lg p-1.5 hover:bg-[rgb(255_255_255/0.1)]"><Icon name="chevronLeft" size={18} /></UiButton>
       <div className="min-w-0">
-        <h2 className="truncate text-sm font-semibold">{call.status === 'joining' ? 'Connecting…' : call.title}</h2>
+        <h2 className="truncate text-sm font-semibold">{call.status === 'joining' ? 'Connecting…' : `Huddle in ${call.title}`}</h2>
         <p className="text-xs" style={MUTED_TEXT}>{count === 1 ? '1 person' : t('huddle.people', { count })}</p>
       </div>
       {timer && <span className="flex items-center gap-1.5 rounded-full bg-[rgb(255_255_255/0.1)] px-2.5 py-1 text-xs font-semibold"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />{timer}</span>}
@@ -179,8 +179,8 @@ export function CallStage() {
           <TileView tile={stage} big />
           {latest && <p className="absolute bottom-4 left-1/2 max-w-[80%] -translate-x-1/2 rounded-lg bg-[rgb(0_0_0/0.7)] px-3 py-1.5 text-sm">{latest.username}: {latest.text}</p>}
         </div> : <div className="relative min-h-0 flex-1">
-          <div className={`grid h-full content-center gap-3 overflow-auto ${columns} ${count === 1 ? 'mx-auto w-full max-w-xl' : ''}`}>
-            {tiles.map(tile => <TileView key={tile.key} tile={tile} reactions={reactionsFor(tile.key)} />)}
+          <div className={`grid h-full gap-3 overflow-auto ${count === 1 ? 'grid-rows-1' : 'content-center'} ${columns} ${count === 1 ? 'mx-auto w-full' : ''}`}>
+            {tiles.map(tile => <TileView key={tile.key} big={count === 1} tile={tile} reactions={reactionsFor(tile.key)} />)}
           </div>
           {latest && <p className="absolute bottom-3 left-1/2 max-w-[80%] -translate-x-1/2 rounded-lg bg-[rgb(0_0_0/0.7)] px-3 py-1.5 text-sm">{latest.username}: {latest.text}</p>}
         </div>}
