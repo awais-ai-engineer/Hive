@@ -93,3 +93,11 @@ test('authenticated route smoke: home views, docs, tasks, files, manage spaces, 
  for(const [path,title] of routes){await test.step(path,async()=>{await page.goto(path);await expect(page.getByRole('heading',{name:title}).first()).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBeTruthy();});}
  expect(errors.filter(error=>!error.includes('Failed to load resource')&&!error.includes('WebSocket')&&!error.includes('Socket'))).toEqual([]);
 });
+
+test('mobile footer returns to actual profile; anonymous visitors get only public section links',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await setup(page);await page.goto('/feed');
+ const footer=page.getByRole('navigation',{name:'Sections'});await footer.getByRole('link',{name:'You'}).click();await expect(page).toHaveURL(/\/u\/alice/);await expect(page.getByRole('heading',{name:'Alice Studio'})).toBeVisible();
+ expect(await page.evaluate(()=>parseInt(getComputedStyle(document.body).paddingBottom,10))).toBeGreaterThanOrEqual(58);
+ await page.route('**/api/auth/refresh',r=>r.fulfill({status:401,json:{detail:'Session expired'}}));await page.goto('/guide');
+ await expect(footer.getByRole('link',{name:'Guide'})).toBeVisible();await expect(footer.getByRole('link',{name:'Policies'})).toBeVisible();await expect(footer.getByRole('link',{name:'Feed'})).toHaveCount(0);
+});

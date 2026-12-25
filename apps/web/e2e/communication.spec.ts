@@ -14,7 +14,7 @@ test('sound and availability settings save UTC schedules and account preferences
     return route.fulfill({ json: sounds ?? { enabled: true, volume: 0.35, messages: true, huddles: true, activity: true, feedback: true } });
   });
   await page.goto('/settings');
-  await page.getByRole('button', { name: 'Sounds & availability', exact: true }).click();
+  await page.getByRole('link', { name: 'Sounds & availability', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Smart availability' })).toBeVisible();
   await page.getByRole('button', { name: 'Save sound preferences' }).click();
   await expect(page.getByText('Sound preferences saved')).toBeVisible();
