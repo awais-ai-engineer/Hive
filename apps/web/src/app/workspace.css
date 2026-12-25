@@ -23,7 +23,8 @@
   line-height: 1;
   text-transform: lowercase;
 }
-.hive-home .space-rail { padding-top: clamp(8px, 100dvh - 790px, 58px); }
+/* Keep global navigation anchored to the top of the workspace at every desktop height. */
+.hive-home .space-rail { padding-top: 8px; }
 .hive-home .rail-global { gap: clamp(5px, 10vh - 70px, 17px); }
 .hive-home .rail-global-link { font-size: 12px; }
 .hive-home .rail-global-active { background: none; box-shadow: none; color: white; }
