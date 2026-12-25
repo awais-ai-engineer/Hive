@@ -67,7 +67,7 @@
   --border: #e2eaf0;
   /* Workspace surfaces */
   --workspace-frame: #30485b;
-  --workspace-sidebar: #3c5467;
+  --workspace-sidebar: #395163;
   --sidebar: #40576a;
   --sidebar-from: #40576a;
   --sidebar-to: #374d60;
@@ -98,7 +98,7 @@
   --ring: #a5cde9;
   --border: #354959;
   --workspace-frame: #25394a;
-  --workspace-sidebar: #304658;
+  --workspace-sidebar: #2e4354;
   --sidebar: #293e50;
   --sidebar-from: #2f4557;
   --sidebar-to: #283c4a;
@@ -443,7 +443,7 @@ body {
 }
 .home-sidebar .on-sidebar {
   background: var(--workspace-sidebar);
-  border-radius: 0;
+  border-radius: 17px;
   box-shadow: none;
 }
 .on-sidebar { --brand-soft-fg: var(--chrome-mark); }
