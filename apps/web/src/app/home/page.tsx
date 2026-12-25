@@ -87,7 +87,7 @@ function Home() {
   const docParam = search.get('doc');
   const messageParam = search.get('m');
   const tabParam = search.get('tab');
-  const tab: ChatTab = docParam ? 'docs' : tabParam === 'posts' || tabParam === 'docs' || tabParam === 'todos' || tabParam === 'files' ? tabParam : 'messages';
+  const tab: ChatTab = docParam ? 'docs' : tabParam === 'posts' || tabParam === 'docs' || tabParam === 'todos' || tabParam === 'photos' || tabParam === 'files' ? tabParam : 'messages';
   const directoryTab: DirectoryTab = search.get('dir') === 'recent' ? 'recent' : search.get('dir') === 'channels' ? 'channels' : 'people';
 
   const [spaces, setSpaces] = useState<Space[]>(() => initialSnapshot?.spaces ?? []);
@@ -476,7 +476,7 @@ function Home() {
     main = <>
       <ChatHeader {...headerProps} conversation={conversation} tab={tab} onTab={next => go({ c: conversation.id, tab: next === 'messages' ? null : next })}
         onError={setError} onTimerChanged={reloadTimers} {...controls(conversation.id)} />
-      {tab === 'files' ? <FilesView key={conversation.id} channelId={conversation.id} />
+      {tab === 'photos' || tab === 'files' ? <FilesView photos={tab === 'photos'} key={conversation.id + tab} channelId={conversation.id} />
         : tab === 'docs' && user ? <DocsView key={conversation.id} channelId={conversation.id} userId={user.id} canWrite docId={docParam}
         onOpen={id => go({ c: conversation.id, tab: 'docs', doc: id })} />
         : tab === 'todos' && user ? <div className="min-h-0 flex-1 overflow-y-auto"><TodoList key={conversation.id} scope="channel" channelId={conversation.id} userId={user.id}
@@ -493,7 +493,7 @@ function Home() {
         onLeft={() => { void loadChannels().catch(() => {}); go({ c: null }); }} />
       {channel.type === 'voice' ? <VoiceRoom channelId={channel.id} title={channel.name}
         reason={!space.my_role ? 'Join this space to use voice' : space.my_role === 'guest' ? 'Guests can listen only in text channels' : ''} />
-        : tab === 'files' ? <FilesView key={channel.id} channelId={channel.id} />
+        : tab === 'photos' || tab === 'files' ? <FilesView photos={tab === 'photos'} key={channel.id + tab} channelId={channel.id} />
         : tab === 'docs' && user ? <DocsView key={channel.id} channelId={channel.id} slug={space.slug} userId={user.id}
           canWrite={!!space.my_role && space.my_role !== 'guest'} docId={docParam} onOpen={id => go({ c: channel.id, tab: 'docs', doc: id })} />
         : tab === 'todos' && user ? <div className="min-h-0 flex-1 overflow-y-auto"><TodoList key={channel.id} scope="channel" channelId={channel.id} userId={user.id}

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { I18nProvider } from '../lib/i18n';
 import { Inter, Space_Grotesk } from 'next/font/google';
 import './globals.css';
+import './workspace.css';
 import { AuthProvider } from '../lib/auth';
 import { ConfirmationProvider, ToastHost } from '@hive/ui';
 import Nav from '../components/nav';

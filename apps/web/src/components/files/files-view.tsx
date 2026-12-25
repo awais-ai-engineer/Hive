@@ -22,8 +22,9 @@ const day = (value: string) => new Date(value).toLocaleDateString(undefined, { d
 const who = (person: Person) => person.displayName || person.username;
 
 /** Files tab of a channel or conversation, and the All files page (with a space filter). */
-export function FilesView({ channelId, spaces }: { channelId?: string; spaces?: Space[] }) {
-  const [kind, setKind] = useState<FilterKind>('all');
+export function FilesView({ channelId, spaces, photos = false }: { photos?: boolean; channelId?: string; spaces?: Space[] }) {
+  const [filter, setKind] = useState<FilterKind>('all');
+  const kind = photos ? 'image' : filter;
   const [uploaderId, setUploaderId] = useState('');
   const [spaceId, setSpaceId] = useState('');
   const [text, setText] = useState('');
@@ -59,14 +60,14 @@ export function FilesView({ channelId, spaces }: { channelId?: string; spaces?: 
 
   const media = items.filter(file => file.kind === 'image' || file.kind === 'video');
   const rest = items.filter(file => file.kind !== 'image' && file.kind !== 'video');
-  const filtered = kind !== 'all' || !!uploaderId || !!q || !!spaceId;
+  const filtered = filter !== 'all' || !!uploaderId || !!q || !!spaceId;
 
 
   return <div className="min-h-0 flex-1 overflow-y-auto pr-1">
     <div className="mb-4 flex flex-wrap items-center gap-2">
-      <div className="hive-file-filter-shell">
+      {!photos && <div className="hive-file-filter-shell">
         <LiquidShifter mode="filters" label="File type" current={kind} items={KINDS.map(([value, label]) => ({value, label}))} onTab={setKind} />
-      </div>
+      </div>}
       <div className="ml-auto flex flex-wrap items-center gap-2">
         {spaces && <UiSelect aria-label="Space" className="auth-input !mt-0 !w-auto" value={spaceId} onChange={event => setSpaceId(event.target.value)}>
           <option value="">All spaces</option>
@@ -84,8 +85,8 @@ export function FilesView({ channelId, spaces }: { channelId?: string; spaces?: 
     {error && <ViewError title={failed ? "Couldn’t load files" : "Couldn’t load more files"} detail={error} retry={() => void fetchPage(failed ? null : cursor)} />}
 
     {!ready ? <LoadingState label="Loading files" />
-      : failed ? null : !items.length ? <EmptyState icon={<Icon name="folder" size={28} />} title={filtered ? 'No matching files' : 'No files yet'}
-        description={filtered ? 'Try clearing the filters to see more files.' : channelId ? 'Files shared in this conversation will appear here.' : 'Files shared in your conversations will appear here.'}>
+      : failed ? null : !items.length ? <EmptyState icon={<Icon name="folder" size={28} />} title={filtered ? 'No matching files' : photos ? 'No photos yet' : 'No files yet'}
+        description={filtered ? 'Try clearing the filters to see more files.' : photos ? 'Photos shared in this conversation will appear here.' : channelId ? 'Files shared in this conversation will appear here.' : 'Files shared in your conversations will appear here.'}>
         {filtered && <UiButton type="button" className="btn-ghost" onClick={() => { setKind('all'); setUploaderId(''); setSpaceId(''); setText(''); }}>Clear filters</UiButton>}
       </EmptyState> : <>
         {media.length > 0 && <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">

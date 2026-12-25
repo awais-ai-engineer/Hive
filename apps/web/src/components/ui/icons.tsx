@@ -98,6 +98,14 @@ export function Icon({ name, size = 18, ...props }: { name: IconName; size?: num
 }
 
 /** The hexagon brand mark. */
+export function WorkspaceMark() {
+  return <svg aria-hidden="true" width="36" height="34" viewBox="0 0 250 226" className="workspace-mark">
+    <path d="M123 2L94 59C26 84 53 197 161 180L138 219C72 241 0 190 2 112Q14 5 123 2" />
+    <path d="M126 47L143 21C252 -9 299 149 171 198Q247 63 126 47" />
+    <circle cx="125" cy="116" r="32" />
+  </svg>;
+}
+
 export function Logo({ size = 28 }: { size?: number }) {
   return <svg aria-hidden width={size} height={size} viewBox="0 0 32 32" stroke="var(--hive-mark, var(--brand))" strokeWidth={3.4} fill="none" strokeLinejoin="round">
     <path d="M16 3 27 9v14l-11 6-11-6V9zM5 9l11 7 11-7M16 16v13" />

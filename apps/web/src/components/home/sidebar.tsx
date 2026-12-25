@@ -2,7 +2,7 @@
 
 import { Tooltip as UiTooltip } from '@hive/ui';
 
-import { Button as UiButton, DropdownMenu, confirmAction as UiConfirm } from '@hive/ui';
+import { Input as UiInput, Button as UiButton, DropdownMenu, confirmAction as UiConfirm } from '@hive/ui';
 
 import { useT } from '../../lib/i18n';
 import Link from 'next/link';
@@ -97,6 +97,9 @@ export function Sidebar(props: Props) {
     ...channels.map((channel): Entry => ({ id: channel.id, kind: 'channel', label: channel.name, unread: channel.unread, channel })),
     ...conversations.map((item): Entry => ({ id: item.id, kind: item.is_group ? 'group' : 'dm', label: conversationTitle(item), unread: item.unread, conversation: item })),
   ];
+  const [filter, setFilter] = useState('');
+  const term = filter.trim().replace(/^#/, '').toLowerCase();
+  const matches = term ? entries.filter(entry => entry.label.toLowerCase().includes(term)) : [];
   const byId = new Map(entries.map(entry => [entry.id, entry]));
   const starred = data.stars.map(id => byId.get(id)).filter((entry): entry is Entry => !!entry);
   const placed = new Set(starred.map(entry => entry.id));
@@ -187,7 +190,7 @@ export function Sidebar(props: Props) {
     const person = entry.conversation?.participants[0];
     return <li key={entry.id} onContextMenu={event => { event.preventDefault(); openMenu({ x: event.clientX, y: event.clientY }, `Actions for ${entry.label}`, entryMenu(entry)); }}
       className={`group flex items-center rounded-lg transition ${active ? 'hive-sidebar-selected font-semibold' : 'hover:bg-white/[0.06]'} ${quiet && !active ? 'opacity-60' : ''}`}>
-      <UiButton type="button" onClick={() => { props.onOpen(entry.id); if (entry.channel?.type === 'voice') void calls.join(entry.id, entry.label); }} aria-current={active ? 'page' : undefined}
+      <UiButton type="button" onClick={() => { setFilter(''); props.onOpen(entry.id); if (entry.channel?.type === 'voice') void calls.join(entry.id, entry.label); }} aria-current={active ? 'page' : undefined}
         tooltipSide="right" tooltipOffset={36} tooltip={quiet ? `${entry.label} · Notifications: ${LEVEL_LABELS[level]}` : entry.unread ? `${entry.label} · ${entry.unread} unread` : entry.label}
         className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left justify-start text-[14px] ${active ? '' : entry.unread && !quiet ? 'font-semibold text-white' : 'text-white/75 hover:text-white'}`}>
         {entry.kind === 'channel' && <Icon name={entry.channel?.type === 'voice' ? 'volume' : entry.channel?.is_private ? 'lock' : 'hash'} size={16} className="shrink-0 opacity-70" />}
@@ -245,6 +248,11 @@ export function Sidebar(props: Props) {
       <Link href="/spaces" className="btn-ghost min-h-11 w-full justify-center">Browse communities</Link>
     </div>}
     <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">
+      {space && <UiInput className="conversation-filter" type="search" aria-label="Find a conversation"
+        placeholder="Find a conversation..." value={filter} onChange={event => setFilter(event.target.value)}
+        onKeyDown={event => { if (event.key === 'Escape') setFilter(''); }} />}
+      {space && term ? matches.length ? <ul>{matches.map(row)}</ul>
+        : <p className="p-3 text-sm" role="status">No matching conversations</p> : <>
       <ul className="space-y-0.5">
         <NavItem icon="threads" label={t('nav.threads')} active={view === 'threads'} count={props.threadsUnread} onClick={() => props.onView('threads')} />
         <NavItem icon="inbox" label={t('nav.unreads')} active={view === 'unreads'} count={props.unreadTotal} onClick={() => props.onView('unreads')} />
@@ -296,6 +304,7 @@ export function Sidebar(props: Props) {
           {rest('group').map(row)}
           {rest('dm').map(row)}
         </ul>
+      </>}
       </>}
       <HuddlesSection huddles={Object.values(huddles).flatMap(huddle => {
         const entry = byId.get(huddle.channelId);

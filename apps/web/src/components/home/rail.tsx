@@ -9,7 +9,7 @@ import { apiData, requestError, SPACES_CHANGED, type Space } from '../../lib/spa
 import { isTextEntryTarget } from '../../lib/keyboard';
 import { activeStatus } from '../../lib/status';
 import { Avatar } from '../ui/avatar';
-import { Icon, Logo, type IconName } from '../ui/icons';
+import { Icon, WorkspaceMark, type IconName } from '../ui/icons';
 import { OPEN_SEARCH } from '../search/search-palette';
 import { StatusDialog } from '../status-dialog';
 import { SpaceIcon, SpaceTiles } from './space-tiles';
@@ -206,12 +206,12 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
   return <>
     <header role="region" className="hive-workspace-toolbar on-dark" aria-label="Workspace toolbar">
       <div className="workspace-toolbar-left">
-        <Link href="/home" className="workspace-toolbar-brand" aria-label="Hive home"><Logo size={30} /><span>Hive</span></Link>
+        <Link href="/home" className="workspace-toolbar-brand" aria-label="Hive home"><WorkspaceMark /><span>hive</span></Link>
         <div className="rail-mobile-top">
           {controls}
           <Sheet open={sheet} onOpenChange={setSheet} title="Your spaces" description="Choose a work space or community."
             trigger={<UiButton type="button" aria-label={selectedSpace ? `Current space: ${selectedSpace.name}` : 'Open spaces'} className="rail-mobile-trigger">
-              <span className="truncate">{selectedSpace?.name ?? 'No space yet'}</span>
+              <WorkspaceMark /><span className="truncate">{selectedSpace?.name ?? 'No space yet'}</span>
             </UiButton>}>
             <nav aria-label="Spaces" onKeyDown={arrows}>
               {([['WORK', work], ['SOCIAL', social]] as const).map(([title, list]) => list.length > 0 && <section key={title} className="mb-5"><h2 className="mb-3 text-xs font-semibold text-muted">{title}</h2><div className="grid grid-cols-4 gap-x-2 gap-y-4">
@@ -232,7 +232,7 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
         <UiButton type="button" tooltip="Back" aria-label="Back" className="rail-control" onClick={() => router.back()}><Icon name="back" /></UiButton>
         <UiButton type="button" tooltip="Recent conversations" aria-label="Recent conversations" className="rail-control" onClick={() => router.push('/home?view=directory&dir=recent')}><Icon name="clock" /></UiButton>
         <UiButton type="button" aria-label="Search (Ctrl+K)" aria-haspopup="dialog" tooltip="Search (Ctrl+K)" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} className="workspace-toolbar-search">
-          <Icon name="search" size={18} /><span>Search Hive</span><kbd>Ctrl K</kbd>
+          <Icon name="search" size={18} /><span className="truncate">Search {selectedSpace?.name ?? 'Hive'}</span><kbd>Ctrl K</kbd>
         </UiButton>
       </div>
       <div className="workspace-toolbar-actions">
@@ -259,7 +259,6 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
             tooltip={focusMode ? 'Manage your Focus session' : 'Start a timed Focus session'} tooltipSide="right" onClick={openFocus}>
             <Icon name="focus" size={20} /><span>Focus</span>
           </UiButton>
-          <UiButton type="button" className="rail-global-link rail-theme-control" onClick={toggle} aria-label={dark ? 'Use light theme' : 'Use dark theme'} tooltip={dark ? 'Switch to light theme' : 'Switch to dark theme'} tooltipSide="right"><Icon name={dark ? 'sun' : 'moon'} size={20}/><span>Theme</span></UiButton>
           {controls}
         </div>
         {error && <p role="alert" className="px-2 text-xs text-rail-muted">{error}</p>}

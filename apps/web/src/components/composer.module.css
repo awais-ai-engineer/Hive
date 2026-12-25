@@ -19,3 +19,22 @@
   .sendGesture[data-schedulable=true] { flex-basis: 76px; width: 76px; }
   .sendTrack { height: 44px; }
 }
+
+:global(.hive-home) .sendGroup[data-schedule-supported=true] {
+  border-radius: 26px;
+  background: var(--surface);
+}
+:global(.hive-home) .sendGesture[data-schedulable=true] {
+  border-radius: 22px;
+  color: var(--on-brand);
+  background: var(--brand);
+}
+:global(.hive-home) .sendGesture[data-schedulable=true]:disabled { opacity: .78; }
+:global(.hive-home) .sendTrackCopy { padding: 0 2px; }
+@media (width < 760px) {
+  :global(.hive-home) .sendTrack { flex-basis: 28px; width: 28px; }
+  :global(.hive-home) .sendTrackCopy { font-size: 0; }
+  :global(.hive-home) .sendTrackCopy::after { content: '\00bb'; font-size: 19px; }
+  :global(.hive-home) .sendGroup[data-dragging=true] .sendGesture { transform: translateX(min(28px, var(--send-drag))); }
+  :global(.hive-home) .sendGesture[data-schedulable=true] { flex-basis: 68px; width: 68px; }
+}
