@@ -19,15 +19,22 @@ let timer: ReturnType<typeof setInterval> | null = null;
 const listeners = new Set<() => void>();
 const terminal = new Set(['declined', 'expired', 'cancelled', 'ended']);
 
+/** Only a still-pending invitation addressed to another user may trigger their incoming UI/audio. */
+export function incomingInvitation(rows: Invitation[], user: string | null | undefined, now = Date.now()) {
+  if (!user) return undefined;
+  return rows.find(row => row.status === 'ringing' && row.caller !== user && row.from.id !== user &&
+    row.recipients.includes(user) && !row.declined.includes(user) && row.expiresAt > now);
+}
+
+
 function reconcile() {
   if (expiry) clearTimeout(expiry);
   const next = state.filter(row => row.status === 'ringing' && row.expiresAt > Date.now()).map(row => row.expiresAt).sort((a,b) => a-b)[0];
   if (next) expiry = setTimeout(() => { state = [...state]; reconcile(); listeners.forEach(listener => listener()); }, Math.max(0, next - Date.now()));
-  const user = currentUserId();
-  const incoming = state.find(row => row.status === 'ringing' && row.from.id !== user && row.recipients.includes(user ?? '') && !row.declined.includes(user ?? '') && row.expiresAt > Date.now());
-  const outgoing = state.find(row => row.status === 'ringing' && row.from.id === user && row.expiresAt > Date.now());
-  const ring = incoming ?? outgoing;
-  if (ring && ring.sound !== false) startRing(ring.invitationId, !incoming, ring.expiresAt); else stopRing();
+  const incoming = incomingInvitation(state, currentUserId());
+  // Outgoing invitations update caller status only. Never play a ringback loop.
+  if (incoming && incoming.sound !== false) startRing(incoming.invitationId, false, incoming.expiresAt);
+  else stopRing();
 }
 function update(data: Invitation) {
   if (!data?.invitationId || !currentUserId()) return;
