@@ -54,6 +54,7 @@ export function ThreadPanel({ channelId, channels, parentId, userId, reason, can
     </div>
     {thread.ready && thread.messages.length > 0 && <CatchUp channelId={channelId} threadId={parentId} className="mb-2" />}
     {(error || thread.error) && <p role="alert" className="mb-2 text-sm text-rose-400">{error || thread.error}</p>}
+    {thread.initialFailed && <UiButton type="button" className="btn-ghost mb-2 self-start" onClick={thread.retryInitial}>Retry loading thread</UiButton>}
     <div ref={list} className="min-h-0 flex-1 overflow-y-auto">
       {thread.parent && <div className="border-b border-[var(--border)] pb-3">
         <MessageItem {...shared} message={thread.parent} grouped={false} canWrite={canWrite} />

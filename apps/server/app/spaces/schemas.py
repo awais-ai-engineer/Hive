@@ -40,7 +40,7 @@ def normalize_domain(value):
     if not domain:
         return None
     if domain in PUBLIC_EMAIL_DOMAINS:
-        raise ValueError("Use your company domain. Public email providers like gmail.com would let anyone join.")
+        raise ValueError("Use your company domain rather than a public email provider like gmail.com.")
     if len(domain) > 253 or not re.fullmatch(DOMAIN_PATTERN, domain):
         raise ValueError("Enter your company domain, like yourcompany.com")
     return domain

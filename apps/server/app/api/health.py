@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from typing import Literal
 
 import httpx
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from pydantic import BaseModel
 from sqlalchemy import text
 
@@ -47,11 +47,15 @@ async def _moderation() -> None:
 
 
 @router.get("/health", response_model=HealthResponse)
-async def health() -> HealthResponse:
+async def health(response: Response) -> HealthResponse:
     pg, rd, mod = await asyncio.gather(
         _check(_postgres), _check(redis.ping), _check(_moderation)
     )
     services = Services(postgres=pg, redis=rd, moderation=mod)
+    # Required services must pass readiness; optional moderation alone should
+    # be reported degraded without taking a functional chat system offline.
+    if pg == "down" or rd == "down":
+        response.status_code = 503
     ok = all(s == "up" for s in (pg, rd, mod))
     return HealthResponse(
         status="ok" if ok else "degraded",

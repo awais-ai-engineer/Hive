@@ -1,3 +1,5 @@
+import { purgeSessionCaches } from './session-cache';
+
 export type User = {
   id: string;
   username: string;
@@ -25,12 +27,16 @@ const AUTH_URL = process.env.NEXT_PUBLIC_AUTH_PROXY === '1' ? '' : API_URL;
 const baseFor = (path: string) => path.startsWith('/api/auth/') ? AUTH_URL : API_URL;
 let session: AuthSession | null = null;
 let revision = 0;
+let identityRevision = 0;
 let refreshPromise: Promise<AuthSession | null> | null = null;
 const listeners = new Set<(value: AuthSession | null) => void>();
 export const currentUserId = () => session?.user.id;
 
 export function setSession(value: AuthSession | null) {
+  const previousUserId = session?.user.id;
   session = value;
+  if (previousUserId !== value?.user.id) identityRevision += 1;
+  if (!value || previousUserId !== value.user.id) purgeSessionCaches(value?.user.id ?? null);
   revision += 1;
   listeners.forEach(listener => listener(value));
 }
@@ -86,12 +92,23 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
     return fetch(`${baseFor(path)}${path}`, { ...init, headers, credentials: 'include' });
   };
   const token = session?.access_token;
+  const owner = session?.user.id;
+  const identity = identityRevision;
   const response = await send();
+  if (response.ok && identityRevision !== identity) throw new Error('Account changed. Please retry the request.');
   if (response.status !== 401 || path.startsWith('/api/auth/')) return response;
+  // A delayed unauthorized response belongs to the original account, not whoever signed in next.
+  if (identityRevision !== identity) return response;
+  // An unauthenticated mutation has no proven owner; never replay it with
+  // whatever account an asynchronous cookie refresh happens to restore.
+  if (!owner && !['GET', 'HEAD', 'OPTIONS'].includes((init.method ?? 'GET').toUpperCase())) return response;
   const restored = session && session.access_token !== token ? session : await refreshSession();
-  if (!restored) return response;
+  if (!restored || (owner && (identityRevision !== identity || restored.user.id !== owner)) || session?.user.id !== restored.user.id) return response;
+  const retryIdentity = identityRevision;
+  const retryToken = session?.access_token;
   const retried = await send();
-  if (retried.status === 401) setSession(null);
+  if (retried.ok && identityRevision !== retryIdentity) throw new Error('Account changed. Please retry the request.');
+  if (retried.status === 401 && identityRevision === retryIdentity && session?.access_token === retryToken) setSession(null);
   return retried;
 }
 
@@ -106,6 +123,9 @@ export function uploadFile<T>(path: string, file: File, onProgress: (percent: nu
   return new Promise((resolve, reject) => {
     let request: XMLHttpRequest | null = null;
     let settled = false;
+    const identity = identityRevision;
+    const owner = session?.user.id;
+    const accountChanged = () => identityRevision !== identity || session?.user.id !== owner;
     const finish = (error?: Error, result?: T) => {
       if (settled) return;
       settled = true; signal?.removeEventListener('abort', cancel);
@@ -122,8 +142,11 @@ export function uploadFile<T>(path: string, file: File, onProgress: (percent: nu
       xhr.onerror = () => finish(new Error('Upload failed. Check your connection.'));
       xhr.onabort = () => finish(new DOMException('Upload cancelled', 'AbortError'));
       xhr.onload = async () => {
+        if (accountChanged()) { finish(new Error('Account changed. Please retry the upload.')); return; }
         if (xhr.status === 401 && !retried) {
-          if (await refreshSession()) { void send(true); return; }
+          const restored = await refreshSession();
+          if (accountChanged()) { finish(new Error('Account changed. Please retry the upload.')); return; }
+          if (restored) { void send(true); return; }
         }
         try {
           const data = JSON.parse(xhr.responseText);

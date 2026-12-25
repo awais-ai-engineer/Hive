@@ -13,5 +13,11 @@
   "devDependencies": {
     "turbo": "^2.5.0",
     "typescript": "^5.8.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "next>postcss": "8.5.32",
+      "ws": "8.23.0"
+    }
   }
 }

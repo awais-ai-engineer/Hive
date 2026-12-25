@@ -238,3 +238,27 @@ async def test_socket_auth(monkeypatch, client):
     for token in ["invalid", None, ""]:
         with pytest.raises(ConnectionRefusedError):
             await connect("invalid", {}, {"token": token})
+
+
+async def test_google_refuses_unsafe_password_account_auto_link(client):
+    from fastapi import HTTPException
+
+    from app.auth.service import authenticate_google
+
+    response = await signup(client)
+    user_id = response.json()["user"]["id"]
+    claims = {"sub": "synthetic-google-subject", "email": ACCOUNT["email"], "email_verified": True}
+    async with SessionLocal() as session:
+        with pytest.raises(HTTPException) as error:
+            await authenticate_google(session, claims)
+        assert error.value.status_code == 409
+        stored = await session.get(User, user_id)
+        assert stored.google_sub is None
+    # An independently Google-created account remains able to sign in by subject.
+    claims["email"] = "google-only@example.com"
+    async with SessionLocal() as session:
+        created = await authenticate_google(session, claims)
+        created_id = created.id
+        await session.commit()
+    async with SessionLocal() as session:
+        assert (await authenticate_google(session, claims)).id == created_id

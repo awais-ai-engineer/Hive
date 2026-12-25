@@ -4,14 +4,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Attachment, AttachmentViewed, Message, MessageDeleted, MessageExpired, MessagePage, ReactionUpdate, ThreadPage } from '@hive/shared';
 import { playSound } from './sounds';
 import { useAuth } from './auth';
+import { currentUserId } from './api';
+import { messageCache, type CachedMessageList } from './session-cache';
 import { apiData, requestError } from './spaces';
 import { chatRequest, socket } from './socket';
 import type { ComposerSendOptions } from './composer-actions';
 
 export type ChatMessage = Message & { status?: 'sending' | 'failed'; error?: string; plain?: string };
-
-type CachedMessageList = { messages: ChatMessage[]; parent: Message | null; hasOlder: boolean };
-const messageCache = new Map<string, CachedMessageList>();
 
 function messageCacheKey(userId: string | undefined, channelId: string, parentId: string | null) {
   return userId ? `${userId}:${channelId}:${parentId ?? 'channel'}` : null;
@@ -32,6 +31,8 @@ function readMessageCache(key: string): CachedMessageList | undefined {
 }
 
 function writeMessageCache(key: string, value: CachedMessageList) {
+  const userId = currentUserId();
+  if (!userId || !key.startsWith(`${userId}:`)) return;
   messageCache.set(key, value);
   if (typeof window === 'undefined') return;
   // Secret chat text must never be written to browser storage.
@@ -51,14 +52,16 @@ function writeMessageCache(key: string, value: CachedMessageList) {
 export function useMessageList(channelId: string, parentId: string | null = null) {
   const { user } = useAuth();
   const cacheKey = messageCacheKey(user?.id, channelId, parentId);
-  const cached = cacheKey ? readMessageCache(cacheKey) : undefined;
-  const [messages, setMessages] = useState<ChatMessage[]>(() => cached?.messages ?? []);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const messagesRef = useRef<ChatMessage[]>([]);
-  const [parent, setParent] = useState<Message | null>(() => cached?.parent ?? null);
-  const [hasOlder, setHasOlder] = useState(() => cached?.hasOlder ?? false);
+  const [parent, setParent] = useState<Message | null>(null);
+  const [hasOlder, setHasOlder] = useState(false);
   const [connected, setConnected] = useState(socket.connected);
   const [error, setError] = useState('');
-  const [ready, setReady] = useState(() => !!cached);
+  const [initialFailed, setInitialFailed] = useState(false);
+  const retryInitialRef = useRef<() => void>(() => {});
+  const retryInitial = useCallback(() => retryInitialRef.current(), []);
+  const [ready, setReady] = useState(false);
   const generation = useRef(0);
   const olderBusy = useRef(false);
 
@@ -99,11 +102,11 @@ export function useMessageList(channelId: string, parentId: string | null = null
       messagesRef.current = saved.messages;
       // Persisted local cache is only a fast source for pagination cursors. Keep it hidden
       // until the server confirms which messages this user has since hidden on any device.
-      setMessages([]); setParent(saved.parent); setHasOlder(saved.hasOlder); setReady(false);
+      setMessages([]); setParent(null); setHasOlder(saved.hasOlder); setReady(false);
     } else {
       commit([]); setParent(null); setHasOlder(false); setReady(false);
     }
-    setError('');
+    setError(''); setInitialFailed(false);
     olderBusy.current = false;
     const mine = (message: { channel_id: string; parent_id: string | null }) =>
       message.channel_id === channelId && message.parent_id === parentId;
@@ -126,8 +129,10 @@ export function useMessageList(channelId: string, parentId: string | null = null
     const onHidden = (data: { id: string; channelId: string; parentId: string | null }) => {
       if (!active || data.channelId !== channelId) return;
       hiddenIds.add(data.id);
-      if (parentId && data.id === parentId) setParent(null);
-      else commit(messagesRef.current.filter(item => item.id !== data.id));
+      if (parentId && data.id === parentId) {
+        setParent(null);
+        if (cacheKey) writeMessageCache(cacheKey, { messages: messagesRef.current, parent: null, hasOlder: false });
+      } else commit(messagesRef.current.filter(item => item.id !== data.id));
     };
     const onExpired = (data: MessageExpired) => {
       if (!active || data.channelId !== channelId) return;
@@ -191,10 +196,16 @@ export function useMessageList(channelId: string, parentId: string | null = null
       .on('message:expired', onExpired).on('attachment:viewed', onViewed).on('poll:updated', onPoll)
       .on('reaction:updated', onReaction).on('connect', onConnect).on('disconnect', onDisconnect);
     setConnected(socket.connected);
-    const initial = parentId
-      ? apiData<ThreadPage>(`/api/messages/${parentId}/thread`).then(page => { if (active) setParent(page.parent); return { ...page, has_more: false }; })
-      : apiData<MessagePage>(`/api/channels/${channelId}/messages`);
-    initial.then(async page => {
+    let initialBusy = false;
+    async function loadInitial() {
+      if (!active || initialized || initialBusy) return;
+      initialBusy = true;
+      cacheValidated = false;
+      setInitialFailed(false); setReady(false); setError('');
+      try {
+        const page = parentId
+          ? await apiData<ThreadPage>(`/api/messages/${parentId}/thread`).then(result => ({ ...result, has_more: false }))
+          : await apiData<MessagePage>(`/api/channels/${channelId}/messages`);
       if (!active) return;
       const cachedIds = [
         ...messagesRef.current.map(item => item.id),
@@ -213,15 +224,28 @@ export function useMessageList(channelId: string, parentId: string | null = null
         if (parentId && hidden.has(parentId)) setParent(null);
       }
       cacheValidated = true;
-      merge(page.items); setHasOlder(page.has_more); setReady(true); initialized = true;
+      if (parentId) setParent(hiddenIds.has(parentId) ? null : (page as ThreadPage).parent);
+      merge(page.items.filter(item => !hiddenIds.has(item.id))); setHasOlder(page.has_more); setReady(true); initialized = true;
       const pending = [...pendingMessageEvents.values()].filter(item => !hiddenIds.has(item.id));
       pendingMessageEvents.clear();
       merge(pending);
-      if (cacheKey) writeMessageCache(cacheKey, { messages: messagesRef.current, parent: parentId ? (page as ThreadPage).parent : null, hasOlder: page.has_more });
+      if (cacheKey) writeMessageCache(cacheKey, { messages: messagesRef.current, parent: parentId && !hiddenIds.has(parentId) ? (page as ThreadPage).parent : null, hasOlder: page.has_more });
       void catchUp();
-    }).catch(cause => { if (active) { pendingMessageEvents.clear(); cacheValidated = true; commit([]); setError(requestError(cause)); setReady(true); } });
+      } catch (cause) {
+        if (active) {
+          pendingMessageEvents.clear(); cacheValidated = true;
+          // Never present unverified cached history as an empty successful conversation.
+          // Preserve outgoing messages that still await acknowledgement.
+          commit(messagesRef.current.filter(item => !!item.status));
+          setParent(null); setHasOlder(false);
+          setError(requestError(cause)); setReady(true); setInitialFailed(true);
+        }
+      } finally { initialBusy = false; }
+    }
+    retryInitialRef.current = () => { void loadInitial(); };
+    void loadInitial();
     return () => {
-      active = false; clearInterval(sweep);
+      active = false; retryInitialRef.current = () => {}; clearInterval(sweep);
       if (generation.current === version) generation.current++;
       socket.off('message:new', onMessage).off('message:updated', onMessage).off('message:deleted', onDelete).off('message:hidden', onHidden)
         .off('message:expired', onExpired).off('attachment:viewed', onViewed).off('poll:updated', onPoll)
@@ -325,6 +349,8 @@ export function useMessageList(channelId: string, parentId: string | null = null
     hasOlder,
     connected,
     error,
+    initialFailed,
+    retryInitial,
     ready,
   };
 }

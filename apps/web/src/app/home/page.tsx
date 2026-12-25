@@ -25,6 +25,8 @@ import { TodoList } from '../../components/todos/todo-list';
 import { TodosView } from '../../components/todos/todos-view';
 import { DraftsView } from '../../components/home/drafts-view';
 import { useAuth } from '../../lib/auth';
+import { currentUserId } from '../../lib/api';
+import { homeSnapshotKey } from '../../lib/session-cache';
 import { conversationTitle, DM_OPENED, DMS_CHANGED, type Conversation } from '../../lib/dms';
 import { sidebarApi, useSidebarData, type NotifyLevel } from '../../lib/sidebar';
 import { loadSetting, placeHref, saveSetting, type Place, type ThreadItem, type UnreadItem } from '../../lib/home';
@@ -37,27 +39,27 @@ import { LoadingState } from '@hive/ui';
 const rank: Record<string, number> = { owner: 5, admin: 4, moderator: 3, member: 2, guest: 1 };
 const LAST_SPACE = 'hive:last-space';
 type HomeSnapshot = {
-  spaces: Space[]; channels: Channel[]; conversations: Conversation[]; unreads: UnreadItem[];
+  spaces: Space[]; channels: Channel[]; channelsFor: string | null; conversations: Conversation[]; unreads: UnreadItem[];
   threadsUnread: number; todoCount: number;
 };
-const homeSnapshots = new Map<string, HomeSnapshot>();
-const homeSnapshotKey = (userId: string) => `hive:home-cache:v1:${userId}`;
-
 function readHomeSnapshot(userId: string): HomeSnapshot | undefined {
-  const memory = homeSnapshots.get(userId);
-  if (memory) return memory;
   try {
     const raw = sessionStorage.getItem(homeSnapshotKey(userId));
     if (!raw) return undefined;
     const snapshot = JSON.parse(raw) as HomeSnapshot;
     if (!Array.isArray(snapshot.spaces) || !Array.isArray(snapshot.channels) || !Array.isArray(snapshot.conversations)) return undefined;
-    homeSnapshots.set(userId, snapshot);
     return snapshot;
   } catch { return undefined; }
 }
 
 export default function HomePage() {
-  return <Suspense fallback={<LoadingState />}><Home /></Suspense>;
+  return <Suspense fallback={<LoadingState />}><HomeForUser /></Suspense>;
+}
+
+function HomeForUser() {
+  const { user, loading } = useAuth();
+  if (loading) return <LoadingState />;
+  return <Home key={user?.id ?? 'signed-out'} />;
 }
 
 /** Calls `fn` once, `delay` ms after the last call (collapses bursts of socket events). */
@@ -74,8 +76,7 @@ function useDebounced(fn: () => void, delay: number) {
 
 function Home() {
   const { user, loading } = useAuth();
-  const initialSnapshot = user ? readHomeSnapshot(user.id) : undefined;
-  const snapshotHydratedFor = useRef(initialSnapshot ? user?.id ?? null : null);
+  const [initialSnapshot] = useState(() => user ? readHomeSnapshot(user.id) : undefined);
   const router = useRouter();
   const search = useSearchParams();
   const slugParam = search.get('s');
@@ -90,16 +91,18 @@ function Home() {
 
   const [spaces, setSpaces] = useState<Space[]>(() => initialSnapshot?.spaces ?? []);
   const [spacesReady, setSpacesReady] = useState(() => !!initialSnapshot);
-  const [channels, setChannels] = useState<Channel[]>(() => initialSnapshot?.channels ?? []);
+  const [storedChannels, setChannels] = useState<Channel[]>(() => initialSnapshot?.channels ?? []);
   const [conversations, setConversations] = useState<Conversation[]>(() => initialSnapshot?.conversations ?? []);
   const [conversationsReady, setConversationsReady] = useState(() => !!initialSnapshot);
-  const [channelsFor, setChannelsFor] = useState<string | null>(() => initialSnapshot?.spaces[0]?.slug ?? null);
+  const [channelsFor, setChannelsFor] = useState<string | null>(() => initialSnapshot?.channelsFor ?? null);
   const [unreads, setUnreads] = useState<UnreadItem[]>(() => initialSnapshot?.unreads ?? []);
   const [unreadsReady, setUnreadsReady] = useState(() => !!initialSnapshot);
   const [threadsUnread, setThreadsUnread] = useState(() => initialSnapshot?.threadsUnread ?? 0);
   const [threadsVersion, setThreadsVersion] = useState(0);
   const [todoCount, setTodoCount] = useState(() => initialSnapshot?.todoCount ?? 0);
   const [error, setError] = useState('');
+  const [channelError, setChannelError] = useState<{ slug: string; message: string } | null>(null);
+  const [unreadsError, setUnreadsError] = useState(false);
 
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const switcherInitialized = useRef(false);
@@ -110,25 +113,20 @@ function Home() {
   prefs.current = sidebar.data.prefs;
 
   useEffect(() => {
-    if (!user || snapshotHydratedFor.current !== user.id) return;
-    const snapshot = { spaces, channels, conversations, unreads, threadsUnread, todoCount };
-    homeSnapshots.set(user.id, snapshot);
+    if (!user || currentUserId() !== user.id || !spacesReady || !conversationsReady || !unreadsReady) return;
+    const snapshot = { spaces, channels: storedChannels, channelsFor, conversations, unreads, threadsUnread, todoCount };
     try { sessionStorage.setItem(homeSnapshotKey(user.id), JSON.stringify(snapshot)); } catch { /* session cache is best-effort */ }
-  }, [user, spaces, channels, conversations, unreads, threadsUnread, todoCount]);
-
-  useEffect(() => {
-    if (!user || snapshotHydratedFor.current === user.id) return;
-    snapshotHydratedFor.current = user.id;
-    const snapshot = readHomeSnapshot(user.id);
-    if (!snapshot) return;
-    setSpaces(snapshot.spaces); setSpacesReady(true); setChannels(snapshot.channels);
-    setConversations(snapshot.conversations); setConversationsReady(true); setChannelsFor(snapshot.spaces[0]?.slug ?? null);
-    setUnreads(snapshot.unreads); setUnreadsReady(true); setThreadsUnread(snapshot.threadsUnread); setTodoCount(snapshot.todoCount);
-  }, [user, initialSnapshot]);
+  }, [user, spaces, spacesReady, storedChannels, channelsFor, conversations, conversationsReady, unreads, unreadsReady, threadsUnread, todoCount]);
 
   const preferredSlug = slugParam ?? (spacesReady ? loadSetting<string | null>(LAST_SPACE, null) : null);
   const slug = spacesReady && !spaces.some(item => item.slug === preferredSlug) ? spaces[0]?.slug ?? null : preferredSlug;
   const space = spaces.find(item => item.slug === slug) ?? null;
+  const spaceSlug = space?.slug ?? null;
+  const channels = channelsFor === spaceSlug ? storedChannels : [];
+  const activeSpace = useRef(spaceSlug);
+  activeSpace.current = spaceSlug;
+  const channelRequest = useRef(0);
+  const unreadRequest = useRef(0);
 
   useEffect(() => {
     if (!spacesReady || switcherInitialized.current) return;
@@ -204,17 +202,28 @@ function Home() {
     return () => { socket.off('spaces:updated', refresh).off('space:activity', refresh).off('read:updated', refresh).off('connect', refresh); window.removeEventListener(SPACES_CHANGED, refresh); };
   }, [loading, user]);
 
-  const spaceSlug = space?.slug ?? null;
   const loadChannels = useCallback(async () => {
-    if (!spaceSlug) return [];
-    const list = await apiData<Channel[]>(`/api/spaces/${encodeURIComponent(spaceSlug)}/channels`);
-    setChannels(list); setChannelsFor(spaceSlug);
-    return list;
+    if (!spaceSlug || activeSpace.current !== spaceSlug) return [];
+    const request = ++channelRequest.current;
+    setChannelError(null);
+    try {
+      const list = await apiData<Channel[]>(`/api/spaces/${encodeURIComponent(spaceSlug)}/channels`);
+      if (activeSpace.current === spaceSlug && request === channelRequest.current) {
+        setChannels(list); setChannelsFor(spaceSlug);
+      }
+      return list;
+    } catch (cause) {
+      if (activeSpace.current === spaceSlug && request === channelRequest.current) {
+        setChannelError({ slug: spaceSlug, message: requestError(cause) });
+      }
+      throw cause;
+    }
   }, [spaceSlug]);
   useEffect(() => {
-    if (!spaceSlug) { setChannels([]); return; }
+    if (!spaceSlug) { setChannels([]); setChannelsFor(null); return; }
     saveSetting(LAST_SPACE, spaceSlug);
-    loadChannels().catch(cause => setError(requestError(cause)));
+    void loadChannels().catch(() => {});
+    return () => { channelRequest.current++; };
   }, [spaceSlug, loadChannels]);
 
   const loadConversations = useCallback(() => {
@@ -222,8 +231,13 @@ function Home() {
       .catch(() => setConversationsReady(true));
   }, []);
   const loadUnreads = useCallback(() => {
+    const request = ++unreadRequest.current;
+    setUnreadsError(false);
     apiData<{ items: UnreadItem[] }>('/api/me/unreads')
-      .then(page => { setUnreads(page.items); setUnreadsReady(true); }).catch(() => {});
+      .then(page => {
+        if (request === unreadRequest.current) { setUnreads(page.items); setUnreadsReady(true); }
+      })
+      .catch(() => { if (request === unreadRequest.current) setUnreadsError(true); });
   }, []);
   const loadThreads = useCallback(() => {
     apiData<{ items: ThreadItem[] }>('/api/me/threads?limit=50')
@@ -423,7 +437,7 @@ function Home() {
   const channel = channels.find(item => item.id === selected) ?? null;
   const myRank = space?.my_role ? rank[space.my_role] : 0;
   const openingConversation = !!selected && !view && !conversation && !channel &&
-    (!spacesReady || !conversationsReady || (!!spaceSlug && channelsFor !== spaceSlug && !error));
+    (!spacesReady || !conversationsReady || (!!spaceSlug && channelsFor !== spaceSlug && channelError?.slug !== spaceSlug));
   const unreadTotal = unreads.reduce((sum, item) => sum + item.unread, 0);
   const showView = view === 'unreads' || view === 'threads' || view === 'directory' || view === 'todos' || view === 'drafts' || view === 'inbox' || view === 'saved' || view === 'files' || (!conversation && !channel);
   const activeView = view === 'directory' || view === 'todos' || view === 'drafts' || view === 'saved' || view === 'files' || view === 'inbox' ? view : showView && view !== 'threads' ? 'unreads' : view;
@@ -508,7 +522,7 @@ function Home() {
     main = <>
       <ChatHeader {...headerProps} title="Unreads" />
       {selected && conversations.length + channels.length > 0 && <p className="mb-3 text-sm text-white/50">That conversation isn&apos;t in this space. Showing your unread messages instead.</p>}
-      <UnreadsView items={unreads} ready={unreadsReady} userId={user?.id} onOpen={(place, threadId) => openPlace(place, threadId)} onMarkRead={markUnreadItem} />
+      <UnreadsView items={unreads} ready={unreadsReady} loadError={unreadsError} onRetry={loadUnreads} userId={user?.id} onOpen={(place, threadId) => openPlace(place, threadId)} onMarkRead={markUnreadItem} />
     </>;
   }
 
@@ -530,6 +544,10 @@ function Home() {
     </div>
     <section className="conversation-canvas flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface px-3 py-3 sm:px-6 sm:py-4">
       {error && <p role="alert" className="mb-2 text-sm text-rose-500">{error}</p>}
+      {channelError && channelError.slug === spaceSlug && <div role="alert" className="mb-2 flex items-center gap-2 text-sm text-rose-500">
+        <span>Could not load channels. {channelError.message}</span>
+        <UiButton type="button" onClick={() => void loadChannels().catch(() => {})}>Retry channels</UiButton>
+      </div>}
       {main}
     </section>
     </Rail>

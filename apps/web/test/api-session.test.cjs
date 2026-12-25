@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const ts = require('typescript');
 const path = require('node:path');
 function harness(status) {
-  const sandbox = { exports: {}, process: { env: {} }, fetch: async () => ({ status, ok: status === 200, json: async () => ({ detail: 'Unavailable' }) }), Set, Headers, FormData };
+  const sandbox = { exports: {}, require: name => { if (name === './session-cache') return { purgeSessionCaches() {} }; throw Error(name); }, process: { env: {} }, fetch: async () => ({ status, ok: status === 200, json: async () => ({ detail: 'Unavailable' }) }), Set, Headers, FormData };
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/lib/api.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, sandbox);
   return sandbox.exports;
 }

@@ -25,7 +25,7 @@ const domain = z.preprocess(
     .regex(/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/,
       'Enter your company domain, like yourcompany.com')
     .refine(value => !PUBLIC_EMAIL_DOMAINS.includes(value),
-      'Use your company domain. Public email providers like gmail.com would let anyone join.')
+      'Use your company domain rather than a public email provider like gmail.com.')
     .nullable(),
 );
 const channelName = z.string().min(1).max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);

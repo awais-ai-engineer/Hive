@@ -17,11 +17,11 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@hive/shared": "workspace:*",
     "@hive/ui": "workspace:*",
-    "next": "^15.5.0",
+    "next": "15.5.29",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "socket.io-client": "^4.8.0",
-    "zod": "^3.25.0"
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

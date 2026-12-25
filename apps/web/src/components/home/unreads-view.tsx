@@ -15,6 +15,8 @@ import { MessageItem } from '../message-item';
 type Props = {
   items: UnreadItem[];
   ready: boolean;
+  loadError?: boolean;
+  onRetry?: () => void;
   userId?: string;
   onOpen: (place: Place, threadId?: string) => void;
   onMarkRead: (item: UnreadItem) => void;
@@ -47,7 +49,7 @@ function Card({ item, userId, reason, onOpen, onMarkRead }: Pick<Props, 'userId'
 }
 
 /** Everything unread across the viewer's channels and conversations, one card per place. */
-export function UnreadsView({ items, ready, userId, onOpen, onMarkRead }: Props) {
+export function UnreadsView({ items, ready, loadError, onRetry, userId, onOpen, onMarkRead }: Props) {
   const ai = useAiStatus();
   const [sorted, setSorted] = useState(false);
   const [ratings, setRatings] = useState<Rating[] | null>(null);
@@ -65,6 +67,10 @@ export function UnreadsView({ items, ready, userId, onOpen, onMarkRead }: Props)
     return () => { active = false; };
   }, [sorted, ai, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (loadError && !ready) return <EmptyState icon="!" title="Could not load unread messages"
+    description="Check your connection and try again.">
+    <UiButton type="button" onClick={onRetry}>Retry unread messages</UiButton>
+  </EmptyState>;
   if (!ready) return <LoadingState label="Loading unread messages" />;
   if (!items.length) return <EmptyState icon="✓" title="All caught up" description="New mentions, replies and messages will appear here." />;
 
