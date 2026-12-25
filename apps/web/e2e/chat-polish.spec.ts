@@ -70,8 +70,8 @@ test('chat controls fit the canvas, completed huddles show real summaries, and s
   const textbox = page.getByRole('textbox', { name:'Message' });
   await textbox.fill('Schedule this note');
   await expect(page.getByRole('button', { name:'Send', exact:true })).toBeEnabled();
-  const scheduleButton = page.getByRole('button', { name:/Send later/i });
-  await scheduleButton.click();
+  const scheduleButton = page.getByRole('button', { name:'Send', exact:true });
+  await scheduleButton.press('Alt+Enter');
   const schedulePanel = page.getByRole('region', { name:'Send later', exact:true });
   await expect(schedulePanel).toBeVisible();
   await schedulePanel.getByRole('button', { name:'In 1 hour' }).click();
