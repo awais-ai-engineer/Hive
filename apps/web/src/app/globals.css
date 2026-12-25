@@ -443,8 +443,18 @@ body {
 }
 .home-sidebar .on-sidebar {
   background: var(--workspace-sidebar);
-  border-radius: 17px;
+  border-radius: 17px 0 0 17px;
   box-shadow: none;
+}
+/* Extend the workspace sidebar's solid backing beneath the rounded conversation canvas.
+   The negative margin keeps the content width and existing seam exactly in place. */
+@media (width >= 760px) {
+  .home-sidebar {
+    background: var(--workspace-sidebar);
+    border-radius: 17px 0 0 17px;
+    padding-right: 17px;
+    margin-right: -17px;
+  }
 }
 .on-sidebar { --brand-soft-fg: var(--chrome-mark); }
 .rail-global-active, .rail-global-link:is([aria-pressed=true],[aria-expanded=true]) {

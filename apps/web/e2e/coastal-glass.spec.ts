@@ -26,16 +26,28 @@ test('Coastal Glass desktop surfaces, keyboard tab shifter and accessible menu a
     expect(styles.sidebar.image).toBe('none');
     expect(styles.toolbar.shadow).toBe('none');
     expect(styles.rail.radius).toBe('0px');
-    expect(styles.sidebar.radius).toBe('17px');
+    expect(styles.sidebar.radius).toBe('17px 0px 0px 17px');
     expect(styles.canvas.radius).toBe('17px');
     const seam = await page.evaluate(() => {
       const sidebar = document.querySelector('.home-sidebar .on-sidebar')!.getBoundingClientRect();
       const canvas = document.querySelector('.conversation-canvas')!.getBoundingClientRect();
-      return { gap: canvas.left - sidebar.right, top: Math.abs(canvas.top - sidebar.top), bottom: Math.abs(canvas.bottom - sidebar.bottom) };
+      const backing = document.querySelector('.home-sidebar')!;
+      const backed = (x:number, y:number) => document.elementFromPoint(x,y) === backing;
+      return { gap: canvas.left - sidebar.right, top: Math.abs(canvas.top - sidebar.top), bottom: Math.abs(canvas.bottom - sidebar.bottom),
+        overlap: backing.getBoundingClientRect().right - canvas.left,
+        backingColorMatches: getComputedStyle(backing).backgroundColor === getComputedStyle(document.querySelector('.home-sidebar .on-sidebar')!).backgroundColor,
+        upperCutout: backed(canvas.left + 1,canvas.top + 1),
+        lowerCutout: backed(canvas.left + 1,canvas.bottom - 2),
+        canvasAbove: !!document.elementFromPoint(canvas.left + 16,canvas.top + 16)?.closest('.conversation-canvas') };
     });
     expect(Math.abs(seam.gap)).toBeLessThanOrEqual(1);
     expect(seam.top).toBeLessThanOrEqual(1);
     expect(seam.bottom).toBeLessThanOrEqual(1);
+    expect(seam.overlap).toBeCloseTo(17,0);
+    expect(seam.backingColorMatches).toBe(true);
+    expect(seam.upperCutout).toBe(true);
+    expect(seam.lowerCutout).toBe(true);
+    expect(seam.canvasAbove).toBe(true);
   };
   await assertConnected();
   await page.evaluate(()=>document.documentElement.classList.toggle('dark',true));
