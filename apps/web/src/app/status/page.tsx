@@ -9,7 +9,7 @@ import { PolicyLinks } from '../../components/policies/policy-layout';
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000').trim().replace(/\/+$/, '');
 
-type State = 'up' | 'down' | 'checking';
+type State = 'up' | 'down' | 'checking' | 'unknown';
 
 function Dot({ state }: { state: State }) {
   const color = state === 'up' ? 'bg-emerald-400' : state === 'down' ? 'bg-rose-500' : 'bg-amber-400';
@@ -43,7 +43,9 @@ export default function Home() {
     const load = async () => {
       try {
         const res = await fetch(`${API_URL}/api/health`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = (await res.json()) as HealthResponse;
+        if (!data?.services || !['ok','degraded'].includes(data.status) || !(['postgres','redis','moderation'] as const).every(key => ['up','down'].includes(data.services[key]))) throw new Error('Invalid health response');
         if (!cancelled) {
           setHealth(data);
           setApiState('up');
@@ -81,24 +83,23 @@ export default function Home() {
     });
   };
 
-  const svc = (s?: 'up' | 'down'): State => (apiState === 'down' ? 'down' : (s ?? 'checking'));
+  const svc = (s?: 'up' | 'down'): State => (apiState === 'down' ? 'unknown' : (s ?? 'checking'));
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-16">
       <h1 className="text-4xl font-bold tracking-tight">🐝 Hive</h1>
       <p className="mt-2 text-white/60">
-        Communities, real-time chat, and voice rooms. This page checks that every part of the stack
-        is running.
+        Communities, real-time chat, and voice rooms. Live health checks for the web, API and its dependencies.
       </p>
 
       <section className="mt-10 rounded-xl border border-white/10 bg-white/[0.03] px-5">
         <ul>
-          <Row name="Web" detail="Next.js on :3000" state="up" />
-          <Row name="API" detail="Python FastAPI on :4000" state={apiState} />
+          <Row name="Web" detail="Website" state="up" />
+          <Row name="API" detail="Application API" state={apiState} />
           <Row name="Realtime" detail="Socket.IO gateway" state={socketState} />
-          <Row name="PostgreSQL" detail="Docker on :5434" state={svc(health?.services.postgres)} />
-          <Row name="Redis" detail="Docker on :6380" state={svc(health?.services.redis)} />
-          <Row name="Moderation" detail="FastAPI on :8000" state={svc(health?.services.moderation)} />
+          <Row name="PostgreSQL" detail="Primary database" state={svc(health?.services.postgres)} />
+          <Row name="Redis" detail="Realtime and cache store" state={svc(health?.services.redis)} />
+          <Row name="Moderation" detail="Moderation scorer probe" state={svc(health?.services.moderation)} />
         </ul>
       </section>
 
@@ -106,7 +107,7 @@ export default function Home() {
         <UiButton
           onClick={ping}
           disabled={socketState !== 'up'}
-          className="rounded-lg bg-amber-400 px-4 py-2 font-medium text-black disabled:opacity-40"
+          className="auth-button disabled:opacity-40"
         >
           Ping server over WebSocket
         </UiButton>

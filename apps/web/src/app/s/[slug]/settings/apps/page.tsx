@@ -8,6 +8,7 @@ import { useAuth } from '../../../../../lib/auth';
 import { apiData, requestError, type Channel, type Space } from '../../../../../lib/spaces';
 import { base, type Bot, type SlashCommand, type SpaceMemberRow, type Webhook, type Workflow } from '../../../../../lib/apps';
 import { SettingsTabs } from '../../../../../components/apps/parts';
+import { ViewError } from '../../../../../components/ui/secondary-view';
 import { WebhooksSection } from '../../../../../components/apps/webhooks-section';
 import { BotsSection } from '../../../../../components/apps/bots-section';
 import { CommandsSection } from '../../../../../components/apps/commands-section';
@@ -25,11 +26,12 @@ export default function AppsPage() {
   const [commands, setCommands] = useState<SlashCommand[]>([]);
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
   const [members, setMembers] = useState<SpaceMemberRow[]>([]);
-  const [error, setError] = useState('Loading…');
+  const [error, setError] = useState('');
+  const [ready, setReady] = useState(false);
 
   const load = useCallback(async () => {
     const spaceData = await apiData<Space>(base(slug));
-    setSpace(spaceData);
+    setError(''); setReady(false); setSpace(spaceData);
     if (!spaceData.my_role || rank[spaceData.my_role] < rank.admin) { setError('Insufficient role'); return; }
     const [channelData, hookData, botData, commandData, workflowData, memberData] = await Promise.all([
       apiData<Channel[]>(`${base(slug)}/channels`), apiData<Webhook[]>(`${base(slug)}/webhooks`), apiData<Bot[]>(`${base(slug)}/bots`),
@@ -37,23 +39,23 @@ export default function AppsPage() {
       apiData<{ items: SpaceMemberRow[] }>(`${base(slug)}/members`),
     ]);
     setChannels(channelData.filter(channel => channel.type === 'text')); setHooks(hookData); setBots(botData);
-    setCommands(commandData); setWorkflows(workflowData); setMembers(memberData.items); setError('');
+    setCommands(commandData); setWorkflows(workflowData); setMembers(memberData.items); setError(''); setReady(true);
   }, [slug]);
 
   useEffect(() => { if (!loading) load().catch(cause => setError(requestError(cause))); }, [load, loading, user]);
 
   const allowed = !!space?.my_role && rank[space.my_role] >= rank.admin;
   const reload = async () => { try { await load(); } catch (cause) { setError(requestError(cause)); } };
-  if (loading || !space || !allowed) return <main className="mx-auto max-w-3xl px-4 py-10">
+  if (loading || !space || !allowed || !ready) return <main className="mx-auto max-w-3xl px-4 py-10">
     <Link href={`/s/${slug}`} className="text-sm text-brand">← Back to space</Link>
-    {error && (error.startsWith('Loading') ? <LoadingState label="Loading space apps" /> : <p role="alert" className="mt-4 text-rose-500">{error}</p>)}
+    {error ? <ViewError title="Couldn’t load space apps" detail={error} retry={error === 'Insufficient role' ? undefined : () => void reload()} /> : <LoadingState label="Loading space apps" />}
   </main>;
 
   return <main className="mx-auto max-w-3xl space-y-6 px-4 py-10">
     <div><Link href={`/s/${slug}`} className="text-sm text-brand">← {space.name}</Link>
       <h1 className="mt-2 text-3xl font-bold">Space settings</h1></div>
     <SettingsTabs slug={slug} active="apps" />
-    {error && <p role="alert" className="text-rose-500">{error}</p>}
+    {error && <ViewError title="Couldn’t complete that action" detail={error} />}
     <section className="card p-5">
       <h2 className="text-xl font-semibold">Apps directory</h2>
       <p className="mt-1 text-sm text-white/70">Connect Hive to other tools and automate routine work. Only owners and admins see this page; secrets are shown once when created.</p>

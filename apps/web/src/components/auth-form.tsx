@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { loginSchema, signupSchema } from '@hive/shared';
 import { useAuth } from '../lib/auth';
+import { safeReturnPath } from '../lib/return-path';
 import { Icon, Logo, type IconName } from './ui/icons';
 
 export default function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
@@ -22,7 +23,7 @@ export default function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const next = params.get('next');
-    if (next && /^\/(?![/\\])/.test(next)) setNextQuery(`?${new URLSearchParams({ next })}`);
+    if (next) setNextQuery(`?${new URLSearchParams({ next: safeReturnPath(next) })}`);
     const reason = params.get('authError');
     if (reason === 'unavailable') setError('Google sign-in is not configured yet.');
     else if (reason === 'account') setError('This email is connected to a different Google account. Try that account or log in with email and password.');
@@ -45,8 +46,7 @@ export default function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
         await auth.login(parsed.data);
       }
       const next = new URLSearchParams(window.location.search).get('next');
-      const safe = next && /^\/(?![/\\])/.test(next) ? next : '/home';
-      router.push(safe);
+      router.push(safeReturnPath(next));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Please try again.');
     } finally {
@@ -66,7 +66,7 @@ export default function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
 
   function googleLogin() {
     const next = new URLSearchParams(window.location.search).get('next');
-    const query = next ? `?${new URLSearchParams({ next })}` : '';
+    const query = next ? `?${new URLSearchParams({ next: safeReturnPath(next) })}` : '';
     window.location.assign(`/api/auth/google/start${query}`);
   }
 

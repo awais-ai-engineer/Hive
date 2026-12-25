@@ -24,12 +24,15 @@ export function PushCard() {
   const [quiet, setQuiet] = useState<Quiet | null>(null);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  const [savingQuiet, setSavingQuiet] = useState(false);
   useEffect(() => { apiData<Quiet>('/api/push/settings').then(setQuiet).catch(cause => setError(requestError(cause))); }, []);
 
   async function saveQuiet(next: Quiet) {
-    setError(''); setQuiet(next);
+    if (savingQuiet) return;
+    const prior = quiet; setSavingQuiet(true); setError(''); setQuiet(next);
     try { setQuiet(await apiData<Quiet>('/api/push/settings', { method: 'PUT', body: JSON.stringify(next) })); }
-    catch (cause) { setError(requestError(cause)); }
+    catch (cause) { setQuiet(prior); setError(requestError(cause)); }
+    finally { setSavingQuiet(false); }
   }
   async function sendTest() {
     setError(''); setNote('');
@@ -56,12 +59,12 @@ export function PushCard() {
     <div className="mt-5 border-t border-white/10 pt-4">
       <div className="flex items-start justify-between gap-4">
         <div><p className="font-medium">Quiet hours</p><p className="text-sm text-white/60">No push notifications during these hours. They still wait in your inbox.</p></div>
-        <Switch on={quietOn} label="Quiet hours" disabled={!quiet}
+        <Switch on={quietOn} label="Quiet hours" disabled={!quiet || savingQuiet}
           onClick={() => void saveQuiet(quietOn ? { quietStart: null, quietEnd: null, timezone: null } : { quietStart: 22 * 60, quietEnd: 7 * 60, timezone: zone })} />
       </div>
       {quiet && quietOn && <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-        <label>From <UiTimePicker label="From" className="auth-input !w-auto" value={toTime(quiet.quietStart!)} onChange={event => event.target.value && void saveQuiet({ ...quiet, quietStart: toMinutes(event.target.value), timezone: zone })} /></label>
-        <label>Until <UiTimePicker label="Until" className="auth-input !w-auto" value={toTime(quiet.quietEnd!)} onChange={event => event.target.value && void saveQuiet({ ...quiet, quietEnd: toMinutes(event.target.value), timezone: zone })} /></label>
+        <label>From <UiTimePicker label="From" disabled={savingQuiet} className="auth-input !w-auto" value={toTime(quiet.quietStart!)} onChange={event => event.target.value && void saveQuiet({ ...quiet, quietStart: toMinutes(event.target.value), timezone: zone })} /></label>
+        <label>Until <UiTimePicker label="Until" disabled={savingQuiet} className="auth-input !w-auto" value={toTime(quiet.quietEnd!)} onChange={event => event.target.value && void saveQuiet({ ...quiet, quietEnd: toMinutes(event.target.value), timezone: zone })} /></label>
         <span className="text-white/50">Time zone: {quiet.timezone ?? zone}</span>
       </div>}
     </div>

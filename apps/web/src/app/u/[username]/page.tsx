@@ -4,9 +4,10 @@ import { Button as UiButton, LoadingState } from '@hive/ui';
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Avatar } from '../../../components/ui/avatar';
 import { Icon } from '../../../components/ui/icons';
+import { ViewError } from '../../../components/ui/secondary-view';
 import { ReportDialog } from '../../../components/report-dialog';
 import { API_URL, apiFetch } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
@@ -31,12 +32,24 @@ export default function ProfilePage() {
   const [busy, setBusy] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
+  const generation = useRef(0);
+  const load = useCallback(async () => {
+    const version = ++generation.current;
+    setProfile(null); setMissing(false); setError(''); setMenu(false); setConfirmBlock(false); setReporting(false); setBusy(false);
+    try {
+      const value = await apiData<Profile>(`/api/users/${encodeURIComponent(username)}`);
+      if (version === generation.current) setProfile(value);
+    } catch (cause) {
+      if (version !== generation.current) return;
+      const detail = requestError(cause);
+      if (/not found|doesn.t exist/i.test(detail)) setMissing(true); else setError(detail);
+    }
+  }, [username]);
   useEffect(() => {
     if (loading) return;
-    setProfile(null); setMissing(false);
-    apiData<Profile>(`/api/users/${encodeURIComponent(username)}`).then(setProfile)
-      .catch(cause => { const text = requestError(cause); if (/not found|exist/i.test(text)) setMissing(true); else setError(text); });
-  }, [username, loading, user?.id]);
+    void load();
+    return () => { generation.current++; };
+  }, [loading, user?.id, load]);
 
   useEffect(() => {
     if (!menu) return;
@@ -72,7 +85,7 @@ export default function ProfilePage() {
     <p className="mt-2 text-white/60">Check the username, or they may have changed it.</p>
     <Link href="/spaces" className="auth-button mt-6">Explore spaces</Link>
   </main>;
-  if (!profile) return error ? <main role="alert" className="p-16 text-center text-white/60">{error}</main> : <LoadingState label="Loading profile" />;
+  if (!profile) return error ? <main className="mx-auto max-w-lg px-4 py-12"><ViewError title="Couldn’t load profile" detail={error} retry={() => void load()} /></main> : <LoadingState label="Loading profile" />;
 
   const own = user?.id === profile.id;
   const name = profile.display_name || profile.username;
@@ -80,15 +93,15 @@ export default function ProfilePage() {
   const item = 'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left justify-start text-sm hover:bg-[var(--surface-2)]';
   return <main className="mx-auto max-w-2xl px-4 py-6">
     <article className="card overflow-hidden">
-      <div className="relative h-32 overflow-hidden bg-gradient-to-br from-[#fcd77f] via-[#f2a516] to-[#15171c] sm:h-40">
+      <div className="relative h-32 overflow-hidden hive-profile-cover sm:h-40">
         {profile.cover_url && <img src={profile.cover_url.startsWith('/') ? `${API_URL}${profile.cover_url}` : profile.cover_url} alt="" className="h-full w-full object-cover" />}
-        {own && <Link href="/settings" className="absolute right-3 top-3 rounded-lg bg-[rgb(0_0_0/0.5)] px-3 py-1.5 text-sm font-medium hover:bg-[rgb(0_0_0/0.7)]" style={{ color: '#fff' }}>Edit cover</Link>}
+        {own && <Link href="/settings?section=profile#profile-cover" className="absolute right-3 top-3 rounded-lg bg-[rgb(0_0_0/0.5)] px-3 py-1.5 text-sm font-medium hover:bg-[rgb(0_0_0/0.7)]" style={{ color: '#fff' }}>Edit cover</Link>}
       </div>
       <div className="px-5 pb-6 sm:px-8">
         <div className="-mt-12 flex items-end justify-between gap-3">
           <div className="rounded-full border-4 border-[var(--surface)] bg-surface"><Avatar name={profile.username} src={profile.avatar_url} size={96} online={profile.online} /></div>
           <div className="flex items-center gap-2 pb-1">
-            {own ? <Link href="/settings" className="btn-ghost"><Icon name="edit" size={16} />Edit profile</Link>
+            {own ? <Link href="/settings?section=profile" className="btn-ghost"><Icon name="edit" size={16} />Edit profile</Link>
               : user && <>
                 {!profile.blocked_by_me && <UiButton type="button" onClick={message} disabled={busy} className="auth-button"><Icon name="message" size={16} />Message</UiButton>}
                 <div ref={menuRef} className="relative">
