@@ -1,0 +1,105 @@
+name: Isolated HIVE load QA (no deploy)
+on:
+  push:
+    branches: [qa/isolated-hive-load-dec25]
+permissions:
+  contents: read
+jobs:
+  capacity:
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [baseline, render-api-quota]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: hive
+          POSTGRES_PASSWORD: hive
+          POSTGRES_DB: hive
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U hive"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6380:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: apps/server
+    env:
+      DATABASE_URL: postgresql+asyncpg://hive:hive@127.0.0.1:5434/hive
+      REDIS_URL: redis://127.0.0.1:6380
+      JWT_SECRET: disposable-qa-secret-not-for-production
+      SOCKETIO_CHANNEL: hive-isolated-load-qa
+      AI_PROVIDER: disabled
+      ANTHROPIC_API_KEY: ''
+      OPENROUTER_API_KEY: ''
+      GROQ_API_KEY: ''
+      GROQ_FREE_PLAN_CONFIRMED: 'false'
+      STORAGE_DRIVER: local
+      MODERATION_URL: http://127.0.0.1:4877
+      UPLOAD_DIR: /tmp/hive-load-qa-uploads
+      BENCH_PROFILE: ${{ matrix.profile }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install uv && uv sync --frozen
+      - name: Create disposable schema and synthetic fixture
+        run: |
+          uv run alembic upgrade head
+          PYTHONPATH=. uv run python hive_load_probe.py seed
+      - name: Launch isolated API
+        shell: bash
+        run: |
+          set -eu
+          if [[ "$BENCH_PROFILE" == render-api-quota ]]; then
+            sudo systemd-run --unit=hive-load-qa --uid="$(id -u)" --gid="$(id -g)" --working-directory="$PWD"               -p CPUQuota=10% -p MemoryMax=512M               --setenv="DATABASE_URL=$DATABASE_URL" --setenv="REDIS_URL=$REDIS_URL"               --setenv="JWT_SECRET=$JWT_SECRET" --setenv="SOCKETIO_CHANNEL=$SOCKETIO_CHANNEL"               --setenv="AI_PROVIDER=disabled" --setenv="STORAGE_DRIVER=local"               --setenv="MODERATION_URL=$MODERATION_URL" --setenv="UPLOAD_DIR=$UPLOAD_DIR"               "$PWD/.venv/bin/python" -m uvicorn app.main:app --host 127.0.0.1 --port 4876 --log-level warning --no-access-log
+            sleep 1
+            PID="$(sudo systemctl show hive-load-qa --property MainPID --value)"
+            sudo systemctl show hive-load-qa --property CPUQuotaPerSecUSec --property MemoryMax --property MainPID
+          else
+            "$PWD/.venv/bin/python" -m uvicorn app.main:app --host 127.0.0.1 --port 4876 --log-level warning --no-access-log > api-load.log 2>&1 &
+            PID=$!
+          fi
+          echo "BENCH_API_PID=$PID" >> "$GITHUB_ENV"
+          for attempt in $(seq 1 40); do
+            if curl -fsS --max-time 2 http://127.0.0.1:4876/api/health >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "Isolated API did not start" >&2
+          exit 1
+      - name: Run bounded real HTTP, Socket.IO and Huddle signaling loads
+        run: PYTHONPATH=. uv run python hive_load_probe.py
+      - name: API diagnostics and stop
+        if: always()
+        shell: bash
+        run: |
+          if [[ "$BENCH_PROFILE" == render-api-quota ]]; then
+            sudo journalctl -u hive-load-qa --no-pager -n 100 > api-load.log || true
+            sudo systemctl stop hive-load-qa || true
+          elif [[ -n "${BENCH_API_PID:-}" ]]; then
+            kill "$BENCH_API_PID" || true
+          fi
+          tail -50 api-load.log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hive-load-${{ matrix.profile }}
+          path: |
+            apps/server/hive-load-results.json
+            apps/server/api-load.log
+          retention-days: 3
