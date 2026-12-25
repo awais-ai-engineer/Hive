@@ -18,7 +18,7 @@ const community = '/signup?next=%2Fspaces%2Fnew%3Ftype%3Dcommunity';
 
 function WorkspacePreview() {
   return <figure className={styles.preview} aria-label="Illustrative Hive workspace, showing messages, a huddle and channels">
-    <div className={styles.windowTop}><span className={styles.miniBrand}><Logo size={22} /> Hive</span><span className={styles.search}><Icon name="search" size={14} /> Search workspace</span><Icon name="bell" size={18} /></div>
+    <div className={styles.windowTop}><span className={styles.miniBrand}><Logo size={22} /> <span className="hive-wordmark">Hive</span></span><span className={styles.search}><Icon name="search" size={14} /> Search workspace</span><Icon name="bell" size={18} /></div>
     <div className={styles.windowBody} aria-hidden>
       <div className={styles.rail}>{(['home','message','bell','more'] as IconName[]).map((icon, ix) => <span key={icon} data-active={ix === 0}><Icon name={icon} size={20} /></span>)}</div>
       <div className={styles.sidebar}><p className={styles.workspace}><img src="/avatars/space-2.svg" alt="" />Northwind</p><p className={styles.sidebarLabel}>CHANNELS</p>{['general', 'design', 'product', 'releases'].map((channel, i) => <span key={channel} className={i === 0 ? styles.selected : styles.channel}>#&nbsp; {channel}</span>)}<p className={styles.sidebarLabel}>DIRECT MESSAGES</p><span className={styles.channel}><img src="/avatars/person-1.svg" alt="" /> Maya</span><span className={styles.channel}><img src="/avatars/person-2.svg" alt="" /> Noah</span></div>
@@ -60,6 +60,6 @@ export default function PublicLanding({ guide = false }: { guide?: boolean }) {
       <div className={styles.featureGrid}>{FEATURES.map(feature => <article key={feature.title}><Icon name={feature.icon} size={22} /><h3>{feature.title}</h3><p>{feature.text}</p></article>)}</div>
     </section>
     <section className={styles.cta}><div><h2>Bring your people together.</h2><p>Start with an account, then create or join a space.</p></div><Link className={styles.primary} href="/signup">Create an account <Icon name="chevronRight" size={16} /></Link></section>
-    <footer className={styles.footer}><div><span className={styles.footerBrand}><Logo size={22} /> Hive</span><p>Communication and collaboration, together.</p><Link href="/status">Service status</Link> · <Link href="/guide">Product guide</Link></div><div><h3>Trust &amp; community</h3><PolicyLinks /><p className={styles.draft}>Policy documents are marked as templates pending legal review.</p></div></footer>
+    <footer className={styles.footer}><div><span className={styles.footerBrand + ' light-brand'}><Logo size={22} /> <span className="hive-wordmark">Hive</span></span><p>Communication and collaboration, together.</p><Link href="/status">Service status</Link> · <Link href="/guide">Product guide</Link></div><div><h3>Trust &amp; community</h3><PolicyLinks /><p className={styles.draft}>Policy documents are marked as templates pending legal review.</p></div></footer>
   </main>;
 }
