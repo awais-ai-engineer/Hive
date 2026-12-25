@@ -1,11 +1,13 @@
 'use client';
 
+import { ViewError } from '../ui/secondary-view';
+
 import { Tooltip as UiTooltip } from '@hive/ui';
 
 import { Button as UiButton, Input as UiInput, Select as UiSelect, DatePicker as UiDatePicker, LoadingState } from '@hive/ui';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState, type DragEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { placeHref } from '../../lib/home';
 import { socket } from '../../lib/socket';
 import { requestError } from '../../lib/spaces';
@@ -37,20 +39,24 @@ export function TasksBoard({ userId }: { userId: string }) {
   const [fromChat, setFromChat] = useState(false);
   const [title, setTitle] = useState('');
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const loadVersion = useRef(0);
   const [dragging, setDragging] = useState<string | null>(null);
 
   const load = useCallback(() => {
+    const version = ++loadVersion.current;
+    setLoadError('');
     Promise.all([tasksApi.list(scope), tasksApi.list('done')]).then(([active, finished]) => {
+      if (version !== loadVersion.current) return;
       setOpen(active);
       setDone(finished.filter(task => scope === 'mine' ? (task.assignee?.id ?? task.created_by?.id) === userId : task.created_by?.id === userId && task.assignee?.id !== userId).slice(0, 30));
-      setError('');
-    }).catch(cause => setError(requestError(cause)));
+    }).catch(cause => { if (version === loadVersion.current) setLoadError(requestError(cause)); });
   }, [scope, userId]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { setOpen(null); setDone([]); load(); return () => { loadVersion.current++; }; }, [load]);
   useEffect(() => {
-    socket.on('task:updated', load);
+    socket.on('task:updated', load).on('connect', load);
     window.addEventListener(TASKS_CHANGED, load);
-    return () => { socket.off('task:updated', load); window.removeEventListener(TASKS_CHANGED, load); };
+    return () => { socket.off('task:updated', load).off('connect', load); window.removeEventListener(TASKS_CHANGED, load); };
   }, [load]);
 
   const all = [...(open ?? []), ...done];
@@ -102,7 +108,7 @@ export function TasksBoard({ userId }: { userId: string }) {
     </li>;
   };
 
-  return <div className="flex min-h-0 flex-1 gap-5">
+  return <div className="relative flex min-h-0 flex-1 gap-5">
     <section aria-label="Tasks" className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="mr-auto">
@@ -119,8 +125,9 @@ export function TasksBoard({ userId }: { userId: string }) {
         <UiInput className="auth-input !mt-0" value={title} maxLength={200} onChange={event => setTitle(event.target.value)} placeholder="Add a task… press Enter" aria-label="New task" />
         <UiButton className="auth-button shrink-0" disabled={!title.trim()}><Icon name="plus" size={15} />New task</UiButton>
       </form>
-      {error && <p role="alert" className="mb-3 text-sm text-rose-500">{error}</p>}
-      {open === null ? <LoadingState label="Loading tasks" />
+      {error && <ViewError detail={error} />}
+    {loadError && <ViewError title="Couldn’t load tasks" detail={loadError} retry={load} />}
+      {open === null ? !loadError && <LoadingState label="Loading tasks" />
         : <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto md:grid-cols-3">
           {COLUMNS.map(column => {
             const list = visible.filter(task => task.status === column.status);
@@ -133,7 +140,7 @@ export function TasksBoard({ userId }: { userId: string }) {
         </div>}
     </section>
 
-    <aside aria-label="Task details" className="hidden w-80 shrink-0 border-l border-[var(--border)] pl-5 xl:block">
+    <aside aria-label="Task details" className={`${current ? "absolute inset-0 z-20 block overflow-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xl" : "hidden"} xl:static xl:block xl:w-80 xl:shrink-0 xl:rounded-none xl:border-0 xl:border-l xl:bg-transparent xl:p-0 xl:pl-5 xl:shadow-none`}>
       {!current ? <div className="mt-24 text-center text-sm text-white/50"><Icon name="checkSquare" size={32} className="mx-auto mb-2 opacity-60" />Select a task to see and edit its details. Drag cards between columns to change their status.</div> : <div className="space-y-4">
         <div className="flex items-start justify-between gap-2">
           <p className="flex items-center gap-1.5 text-xs text-white/55"><span className="h-2 w-2 rounded-sm bg-[var(--brand)]" />{placeName(current)}</p>
@@ -142,14 +149,14 @@ export function TasksBoard({ userId }: { userId: string }) {
         <h3 className="text-lg font-bold">{current.title}</h3>
         <dl className="grid grid-cols-[6rem_1fr] items-center gap-y-3 text-sm">
           <dt className="text-white/55">Status</dt>
-          <dd><UiSelect aria-label="Choose option" className="auth-input !mt-0 !py-1.5" value={current.status} onChange={event => void patch(current, { status: event.target.value as Status })}>
+          <dd><UiSelect aria-label="Task status" className="auth-input !mt-0 !py-1.5" value={current.status} onChange={event => void patch(current, { status: event.target.value as Status })}>
             {COLUMNS.map(column => <option key={column.status} value={column.status}>{column.title}</option>)}</UiSelect></dd>
           <dt className="text-white/55">Assignee</dt>
           <dd className="flex items-center gap-2">{current.assignee ? <><Avatar name={current.assignee.username} src={current.assignee.avatar_url} size={22} />{current.assignee.username}{current.assignee.id === userId && ' (you)'}</> : <span className="text-white/50">Nobody</span>}</dd>
           <dt className="text-white/55">Due</dt>
           <dd><UiDatePicker label="Date" className="auth-input !mt-0 !py-1.5" value={toDay(current.due_at)} onChange={event => void patch(current, { due_at: event.target.value ? dueFromDay(event.target.value) : null })} /></dd>
           <dt className="text-white/55">Priority</dt>
-          <dd><UiSelect aria-label="Choose option" className="auth-input !mt-0 !py-1.5" value={current.priority ?? ''} onChange={event => void patch(current, { priority: (event.target.value || null) as Task['priority'] })}>
+          <dd><UiSelect aria-label="Task priority" className="auth-input !mt-0 !py-1.5" value={current.priority ?? ''} onChange={event => void patch(current, { priority: (event.target.value || null) as Task['priority'] })}>
             <option value="">None</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></UiSelect></dd>
         </dl>
         {current.notes && <p className="whitespace-pre-wrap rounded-xl bg-[var(--surface-2)] p-3 text-sm">{current.notes}</p>}

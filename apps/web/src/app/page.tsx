@@ -1,5 +1,5 @@
-import AuthForm from '../components/auth-form';
+import PublicLanding from '../components/public-landing';
 
 export default function Home() {
-  return <AuthForm mode="login" />;
+  return <PublicLanding />;
 }

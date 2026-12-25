@@ -43,7 +43,7 @@ export function configureSounds(value: Partial<SoundPreferences>) {
 }
 export async function loadSounds() { configureSounds(await responseData<SoundPreferences>(await apiFetch('/api/me/sounds'))); }
 export async function saveSounds(value: SoundPreferences) { configureSounds(await responseData<SoundPreferences>(await apiFetch('/api/me/sounds', { method: 'PUT', body: JSON.stringify(value) }))); }
-export function suppressSounds(value: boolean) { suppressed = value; if (value) { stopRing(); if (!current?.mandatory) stopCurrent(); } }
+export function suppressSounds(value: boolean) { if (suppressed === value) return; suppressed = value; if (value) { stopRing(); if (!current?.mandatory) stopCurrent(); } }
 export function soundsEnabled() { return preferences.enabled; }
 export function setSoundsEnabled(on: boolean) { configureSounds({ enabled: on }); void saveSounds(preferences).catch(() => {}); }
 function audio() {
@@ -96,8 +96,8 @@ function drain() {
   if (current || !unlocked || context?.state !== 'running') return;
   const next = pending.shift(); if (next) void perform(next.event, next.id, { mandatory: next.mandatory }).catch(() => {}).finally(() => { if (!current) drain(); });
 }
-type Options = { mandatory?: boolean; preview?: boolean; volume?: number; ringId?: string };
-function allowed(event: SoundEvent, options: Options) { return (!options.ringId || ring?.id === options.ringId) && (options.mandatory || options.preview || (!suppressed && preferences.enabled && preferences.volume > 0 && preferences[soundEvents[event].category] && preferences.events[event] !== false)); }
+type Options = { mandatory?: boolean; preview?: boolean; volume?: number; ringId?: string; focusMention?: boolean };
+function allowed(event: SoundEvent, options: Options) { return (!options.ringId || ring?.id === options.ringId) && (options.mandatory || options.preview || ((!suppressed || options.focusMention && event === "mention") && preferences.enabled && preferences.volume > 0 && preferences[soundEvents[event].category] && preferences.events[event] !== false)); }
 async function perform(event: SoundEvent, id: string | undefined, options: Options = {}) {
   if (!allowed(event, options) || (id && seen.has(id))) return;
   if (!unlocked || audio()?.state !== 'running') {
@@ -140,6 +140,8 @@ async function perform(event: SoundEvent, id: string | undefined, options: Optio
 }
 function dispatch(event: SoundEvent, id: string | undefined, options: Options = {}) { void perform(event, id, options).catch(() => { if (current?.event === event) stopCurrent(); }); }
 export function playSound(event: SoundEvent, _category?: SoundCategory, id?: string, preview = false) { dispatch(event, id, { preview }); }
+/** Only a server-authorized mention can bypass the current Focus audio mute. User sound preferences still apply. */
+export function playFocusMention(id: string) { dispatch('mention', id, { focusMention: true }); }
 export function previewSound(event: SoundEvent, value = preferences.volume) { unlockSounds(); dispatch(event, undefined, { preview: true, volume: value }); }
 export function announceSound(event: SoundEvent, id: string) { dispatch(event, id, { mandatory: true }); }
 export function playMessageSound(id?: string) { playSound('incoming', 'messages', id); }

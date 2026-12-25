@@ -11,7 +11,8 @@ export const makeSpace = (id: string, name: string, kind: Space['kind'], extra: 
 const fixtures = [makeSpace('studio', 'Studio Team', 'work'), makeSpace('design', 'Design Team', 'work'),
   makeSpace('garden', 'Garden Club', 'community', { unread: 4, unreadCount: 4, mentionCount: 2 })].map((space, index) => ({ ...space, position: index }));
 
-export async function mockApi(page: Page, initial: Space[] = fixtures, withChannel = false) {
+export type FocusFixture = { current: { id: string; ends_at: string; allow_mentions: boolean } | null; durationMs?: number };
+export async function mockApi(page: Page, initial: Space[] = fixtures, withChannel = false, focusFixture: FocusFixture = { current: null }) {
   let spaces = structuredClone(initial);
   let failOrder = false;
   const saved: string[][] = [];
@@ -25,7 +26,14 @@ export async function mockApi(page: Page, initial: Space[] = fixtures, withChann
     let body: unknown = {};
     if (path === '/api/auth/refresh') body = { access_token: 'fixture-session', token_type: 'bearer', user: { id: 'alice', username: 'alice', email: 'alice@hive.test', avatar_url: null, created_at: '2026-01-01T00:00:00Z', appear_offline: false } };
     else if (path === '/api/uploads/limits') body = { image: 10, video: 50, audio: 10, file: 10 };
-    else if (path === '/api/me/communication-state') body = { sounds: { enabled: true, volume: 0.35, messages: true, huddles: true, activity: true, feedback: true }, suppress: false };
+    else if (path === '/api/me/communication-state') body = { sounds: { enabled: true, volume: 0.35, messages: true, huddles: true, activity: true, feedback: true }, suppress: !!focusFixture.current && Date.parse(focusFixture.current.ends_at) > Date.now(), focus: focusFixture.current && Date.parse(focusFixture.current.ends_at) > Date.now() ? focusFixture.current : null };
+    else if (path === '/api/me/focus' && route.request().method() === 'POST') {
+      const data = route.request().postDataJSON();
+      focusFixture.current = { id: 'focus-fixture', ends_at: new Date(Date.now() + (focusFixture.durationMs ?? data.minutes * 60000)).toISOString(), allow_mentions: data.allow_mentions };
+      body = focusFixture.current;
+    } else if (path === '/api/me/focus/focus-fixture' && route.request().method() === 'DELETE') {
+      focusFixture.current = null; return route.fulfill({status: 204});
+    }
     else if (path === '/api/me/availability' || path.endsWith('/availability')) body = [];
     else if (path === '/api/me/sounds') body = { enabled: true, volume: 0.35, messages: true, huddles: true, activity: true, feedback: true };
     else if (path === '/api/me/spaces') body = spaces;

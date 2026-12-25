@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mockApi } from './fixtures';
+import { mockApi, type FocusFixture } from './fixtures';
 
 test('channel shortcuts stay unique and the shared message picker opens', async ({ page }) => {
   await mockApi(page, undefined, true);
@@ -47,7 +47,7 @@ test('DMs opens recent chats and keeps the people directory accessible', async (
   await expect(page.getByRole('searchbox', { name: 'Search people' })).toBeVisible();
 });
 
-test('rail profile and focus leave one workspace title and a reversible reading mode', async ({ page }) => {
+test('rail profile and timed Focus session leave one workspace title and restore conversations', async ({ page }) => {
   await mockApi(page, undefined, true);
   await page.goto('/home?s=studio&c=studio-channel');
   const main = page.getByRole('navigation', { name: 'Main' });
@@ -56,8 +56,43 @@ test('rail profile and focus leave one workspace title and a reversible reading 
   const focus = main.getByRole('button', { name: 'Focus mode' });
   const conversations = page.getByRole('navigation', { name: 'Conversations' });
   await focus.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', {name: '15 min'}).click();
+  await dialog.getByRole('checkbox', {name: /Allow direct mentions/}).check();
+  await dialog.getByRole('button', {name: 'Start Focus'}).click();
   await expect(conversations).toBeHidden();
   await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible();
+  await expect(focus).toHaveAttribute('aria-pressed', 'true');
+  await expect(main.locator('.focus-unread-dot')).toHaveAttribute('aria-label', '3 unread');
+  await page.reload();
+  await expect(focus).toHaveAttribute('aria-pressed', 'true');
   await focus.click();
+  await expect(dialog.getByText(/Direct mention notifications are allowed/)).toBeVisible();
+  await dialog.getByRole('button', {name: 'End Focus'}).click();
   await expect(conversations).toBeVisible();
+  await expect(focus).toHaveAttribute('aria-pressed', 'false');
+});
+
+
+test('Focus synchronizes across tabs and automatically restores conversations at expiry', async ({ page, context }) => {
+  const shared: FocusFixture = { current: null, durationMs: 12_000 };
+  const other = await context.newPage();
+  try {
+    await mockApi(page, undefined, true, shared);
+    await mockApi(other, undefined, true, shared);
+    const url = '/home?s=studio&c=studio-channel';
+    await page.goto(url);
+    await other.goto(url);
+    const firstFocus = page.getByRole('navigation', { name: 'Main' }).getByRole('button', {name:'Focus mode'});
+    const otherFocus = other.getByRole('navigation', { name: 'Main' }).getByRole('button', {name:'Focus mode'});
+    await expect(otherFocus).toHaveAttribute('aria-pressed', 'false');
+    await firstFocus.click();
+    await page.getByRole('dialog').getByRole('button', {name:'Start Focus'}).click();
+    await expect(firstFocus).toHaveAttribute('aria-pressed', 'true');
+    await expect(otherFocus).toHaveAttribute('aria-pressed', 'true');
+    await expect(other.getByRole('navigation', {name:'Conversations'})).toBeHidden();
+    await expect(firstFocus).toHaveAttribute('aria-pressed', 'false', {timeout: 20_000});
+    await expect(otherFocus).toHaveAttribute('aria-pressed', 'false', {timeout: 20_000});
+    await expect(other.getByRole('navigation', {name:'Conversations'})).toBeVisible();
+  } finally { await other.close(); }
 });

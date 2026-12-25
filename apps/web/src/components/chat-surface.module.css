@@ -1,0 +1,19 @@
+.connectionStatus {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  margin: 0 auto .5rem; max-width: 100%; width: max-content;
+  border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px;
+  background: var(--surface-2); color: var(--fg-base); font-size: .75rem;
+}
+.connectionDot { width: 7px; height: 7px; border-radius: 50%; background: var(--warning); }
+@media (prefers-reduced-motion: no-preference) {
+  .connectionDot { animation: connectionPulse 1.6s ease-in-out infinite; }
+  @keyframes connectionPulse { 50% { opacity: .45; } }
+}
+.threadHeader { display: flex; align-items: center; justify-content: space-between; padding: .15rem 0 .7rem; margin-bottom: .6rem; border-bottom: 1px solid var(--border); }
+.threadTitle { font-size: .92rem; font-weight: 600; letter-spacing: -.01em; }
+.threadClose { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 8px; color: var(--muted); transition: background-color 150ms ease, color 150ms ease; }
+.threadClose:hover { background: var(--surface-2); color: var(--fg-base); }
+.replyDivider { display: flex; align-items: center; gap: .65rem; padding: .75rem .55rem .25rem; color: var(--muted); font-size: .72rem; }
+.replyDivider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+@media (prefers-reduced-motion: reduce) { .threadClose { transition: none; } }
+@media (pointer: coarse), (width < 760px) { .threadClose { width: 44px; height: 44px; } }

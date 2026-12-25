@@ -13,13 +13,17 @@ export default function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   const auth = useAuth();
   const router = useRouter();
   const [error, setError] = useState('');
+  const [nextQuery, setNextQuery] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const googleEnabled = process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED === 'true';
   const signup = mode === 'signup';
   const title = signup ? 'Sign up' : 'Log in';
 
   useEffect(() => {
-    const reason = new URLSearchParams(window.location.search).get('authError');
+    const params = new URLSearchParams(window.location.search);
+    const next = params.get('next');
+    if (next && /^\/(?![/\\])/.test(next)) setNextQuery(`?${new URLSearchParams({ next })}`);
+    const reason = params.get('authError');
     if (reason === 'unavailable') setError('Google sign-in is not configured yet.');
     else if (reason === 'account') setError('This email is connected to a different Google account. Try that account or log in with email and password.');
     else if (reason === 'failed') setError('Google sign-in could not be completed. Please try again.');
@@ -75,7 +79,7 @@ export default function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
     <main className="grid min-h-[calc(100dvh-4rem)] lg:grid-cols-2">
       <section className="relative hidden overflow-hidden bg-gradient-to-br from-[var(--rail)] via-[var(--auth-hero-mid)] to-[var(--auth-hero-end)] p-12 lg:flex lg:flex-col lg:justify-center" style={{ color: 'var(--rail-fg)' }}>
         <div aria-hidden className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-[rgb(255_255_255/0.12)] blur-3xl" />
-        <div aria-hidden className="absolute -bottom-24 left-10 h-72 w-72 rounded-full bg-amber-400/20 blur-3xl" />
+        <div aria-hidden className="absolute -bottom-24 left-10 h-72 w-72 rounded-full bg-[color-mix(in_srgb,var(--chrome-mark)_20%,transparent)] blur-3xl" />
         <div className="relative max-w-md">
           <Logo size={44} />
           <h2 className="mt-6 text-4xl font-extrabold leading-tight">Chat, discuss and build <span style={{ color: 'var(--brand)' }}>together.</span></h2>
@@ -89,7 +93,7 @@ export default function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
       <section className="flex items-center justify-center px-4 py-12">
         <div className="card animate-in w-full max-w-md p-7 sm:p-8">
           <h1 className="text-2xl font-extrabold">{signup ? 'Create your account' : 'Welcome back'}</h1>
-          <p className="mt-1 text-sm text-white/55">{signup ? 'It takes less than a minute.' : 'Log in to continue to Hive.'}</p>
+          <p className="mt-1 text-sm text-white/55">{signup ? 'Create an account to start or join a workspace.' : 'Log in to continue to Hive.'}</p>
           <form onSubmit={submit} className="mt-6 space-y-4">
             {signup && <label className="block text-sm font-medium">Username
               <UiInput className="auth-input" name="username" autoComplete="username" required minLength={3} maxLength={32} pattern="[a-zA-Z0-9_]+" placeholder="e.g. awais_dev" />
@@ -115,7 +119,7 @@ export default function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
           </form>
           <p className="mt-6 text-center text-sm text-white/60">
             {signup ? 'Already have an account? ' : 'New to Hive? '}
-            <Link className="font-semibold text-brand hover:underline" href={signup ? '/login' : '/signup'}>{signup ? 'Log in' : 'Create an account'}</Link>
+            <Link className="font-semibold text-brand hover:underline" href={(signup ? '/login' : '/signup') + nextQuery}>{signup ? 'Log in' : 'Create an account'}</Link>
           </p>
           <p className="mt-2 text-center text-xs text-white/50"><Link className="hover:underline" href="/guide">How Hive works</Link> · <Link className="hover:underline" href="/policies">Help &amp; policies</Link></p>
         </div>

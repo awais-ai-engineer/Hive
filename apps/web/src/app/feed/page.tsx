@@ -5,7 +5,7 @@ import { Button as UiButton } from '@hive/ui';
 import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { PostFeed } from '../../components/posts/post-feed';
-import { colourFor } from '../../components/ui/avatar';
+import { Avatar } from '../../components/ui/avatar';
 import { Icon } from '../../components/ui/icons';
 import { useAuth } from '../../lib/auth';
 import { socket } from '../../lib/socket';
@@ -15,7 +15,7 @@ import { LoadingState } from '@hive/ui';
 function SpaceRow({ space, meta }: { space: Space; meta: string }) {
   return <li>
     <Link href={`/s/${space.slug}`} className="flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-[var(--surface-2)]">
-      <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-bold" style={{ background: colourFor(space.slug), color: '#fff' }}>{space.name[0]?.toUpperCase()}</span>
+      <Avatar name={space.name} seed={space.id} src={space.iconUrl} size={36} square />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold">{space.name}</span>
         <span className="block truncate text-xs text-white/50">{meta}</span>

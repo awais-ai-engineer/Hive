@@ -7,7 +7,7 @@ import { LiveHuddleBanner } from '../call/live-huddle-banner';
 import { OPEN_SEARCH } from '../search/search-palette';
 import { useT } from '../../lib/i18n';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { conversationTitle, type Conversation } from '../../lib/dms';
 import { apiData, type Channel, type Member, type Space } from '../../lib/spaces';
 import { LEVEL_LABELS, type NotifyLevel } from '../../lib/sidebar';
@@ -71,11 +71,48 @@ function Controls({ starred, onStar, level = 'all', onLevel }: Pick<Props, 'star
   </div>;
 }
 
-function Tab({ active, icon, label, onClick }: { active: boolean; icon: IconName; label: string; onClick: () => void }) {
-  return <UiButton type="button" role="tab" aria-selected={active} onClick={onClick}
-    className={`flex items-center gap-2 rounded-none border-b-2 px-1 pb-2.5 pt-1 text-sm font-medium transition ${active ? 'border-brand text-[var(--brand-soft-fg)]' : 'border-transparent text-white/55 hover:text-white'}`}>
-    <Icon name={icon} size={16} className="hidden sm:block" />{label}
-  </UiButton>;
+/** Sliding frosted-glass shifter with roving keyboard focus. Native scroll keeps mobile tabs usable. */
+function ConversationTabs({ label, current, items, onTab }: {
+  label: string; current: ChatTab; items: { value: ChatTab; icon: IconName; label: string }[]; onTab: (value: ChatTab) => void;
+}) {
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = list.current;
+    if (!root) return;
+    const measure = () => {
+      const active = root.querySelector<HTMLButtonElement>('[aria-selected="true"]');
+      if (!active) { root.style.setProperty('--tab-visible', '0'); return; }
+      root.style.setProperty('--tab-left', `${active.offsetLeft}px`);
+      root.style.setProperty('--tab-width', `${active.offsetWidth}px`);
+      root.style.setProperty('--tab-visible', '1');
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    root.querySelectorAll('[role=tab]').forEach(item => observer.observe(item));
+    return () => observer.disconnect();
+  }, [current, items.length]);
+  function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let next: number;
+    if (event.key === 'ArrowRight') next = (index + 1) % items.length;
+    else if (event.key === 'ArrowLeft') next = (index + items.length - 1) % items.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    else return;
+    event.preventDefault();
+    onTab(items[next].value);
+    const target = list.current?.querySelectorAll<HTMLButtonElement>('[role=tab]')[next];
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  return <div ref={list} role="tablist" aria-label={label} className="hive-tab-scroll">
+    <span aria-hidden className="hive-tab-indicator" />
+    {items.map((item, index) => <UiButton key={item.value} type="button" role="tab" aria-selected={current === item.value}
+      tabIndex={current === item.value ? 0 : -1} onKeyDown={event => navigate(event, index)} onClick={() => onTab(item.value)}
+      className="flex items-center gap-2 text-sm font-medium">
+      <Icon name={item.icon} size={16} className="hidden sm:block" />{item.label}
+    </UiButton>)}
+  </div>;
 }
 
 /** Top of the main area: what is open, who is in it, and the Messages/Posts tabs for space channels. */
@@ -95,10 +132,10 @@ export function ChatHeader({ onHome, title, channel, space, conversation, tab = 
   const [expanded, setExpanded] = useState(false);
   useEffect(() => setExpanded(false), [channel?.id, conversation?.id]);
   const shell = 'conversation-heading mb-1 border-b border-white/10';
-  const back = <UiButton type="button" className="chat-mobile-control" aria-label="Back to conversations" onClick={onHome}><Icon name="back" /></UiButton>;
+  const back = <UiButton type="button" className="chat-mobile-control" aria-label="Back to conversations" tooltip="Back to conversations" onClick={onHome}><Icon name="back" /></UiButton>;
   const mobileTools = <>
-    <UiButton type="button" aria-label="Search (Ctrl+K)" aria-haspopup="dialog" className="chat-mobile-control" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}><Icon name="search" /></UiButton>
-    <UiButton type="button" className="chat-mobile-control" aria-label="Conversation options" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}><Icon name="more" /></UiButton>
+    <UiButton type="button" aria-label="Search (Ctrl+K)" tooltip="Search across Hive (Ctrl+K)" aria-haspopup="dialog" className="chat-mobile-control" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}><Icon name="search" /></UiButton>
+    <UiButton type="button" className="chat-mobile-control" aria-label="Conversation options" tooltip="Conversation options" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}><Icon name="more" /></UiButton>
   </>;
 
   if (conversation) {
@@ -122,12 +159,12 @@ export function ChatHeader({ onHome, title, channel, space, conversation, tab = 
         <Stack people={conversation.participants} total={conversation.participants.length} />
       </div>
     </div>
-      {onTab && <div role="tablist" aria-label="Conversation views" className="flex gap-6 overflow-x-auto">
-        <Tab active={tab === 'messages'} icon="message" label={t('tabs.messages')} onClick={() => onTab('messages')} />
-        <Tab active={tab === 'docs'} icon="file" label={t('tabs.docs')} onClick={() => onTab('docs')} />
-        <Tab active={tab === 'todos'} icon="checkSquare" label={t('tabs.todos')} onClick={() => onTab('todos')} />
-        <Tab active={tab === 'files'} icon="folder" label={t('tabs.files')} onClick={() => onTab('files')} />
-      </div>}
+      {onTab && <ConversationTabs label="Conversation views" current={tab} onTab={onTab} items={[
+        { value: 'messages', icon: 'message', label: t('tabs.messages') },
+        { value: 'docs', icon: 'file', label: t('tabs.docs') },
+        { value: 'todos', icon: 'checkSquare', label: t('tabs.todos') },
+        { value: 'files', icon: 'folder', label: t('tabs.files') },
+      ]} />}
     </header>
     <LiveHuddleBanner channelId={conversation.id} title={conversationTitle(conversation)} />
     <TimerBanner seconds={conversation.disappear_after} />
@@ -160,13 +197,13 @@ export function ChatHeader({ onHome, title, channel, space, conversation, tab = 
           <Stack people={members.map(member => member.user)} total={space.member_count} href={`/s/${space.slug}/members`} />
         </div>
       </div>
-      {onTab && channel.type !== 'voice' && <div role="tablist" aria-label="Channel views" className="mt-1 flex justify-between gap-1 overflow-x-auto sm:justify-start sm:gap-5">
-        <Tab active={tab === 'messages'} icon="message" label={t('tabs.messages')} onClick={() => onTab('messages')} />
-        <Tab active={tab === 'posts'} icon="layers" label={t('tabs.posts')} onClick={() => onTab('posts')} />
-        <Tab active={tab === 'docs'} icon="file" label={t('tabs.docs')} onClick={() => onTab('docs')} />
-        <Tab active={tab === 'todos'} icon="checkSquare" label={t('tabs.todos')} onClick={() => onTab('todos')} />
-        <Tab active={tab === 'files'} icon="folder" label={t('tabs.files')} onClick={() => onTab('files')} />
-      </div>}
+      {onTab && channel.type !== 'voice' && <ConversationTabs label="Channel views" current={tab} onTab={onTab} items={[
+        { value: 'messages', icon: 'message', label: t('tabs.messages') },
+        { value: 'posts', icon: 'layers', label: t('tabs.posts') },
+        { value: 'docs', icon: 'file', label: t('tabs.docs') },
+        { value: 'todos', icon: 'checkSquare', label: t('tabs.todos') },
+        { value: 'files', icon: 'folder', label: t('tabs.files') },
+      ]} />}
     </header>
     {channel.type !== 'voice' && <LiveHuddleBanner channelId={channel.id} title={`#${channel.name}`} />}
     {channel.type !== 'voice' && <TimerBanner seconds={channel.disappear_after} />}

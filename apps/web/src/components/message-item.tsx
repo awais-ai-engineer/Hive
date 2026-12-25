@@ -17,7 +17,6 @@ import { chatRequest } from '../lib/socket';
 import { requestError } from '../lib/spaces';
 import type { ChatMessage } from '../lib/use-channel-messages';
 import { RichText } from './rich-text';
-import { EmojiPicker } from './emoji-picker';
 import { PollCard } from './poll-card';
 import { VoicePlayer } from './voice-player';
 import { LinkPreview } from './link-preview';
@@ -26,6 +25,7 @@ import { TranslateLink } from './ai/translate';
 import { useSaved } from '../lib/saved';
 import { ViewOnce } from './view-once';
 import { fixVideoDuration } from '../lib/video-duration';
+import styles from './message-item.module.css';
 
 export const QUICK_REACTIONS = ['👍', '❤️', '😂', '🎉', '👀', '🙏'];
 
@@ -43,6 +43,13 @@ type Props = {
   secretText?: string | null;
   pinScopes?: readonly PinScope[];
 };
+
+export function canGroupMessages(previous: ChatMessage | undefined, message: ChatMessage) {
+  const normal = (item: ChatMessage) => (!item.kind || item.kind === 'text') && !item.deleted && !item.status;
+  if (!previous || !normal(previous) || !normal(message) || previous.author.id !== message.author.id || previous.reply_count) return false;
+  const elapsed = Date.parse(message.created_at) - Date.parse(previous.created_at);
+  return elapsed >= 0 && elapsed < 300000 && new Date(previous.created_at).toDateString() === new Date(message.created_at).toDateString();
+}
 
 export function formatSize(bytes: number) {
   return bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024).toFixed(0)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
@@ -106,10 +113,22 @@ const canDeleteForEveryone =
   async function saveEdit() {
     if (await run('message:edit', { messageId: message.id, body: draft })) setEditing(false);
   }
-  function react(emoji: string) {
+  const reactionPending = useRef(false);
+  useEffect(() => {
+    if (!animatedReaction) return;
+    const timer = setTimeout(() => setAnimatedReaction(null), 350);
+    return () => clearTimeout(timer);
+  }, [animatedReaction]);
+  async function react(emoji: string) {
+    if (!canWrite || !live || reactionPending.current) return;
+    reactionPending.current = true;
     setPicker(false);
     setAnimatedReaction(emoji);
-    void run('reaction:toggle', { messageId: message.id, emoji });
+    try {
+      if (!await run('reaction:toggle', { messageId: message.id, emoji })) setAnimatedReaction(null);
+    } finally {
+      reactionPending.current = false;
+    }
   }
 
   async function deleteMessage() {
@@ -166,7 +185,7 @@ async function hideMessage(requireConfirmation = true) {
   }
   const actions = [
     { label: 'Reply in thread', disabled: !canWrite || !onReply, onSelect: () => onReply?.(message) },
-    { label: 'React', disabled: !canWrite, onSelect: () => setPicker(true) },
+    { label: 'React', disabled: !canWrite, children: QUICK_REACTIONS.map(emoji => ({ label: `React with ${emoji}`, onSelect: () => void react(emoji) })) },
     { label: isSaved ? 'Unsave' : 'Save', disabled: !userId || secret || viewOnce, onSelect: () => { void saved.toggle('message', message.id).catch(cause => onError(requestError(cause))); } },
     {
       label: pinned ? 'Manage pin' : 'Pin',
@@ -196,25 +215,33 @@ async function hideMessage(requireConfirmation = true) {
     </div>;
   }
   if (message.kind === 'huddle') {
-    // Older completed calls have a summary but no structured call metadata.
-    const ended = !!message.huddle?.endedAt || (!message.huddle && message.body?.startsWith('A huddle happened.'));
-    const summary = (message.body ?? '').replace(/\s*\[Open the meeting notes\]\([^)]*\)/, '');
-    return <div data-message-id={message.id} className="my-3 px-2">
-      <div role="status" className="mx-auto flex max-w-md items-center gap-3 rounded-xl border border-white/10 bg-[var(--surface-2)] px-3 py-2 text-sm">
-        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${ended?'bg-brand-soft text-brand':'bg-emerald-500/15 text-emerald-400'}`}><Icon name="headphones" size={16} /></span>
-        <span className="min-w-0 flex-1"><strong className="block text-xs">{ended ? 'Huddle completed' : 'Huddle in progress'}</strong><span className="block truncate text-xs text-white/60">{summary || 'Huddle activity'}</span></span>
-        <UiTooltip content={new Date(message.created_at).toLocaleString()}><time dateTime={message.created_at} className="shrink-0 text-xs text-[var(--muted)]">{time}</time></UiTooltip>
+    // The server's historical summary is authoritative even when old metadata lacks endedAt.
+    const summary = (message.body ?? '').replace(/\s*\[Open the meeting notes\]\([^)]*\)/, '').trim();
+    const completed = !!message.huddle?.endedAt || /^(A huddle happened\.|Huddle completed\b)/i.test(summary);
+    const elapsed = message.huddle?.endedAt && message.huddle.startedAt
+      ? Date.parse(message.huddle.endedAt) - Date.parse(message.huddle.startedAt) : NaN;
+    const duration = Number.isFinite(elapsed) && elapsed >= 0
+      ? (elapsed < 60000 ? `${Math.floor(elapsed / 1000)} sec` : `${Math.floor(elapsed / 60000)} min${Math.floor((elapsed % 60000) / 1000) ? ` ${Math.floor((elapsed % 60000) / 1000)} sec` : ''}`) : null;
+    const detail = summary.replace(/^A huddle happened\.\s*/i, '').replace(/^Huddle completed[.:]?\s*/i, '');
+    return <div data-message-id={message.id} className={styles.huddleEvent}>
+      <div role="status" className={styles.huddleRow}>
+        <span className={styles.huddleIcon}><Icon name="headphones" size={17} /></span>
+        <span className={styles.huddleContent}>
+          <strong>{completed ? 'Huddle completed' : 'Huddle activity'}</strong>
+          {detail ? <span>{detail}</span> : duration && <span>Duration · {duration}</span>}
+        </span>
+        <UiTooltip content={new Date(message.created_at).toLocaleString()}><time dateTime={message.created_at} className={styles.huddleTime}>{time}</time></UiTooltip>
       </div>
       {!message.id.startsWith('pending:') && <HuddleNotes messageId={message.id} channelId={message.channel_id} sessionId={message.huddle?.sessionId} userId={userId} />}
     </div>;
   }
-return <><ContextMenu label="Message actions" items={actions} disabled={!live}><article data-message-id={message.id} className={`group relative flex gap-3 rounded-xl px-2 py-1 max-sm:pr-11 transition hover:bg-[var(--surface-2)] ${mentioned?'border-s-2 border-brand bg-brand-soft':''} ${grouped ? 'py-0.5' : 'mt-2 pt-1'}`}>    <div className="w-9 shrink-0">
-      {grouped ? <time dateTime={message.created_at} className="hidden pt-1 text-right text-[10px] text-white/35 group-hover:block">{time}</time>
+return <><ContextMenu label="Message actions" items={actions} disabled={!live}><article data-message-id={message.id} className={`${styles.row} group ${mentioned?styles.mentioned:''} ${grouped ? styles.grouped : styles.newGroup}`}>    <div className="w-9 shrink-0">
+      {grouped ? <time dateTime={message.created_at} className={styles.groupTime}>{time}</time>
         : message.author.is_bot
           ? <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-soft text-xl">{message.author.bot_emoji ?? '🤖'}</span>
           : <Link href={`/u/${message.author.username}`} aria-label={`${message.author.username}'s profile`}><Avatar name={message.author.username} src={message.author.avatar_url} size={36} /></Link>}
     </div>
-    <div className="min-w-0 flex-1">
+    <div className={styles.content}>
     {!grouped && <div className="flex items-baseline gap-2">
       {message.author.is_bot
         ? <><span className="truncate font-semibold">{message.bot_name ?? message.author.display_name ?? message.author.username}</span>
@@ -255,14 +282,14 @@ return <><ContextMenu label="Message actions" items={actions} disabled={!live}><
         <span className="block text-xs text-white/45">▲ {preview.score} · 💬 {preview.comment_count}</span>
       </Link>)}
     </div>}
-    {message.reactions.length > 0 && <div className="mt-1 flex flex-wrap gap-1">
+    {message.reactions.length > 0 && <div className={styles.reactions}>
       {message.reactions.map(reaction => {
         const mine = !!userId && reaction.user_ids.includes(userId);
         return <UiButton tooltip={`${reaction.emoji} ${reaction.count}`} key={reaction.emoji} disabled={!canWrite || !live} onClick={() => react(reaction.emoji)}
           onAnimationEnd={() => { if (animatedReaction === reaction.emoji) setAnimatedReaction(null); }}
           aria-pressed={mine} aria-label={`${reaction.emoji} ${reaction.count}`}
-          className={`reaction-chip flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-sm transition ${animatedReaction === reaction.emoji ? 'reaction-chip-selected' : ''} ${mine ? 'border-brand/50 bg-brand-soft' : 'border-white/10 bg-[var(--surface-2)] hover:border-white/25'} disabled:cursor-default`}>
-          <span className="reaction-emoji" aria-hidden>{reaction.emoji}</span> <span className={`text-xs font-semibold ${mine ? 'text-brand' : 'text-white/70'}`}>{reaction.count}</span>
+          className={`${styles.reaction} ${animatedReaction === reaction.emoji ? styles.reacted : ''}`}>
+          <span className={styles.reactionEmoji} aria-hidden>{reaction.emoji}</span> <span className={`text-xs font-semibold ${mine ? 'text-brand' : 'text-white/70'}`}>{reaction.count}</span>
         </UiButton>;
       })}
     </div>}
@@ -271,27 +298,32 @@ return <><ContextMenu label="Message actions" items={actions} disabled={!live}><
     </UiButton>}
     {message.status === 'sending' && <span className="text-xs text-white/40">Sending…</span>}
     {message.status === 'failed' && <p className="text-xs text-rose-400">Failed: {message.error} <UiButton className="underline" onClick={() => onRetry(message)}>Retry</UiButton></p>}
-    {live && (canWrite || own || canModerate || !!userId) && <div className="message-tools absolute right-0 top-0 flex gap-1 text-xs font-medium text-brand sm:right-auto sm:absolute sm:-top-3 sm:left-12 sm:mt-0 sm:rounded-xl sm:border sm:border-white/10 sm:bg-surface sm:p-1 sm:shadow-[var(--shadow-card)] sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 [&_button]:flex [&_button]:h-8 [&_button]:w-8 [&_button]:items-center [&_button]:justify-center [&_button]:rounded-lg [&_button:hover]:bg-[var(--surface-2)]">
-      {canWrite && <Popover open={picker} onOpenChange={setPicker} label="Quick reactions" trigger={<UiButton tooltip="Add reaction" iconOnly aria-label="Add reaction" aria-expanded={picker}><Icon name="smile" size={17} /></UiButton>} className="w-fit rounded-2xl border border-white/10 bg-surface p-1 shadow-[var(--shadow-pop)]">
-        <div role="menu" className="reaction-picker flex gap-1">
-          {QUICK_REACTIONS.map(emoji => <UiButton key={emoji} role="menuitem" tooltip={`React with ${emoji}`} onClick={() => react(emoji)} className="reaction-choice rounded px-1 text-lg hover:bg-white/10">{emoji}</UiButton>)}
+    </div>
+    {live && (canWrite || own || canModerate || !!userId) && <div className={styles.tools} data-open={picker} role="group" aria-label="Message controls">
+      <div className={styles.desktopTools}>
+      {canWrite && <Popover open={picker} onOpenChange={setPicker} label="Quick reactions" side="top" align="end" trigger={<UiButton tooltip="Add reaction" iconOnly aria-label="Add reaction" aria-expanded={picker}><Icon name="smile" size={17} /></UiButton>} className={styles.reactionPopover}>
+        <div role="group" aria-label="Choose reaction" className={styles.reactionPicker} onKeyDown={event => {
+          const choices = Array.from(event.currentTarget.querySelectorAll('button'));
+          const current = choices.indexOf(document.activeElement as HTMLButtonElement);
+          if (['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) {
+            event.preventDefault();
+            const next = event.key === 'Home' ? 0 : event.key === 'End' ? choices.length - 1 : (current + (event.key === 'ArrowLeft' ? -1 : 1) + choices.length) % choices.length;
+            choices[next]?.focus();
+          }
+        }}>
+          {QUICK_REACTIONS.map(emoji => <UiButton key={emoji} tooltip={`React with ${emoji}`} aria-label={`React with ${emoji}`} onClick={() => void react(emoji)} className={styles.reactionChoice}>{emoji}</UiButton>)}
         </div>
       </Popover>}
       {canWrite && onReply && <UiButton tooltip="Reply in thread" iconOnly aria-label="Reply in thread" onClick={() => onReply(message)}><Icon name="threads" size={17} /></UiButton>}
       {!!userId && !secret && !viewOnce && !message.id.startsWith('pending:') && <UiButton tooltip={isSaved ? 'Remove from saved items' : 'Save message'} iconOnly aria-label={isSaved ? 'Remove from saved items' : 'Save message'} aria-pressed={isSaved}
         onClick={() => void saved.toggle('message', message.id).catch(cause => onError(requestError(cause)))}><Icon name="bookmark" size={17} /></UiButton>}
-      <div className="hidden sm:block">
-        <DropdownMenu label="More message actions" trigger={<UiButton tooltip="More message actions" iconOnly aria-label="More message actions"><Icon name="more" size={17} /></UiButton>} items={actions.filter(action => action.label !== 'Reply in thread' && action.label !== 'React' && action.label !== (isSaved ? 'Unsave' : 'Save'))} />
+      <DropdownMenu label="More message actions" trigger={<UiButton tooltip="More message actions" iconOnly aria-label="More message actions"><Icon name="more" size={17} /></UiButton>} items={actions.filter(action => action.label !== 'Reply in thread' && action.label !== 'React' && action.label !== (isSaved ? 'Unsave' : 'Save'))} />
       </div>
-      <div className="sm:hidden">
+      <div className={styles.compactTools}>
         <DropdownMenu label="Message actions" trigger={<UiButton tooltip="Message actions" iconOnly aria-label="Message actions" className="text-muted"><Icon name="more" size={18} /></UiButton>}
-          items={actions.map(action => action.label === 'React' ? {
-            label: 'React', disabled: !canWrite,
-            children: QUICK_REACTIONS.map(emoji => ({ label: `React with ${emoji}`, onSelect: () => react(emoji) })),
-          } : action)} />
+          items={actions} />
       </div>
     </div>}
-    </div>
     {todo && userId && <AddTodoDialog messageId={message.id} channelId={message.channel_id} text={message.body ?? ''} userId={userId} onClose={() => setTodo(false)} />}
     <ReportDialog target={reporting ? { type: 'message', id: message.id, label: 'message' } : null} onClose={() => setReporting(false)} />
   </article></ContextMenu>

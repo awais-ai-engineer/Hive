@@ -1,5 +1,7 @@
 'use client';
 
+import { ViewError, secondaryTabs, secondaryTab } from '../ui/secondary-view';
+
 import { Button as UiButton, Input as UiInput, LoadingState, EmptyState } from '@hive/ui';
 
 import Link from 'next/link';
@@ -25,6 +27,7 @@ function useDirectory<T>(path: string | null, query: string) {
   const [cursor, setCursor] = useState<string | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const fetchPage = useCallback(async (after: string | null) => {
     if (!path) return null;
     const params = new URLSearchParams({ limit: '50' });
@@ -35,7 +38,8 @@ function useDirectory<T>(path: string | null, query: string) {
 
   useEffect(() => {
     let active = true;
-    setState('loading');
+    setState('loading'); setError(''); setItems([]); setCursor(null);
+    if (!path) return;
     const timer = setTimeout(() => {
       fetchPage(null).then(page => {
         if (!active || !page) return;
@@ -43,7 +47,7 @@ function useDirectory<T>(path: string | null, query: string) {
       }).catch(cause => { if (active) { setError(requestError(cause)); setState('error'); } });
     }, 250);
     return () => { active = false; clearTimeout(timer); };
-  }, [fetchPage]);
+  }, [fetchPage, attempt, path]);
 
   async function more() {
     try {
@@ -51,7 +55,7 @@ function useDirectory<T>(path: string | null, query: string) {
       if (page) { setItems(current => [...current, ...page.items]); setCursor(page.next_cursor); }
     } catch (cause) { setError(requestError(cause)); setState('error'); }
   }
-  return { items, hasMore: !!cursor, more, state, error };
+  return { items, hasMore: !!cursor, more, state, error, retry: () => setAttempt(value => value + 1) };
 }
 
 function PersonRow({ person, onMessage }: { person: Person; onMessage: (username: string) => void }) {
@@ -90,12 +94,12 @@ export function DirectoryView({ conversations, ready, space, tab, onTab, onMessa
 
   const tabButton = (value: DirectoryTab, label: string, icon: 'users' | 'hash' | 'message') =>
     <UiButton type="button" role="tab" aria-selected={tab === value} onClick={() => onTab(value)}
-      className={`flex items-center gap-2 border-b-2 px-1 pb-2.5 pt-1 text-sm font-medium transition ${tab === value ? 'border-brand text-[var(--brand-soft-fg)]' : 'border-transparent text-white/55 hover:text-white'}`}>
+      className={secondaryTab(tab === value)}>
       <Icon name={icon} size={16} />{label}</UiButton>;
 
   return <div className="flex min-h-0 flex-1 flex-col">
     <p className="mb-3 text-sm text-white/60">{tab === 'recent' ? 'Your individual and group conversations.' : tab === 'people' ? 'Everyone who shares a space with you.' : space ? `All channels you can open in ${space.name}.` : 'Choose a space to see its channels.'}</p>
-    <div role="tablist" aria-label="Directory" className="flex gap-4 overflow-x-auto border-b border-white/10">
+    <div role="tablist" aria-label="Directory" className={`${secondaryTabs} !mb-0`}>
       {tabButton('recent', 'Recent', 'message')}{tabButton('people', 'People', 'users')}{tabButton('channels', 'Channels', 'hash')}
     </div>
     {tab === 'recent' ? <div className="min-h-0 flex-1 overflow-y-auto py-3">
@@ -129,8 +133,9 @@ export function DirectoryView({ conversations, ready, space, tab, onTab, onMessa
         placeholder={tab === 'people' ? 'Search by name or username' : 'Search channels'} />
     </label>
     <div className="mt-3 min-h-0 flex-1 overflow-y-auto pr-1" aria-live="polite" aria-busy={list.state === 'loading'}>
-      {list.state === 'error' && <p role="alert" className="text-sm text-rose-500">{list.error}</p>}
-      {list.state === 'loading' && !list.items.length && <LoadingState label={tab === 'people' ? 'Loading people' : 'Loading channels'} />}
+      {list.state === 'error' && <ViewError title="Couldn’t load directory" detail={list.error} retry={list.retry} />}
+      {(tab === 'people' || !!space) && list.state === 'loading' && !list.items.length && <LoadingState label={tab === 'people' ? 'Loading people' : 'Loading channels'} />}
+      {tab === 'channels' && !space && <EmptyState title="Choose a space" description="Select a workspace or community to browse channels." />}
       {list.state === 'ready' && !list.items.length && <EmptyState layout="compact"
         title={query.trim() ? 'No matches' : tab === 'people' ? 'No other members yet' : 'No channels yet'}
         description={query.trim() ? 'Try a different search.' : tab === 'people' ? 'Invite people to a space and they will show up here.' : 'Create a channel to start a conversation.'} />}

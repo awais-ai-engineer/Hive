@@ -1,5 +1,7 @@
 'use client';
 
+import { ViewError, secondaryTabs, secondaryTab } from '../ui/secondary-view';
+
 import { Button as UiButton, EmptyState, LoadingState } from '@hive/ui';
 
 import { useRouter } from 'next/navigation';
@@ -42,14 +44,16 @@ export function SavedView() {
   const [ready, setReady] = useState(false);
   const [more, setMore] = useState(false);
   const [error, setError] = useState('');
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(async (next: string | null) => {
-    if (next) setMore(true); else setReady(false);
+    setError('');
+    if (next) setMore(true); else { setReady(false); setFailed(false); }
     try {
       const page = await apiData<Page>(`/api/saved?limit=30${next ? `&cursor=${next}` : ''}`);
       setItems(current => next ? [...current, ...page.items] : page.items);
       setCursor(page.nextCursor); setError('');
-    } catch (cause) { setError(requestError(cause)); }
+    } catch (cause) { setError(requestError(cause)); if (!next) setFailed(true); }
     finally { setReady(true); setMore(false); }
   }, []);
   useEffect(() => { void load(null); }, [load]);
@@ -65,13 +69,13 @@ export function SavedView() {
 
   const shown = items.filter(item => (tab === 'message' ? item.type === 'message' : item.type !== 'message'));
   return <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-    <div role="tablist" aria-label="Saved items" className="mb-4 flex gap-1 border-b border-white/10">
+    <div role="tablist" aria-label="Saved items" className={secondaryTabs}>
       {([['message', 'Messages'], ['post', 'Posts and comments']] as const).map(([value, label]) =>
         <UiButton key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
-          className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${tab === value ? 'border-brand text-brand' : 'border-transparent text-white/60 hover:text-white'}`}>{label}</UiButton>)}
+          className={secondaryTab(tab === value)}>{label}</UiButton>)}
     </div>
-    {error && <p role="alert" className="mb-3 text-sm text-rose-500">{error}</p>}
-    {!ready ? <LoadingState label="Loading saved items" /> : !shown.length ? <EmptyState icon={<Icon name="bookmark" size={28} />}
+    {error && <ViewError title={failed ? "Couldn’t load saved items" : "Couldn’t complete the request"} detail={error} retry={failed ? () => void load(null) : undefined} />}
+    {!ready ? <LoadingState label="Loading saved items" /> : failed && !shown.length ? null : !shown.length ? <EmptyState icon={<Icon name="bookmark" size={28} />}
       title={tab === 'message' ? 'No saved messages' : 'No saved posts or comments'}
       description={tab === 'message' ? 'Use Save on a message to keep it here.' : 'Use Save on a post or comment to keep it here.'} /> : <ul className="space-y-3">
       {shown.map(item => <li key={item.id} className="card p-4">

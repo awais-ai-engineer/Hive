@@ -1,5 +1,7 @@
 'use client';
 
+import { ViewError } from '../ui/secondary-view';
+
 import { Checkbox as UiCheckbox, Input as UiInput, Button as UiButton, DatePicker as UiDatePicker, EmptyState, LoadingState } from '@hive/ui';
 
 import Link from 'next/link';
@@ -92,6 +94,8 @@ export function TodoList({ scope, channelId, userId, canWrite = true, emptyTitle
 }) {
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const loadVersion = useRef(0);
   const [title, setTitle] = useState('');
   const [undo, setUndo] = useState<Task | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -99,9 +103,11 @@ export function TodoList({ scope, channelId, userId, canWrite = true, emptyTitle
   const canAdd = canWrite && (scope === 'mine' || scope === 'channel');
 
   const load = useCallback(() => {
-    tasksApi.list(scope, channelId).then(list => { setTasks(list); setError(''); }).catch(cause => setError(requestError(cause)));
+    const version = ++loadVersion.current;
+    setLoadError('');
+    tasksApi.list(scope, channelId).then(list => { if (version === loadVersion.current) setTasks(list); }).catch(cause => { if (version === loadVersion.current) setLoadError(requestError(cause)); });
   }, [scope, channelId]);
-  useEffect(() => { setTasks(null); load(); }, [load]);
+  useEffect(() => { setTasks(null); load(); return () => { loadVersion.current++; }; }, [load]);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const refresh = () => { if (timer) clearTimeout(timer); timer = setTimeout(load, 300); };
@@ -171,8 +177,9 @@ export function TodoList({ scope, channelId, userId, canWrite = true, emptyTitle
         placeholder="Add a to-do… press Enter" className="auth-input !mt-0" />
       <UiButton disabled={!title.trim()} className="auth-button !mt-0 shrink-0 !px-4">Add</UiButton>
     </form>}
-    {error && <p role="alert" className="mb-3 text-sm text-rose-500">{error}</p>}
-    {tasks === null && !error && <LoadingState label="Loading to-dos" />}
+    {error && <ViewError detail={error} />}
+    {loadError && <ViewError title="Couldn’t load tasks" detail={loadError} retry={load} />}
+    {tasks === null && !loadError && <LoadingState label="Loading to-dos" />}
     {tasks?.length === 0 && <EmptyState icon={<Icon name="checkSquare" size={24} />} title={emptyTitle} description={emptyText}>
       {canAdd && <UiButton type="button" onClick={() => input.current?.focus()} className="auth-button !mt-2 !px-4 !py-2">Add a to-do</UiButton>}
     </EmptyState>}

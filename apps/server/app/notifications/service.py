@@ -156,13 +156,18 @@ async def publish_count(session: AsyncSession, user_id: str) -> int:
 
 async def publish(session: AsyncSession, row: Notification) -> None:
     item = (await serialize(session, row.user_id, [row]))[0]
-    from app.availability.service import active
+    from app.availability.service import FOCUS_STATUSES, active, suppress_notification
 
-    if not any(schedule.suppress_notifications for schedule in await active(session, row.user_id)):
+    schedules = await active(session, row.user_id)
+    if not suppress_notification(schedules, mention=row.type == "mention"):
         from app.calls.audio import optional_audio_allowed
-        payload = item.model_dump(mode="json")
-        payload["sound"] = await optional_audio_allowed(session, row.user_id, row.channel_id, row.space_id, row.type == "mention")
-        await _emit("notification:new", row.user_id, payload)
+        sound_allowed = await optional_audio_allowed(session, row.user_id, row.channel_id, row.space_id, row.type == "mention")
+        # Focus's optional exception must not override quiet hours, away, or muted
+        # conversation policy. The durable row and count are retained either way.
+        if not any(schedule.status in FOCUS_STATUSES for schedule in schedules) or sound_allowed:
+            payload = item.model_dump(mode="json")
+            payload["sound"] = sound_allowed
+            await _emit("notification:new", row.user_id, payload)
     await publish_count(session, row.user_id)
 
 

@@ -162,10 +162,15 @@ async def notify(session, row: Notification) -> bool:
         user = await session.get(User, row.user_id)
         if user is None or in_quiet_hours(user.quiet_start, user.quiet_end, user.quiet_tz):
             return False
-        from app.availability.service import active
+        from app.availability.service import FOCUS_STATUSES, active, suppress_notification
 
-        if any(item.suppress_notifications for item in await active(session, row.user_id)):
+        schedules = await active(session, row.user_id)
+        if suppress_notification(schedules, mention=row.type == "mention"):
             return False
+        if any(item.status in FOCUS_STATUSES for item in schedules):
+            from app.calls.audio import optional_audio_allowed
+            if not await optional_audio_allowed(session, row.user_id, row.channel_id, row.space_id, mention=True):
+                return False
         if row.user_id in await presence.online_ids([row.user_id]):
             return False
         targets = await targets_for(session, row.user_id)

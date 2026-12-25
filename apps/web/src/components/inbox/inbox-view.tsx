@@ -1,10 +1,13 @@
 'use client';
 
+import { ViewError, secondaryTabs, secondaryTab } from '../ui/secondary-view';
+
 import { Button as UiButton, Checkbox as UiCheckbox, EmptyState, LoadingState } from '@hive/ui';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AppNotification, NotificationType } from '@hive/shared';
+import { useAuth } from '../../lib/auth';
 import { actorName, describe, notificationHref } from '../../lib/notifications';
 import { socket } from '../../lib/socket';
 import { apiData, requestError, type Space } from '../../lib/spaces';
@@ -45,11 +48,15 @@ const placeOf = (item: AppNotification) => [item.isDm ? 'Direct message' : item.
 /** Activity: everything that needs you, split into work and social, with a preview of the selected item. */
 export function InboxView() {
   const router = useRouter();
+  const { focus } = useAuth();
+  const requestVersion = useRef(0);
+  const focusWasActive = useRef(false);
   const [items, setItems] = useState<AppNotification[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [more, setMore] = useState(false);
   const [error, setError] = useState('');
+  const [failed, setFailed] = useState(false);
   const [notice, setNotice] = useState('');
   const [spaces, setSpaces] = useState<Space[]>([]);
   const [side, setSide] = useState<Side>('work');
@@ -58,23 +65,39 @@ export function InboxView() {
   const [priority, setPriority] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
 
-  const load = useCallback(async (next: string | null) => {
-    if (next) setMore(true); else setReady(false);
+  const load = useCallback(async (next: string | null, background = false) => {
+    const version = ++requestVersion.current;
+    setError('');
+    if (next) setMore(true); else if (!background) { setReady(false); setFailed(false); }
     try {
       const page = await apiData<Page>(`/api/notifications?limit=50${next ? `&cursor=${next}` : ''}`);
-      setItems(current => next ? [...current, ...page.items] : page.items);
+      if (version !== requestVersion.current) return;
+      setItems(current => next ? [...current, ...page.items.filter(item => !current.some(existing => existing.id === item.id))] : page.items);
+      setFailed(false);
       setCursor(page.nextCursor); setError('');
-    } catch (cause) { setError(requestError(cause)); }
-    finally { setReady(true); setMore(false); }
+    } catch (cause) { if (version === requestVersion.current) { setError(requestError(cause)); if (!next) setFailed(true); } }
+    finally { if (version === requestVersion.current) { setReady(true); setMore(false); } }
   }, []);
   useEffect(() => { void load(null); }, [load]);
   useEffect(() => { apiData<Space[]>('/api/me/spaces').then(setSpaces).catch(() => {}); }, []);
   useEffect(() => {
     const onNew = (item: AppNotification) => setItems(current => [item, ...current.filter(existing => existing.id !== item.id)]);
-    const reload = () => void load(null);
+    const reload = () => void load(null, true);
     socket.on('notification:new', onNew).on('connect', reload);
     return () => { socket.off('notification:new', onNew).off('connect', reload); };
   }, [load]);
+
+  useEffect(() => {
+    const active = !!focus;
+    if (focusWasActive.current && !active) void load(null, true);
+    focusWasActive.current = active;
+    if (!active) return;
+    // Focus suppresses interruptions, not activity records. Update quietly when the server count changes.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = () => { clearTimeout(timer); timer = setTimeout(() => void load(null, true), 350); };
+    socket.on('notification:count', refresh);
+    return () => { clearTimeout(timer); socket.off('notification:count', refresh); };
+  }, [focus, load]);
 
   // Direct messages and private workspaces are work; public communities are social.
   const kind = useMemo(() => new Map(spaces.map(space => [space.id, space.type])), [spaces]);
@@ -86,7 +109,7 @@ export function InboxView() {
   if (priority) shown = [...shown].sort((a, b) => Number(!!a.readAt) - Number(!!b.readAt)
     || Number(!NEEDS_YOU.includes(a.type)) - Number(!NEEDS_YOU.includes(b.type)) || b.createdAt.localeCompare(a.createdAt));
   const needsYou = inSide.filter(item => !item.readAt && NEEDS_YOU.includes(item.type));
-  const current = shown.find(item => item.id === selected) ?? null;
+  const current = inSide.find(item => item.id === selected) ?? null;
   const spaceCount = new Set(inSide.filter(item => !item.readAt).map(item => item.spaceId ?? 'dm')).size;
 
   function markRead(item: AppNotification) {
@@ -125,11 +148,11 @@ export function InboxView() {
     </UiButton></li>;
   };
 
-  return <div className="flex min-h-0 flex-1 gap-5">
+  return <div className="relative flex min-h-0 flex-1 gap-5">
     <aside aria-label="Activity filters" className="hidden w-56 shrink-0 flex-col lg:flex">
-      <div role="tablist" aria-label="Work or social" className="mb-3 grid grid-cols-2 rounded-xl bg-[var(--surface-2)] p-1 text-sm">
+      <div role="tablist" aria-label="Work or social" className={`${secondaryTabs} !mb-3 !w-full grid grid-cols-2`}>
         {(['work', 'social'] as const).map(value => <UiButton key={value} type="button" role="tab" aria-selected={side === value} onClick={() => { setSide(value); setSelected(null); }}
-          className={`rounded-lg py-1.5 font-medium capitalize transition ${side === value ? 'bg-[var(--surface)] shadow-sm' : 'text-white/60 hover:text-white'}`}>
+          className={`${secondaryTab(side === value)} justify-center capitalize`}>
           {value} · {counts[value]}</UiButton>)}
       </div>
       <ul className="space-y-0.5">{FILTERS.map(filterButton)}</ul>
@@ -153,10 +176,10 @@ export function InboxView() {
         <p className="min-w-0 flex-1 text-sm"><strong>{needsYou.length} {needsYou.length === 1 ? 'item needs' : 'items need'} you.</strong> Mentions, direct messages and replies come first when sorted by priority.</p>
         <UiButton type="button" className="btn-ghost shrink-0" aria-pressed={priority} onClick={() => setPriority(value => !value)}>{priority ? 'Newest first' : 'Sort by priority'}</UiButton>
       </div>}
-      {error && <p role="alert" className="mb-3 text-sm text-rose-500">{error}</p>}
+      {error && <ViewError title={failed ? "Couldn’t load activity" : "Couldn’t complete the request"} detail={error} retry={failed ? () => void load(null) : undefined} />}
       <div className="min-h-0 flex-1 overflow-y-auto pr-1">
         {!ready ? <LoadingState label="Loading activity" />
-          : !shown.length ? <EmptyState icon={<Icon name="bell" size={28} />}
+          : failed && !shown.length ? null : !shown.length ? <EmptyState icon={<Icon name="bell" size={28} />}
             title={unreadOnly || filter !== 'all' ? 'Nothing here right now' : side === 'work' ? 'No work activity yet' : 'No community activity yet'}
             description={side === 'work' ? 'Mentions, replies and direct messages will show up here.' : 'Comments and replies in communities will show up here.'} />
           : <ul className="space-y-1.5">{shown.map(item => <li key={item.id}>
@@ -179,14 +202,14 @@ export function InboxView() {
       </div>
     </section>
 
-    <aside aria-label="Selected activity" className="hidden w-80 shrink-0 flex-col border-l border-[var(--border)] pl-5 xl:flex">
+    <aside aria-label="Selected activity" className={`${current ? "absolute inset-0 z-20 flex overflow-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xl" : "hidden"} flex-col xl:static xl:flex xl:w-80 xl:shrink-0 xl:rounded-none xl:border-0 xl:border-l xl:bg-transparent xl:p-0 xl:pl-5 xl:shadow-none`}>
       {!current ? <div className="mt-24 text-center text-sm text-white/50">
         <Icon name="inbox" size={32} className="mx-auto mb-2 opacity-60" />Select an item to see it here, reply, or turn it into a to-do.
       </div> : <>
         <div className="mb-3 flex items-start justify-between gap-2">
           <div className="min-w-0"><p className="text-xs text-white/50">{current.isDm ? 'Direct message' : current.spaceName}</p>
             <p className="truncate font-semibold">{current.isDm ? actorName(current) : current.channelName ? `#${current.channelName}` : describe(current)}</p></div>
-          <UiButton type="button" className="btn-ghost shrink-0" onClick={() => router.push(notificationHref(current))}>Open</UiButton>
+          <UiButton type="button" className="btn-ghost shrink-0" aria-label="Close activity details" onClick={() => setSelected(null)}><Icon name="x" size={16} /></UiButton>
         </div>
         <div className={`rounded-xl border p-3 ${current.type === 'mention' ? 'border-[color-mix(in_srgb,var(--brand)_45%,transparent)] bg-brand-soft' : 'border-[var(--border)] bg-[var(--surface-2)]'}`}>
           <div className="mb-1 flex items-center gap-2"><Avatar name={actorName(current)} src={current.actor?.avatarUrl} size={24} />

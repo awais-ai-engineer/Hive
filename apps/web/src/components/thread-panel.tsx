@@ -6,8 +6,9 @@ import { useEffect, useRef, useState } from 'react';
 import { socket } from '../lib/socket';
 import { useMessageList } from '../lib/use-channel-messages';
 import { Composer } from './composer';
-import { MessageItem } from './message-item';
+import { MessageItem, canGroupMessages } from './message-item';
 import { CatchUp } from './ai/catch-up';
+import styles from './chat-surface.module.css';
 
 type Props = {
   channelId: string;
@@ -47,25 +48,24 @@ export function ThreadPanel({ channelId, channels, parentId, userId, reason, can
   const blocked = reason || (thread.parent?.deleted ? 'This message was deleted' : '');
   const shared = { userId, canModerate, onError: setError, onRetry: () => {} };
   return <aside aria-label="Thread" className="fixed inset-0 z-20 flex flex-col bg-surface p-4 md:inset-y-0 md:left-auto md:w-[400px] md:border-l md:border-white/10 md:shadow-[var(--shadow-pop)] xl:static xl:z-auto xl:-my-4 xl:-mr-6 xl:w-[380px] xl:shrink-0 xl:shadow-none">
-    <div className="mb-3 flex items-center justify-between">
-      <h2 className="font-semibold">Thread</h2>
-      <UiButton tooltip="Close thread" onClick={onClose} aria-label="Close thread" className="text-xl text-white/60 hover:text-white">×</UiButton>
+    <div className={styles.threadHeader}>
+      <h2 className={styles.threadTitle}>Thread</h2>
+      <UiButton tooltip="Close thread" onClick={onClose} aria-label="Close thread" className={styles.threadClose}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></UiButton>
     </div>
     {thread.ready && thread.messages.length > 0 && <CatchUp channelId={channelId} threadId={parentId} className="mb-2" />}
     {(error || thread.error) && <p role="alert" className="mb-2 text-sm text-rose-400">{error || thread.error}</p>}
     <div ref={list} className="min-h-0 flex-1 overflow-y-auto">
-      {thread.parent && <div className="border-b border-white/10 pb-3">
+      {thread.parent && <div className="border-b border-[var(--border)] pb-3">
         <MessageItem {...shared} message={thread.parent} grouped={false} canWrite={canWrite} />
       </div>}
       {!thread.ready && <LoadingState label="Loading thread" />}
-      {thread.ready && thread.parent && thread.messages.length > 0 && <p className="py-2 text-xs text-white/40">
+      {thread.ready && thread.parent && thread.messages.length > 0 && <p className={styles.replyDivider}>
         {thread.messages.length} {thread.messages.length === 1 ? 'reply' : 'replies'}
       </p>}
       {thread.ready && thread.parent && thread.messages.length === 0 && <EmptyState layout="compact" title="No replies yet" description="Reply below to start the conversation." />}
       {thread.messages.map((message, index) => {
         const previous = thread.messages[index - 1];
-        const grouped = previous?.author.id === message.author.id &&
-          Date.parse(message.created_at) - Date.parse(previous.created_at) < 300000;
+        const grouped = canGroupMessages(previous, message);
         return <MessageItem key={message.id} {...shared} message={message} grouped={grouped} canWrite={canWrite}
           onRetry={failed => void thread.send(failed.body ?? '', failed.client_msg_id!, failed.attachments)} />;
       })}

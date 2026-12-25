@@ -1,5 +1,7 @@
 'use client';
 
+import { ViewError, secondaryTabs, secondaryTab } from '../ui/secondary-view';
+
 import { Button as UiButton, Textarea as UiTextarea, DateTimePicker as UiDateTimePicker, EmptyState, LoadingState } from '@hive/ui';
 
 import { useCallback, useEffect, useState } from 'react';
@@ -23,13 +25,15 @@ export function DraftsView({ onOpen }: { onOpen: (place: Place, threadId: string
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
+  const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState<{ id: string; body: string; sendAt: string } | null>(null);
 
   const load = useCallback(async () => {
+    setFailed(false); setError('');
     try {
       const [d, s, r] = await Promise.all([apiData<Draft[]>('/api/drafts'), apiData<Scheduled[]>('/api/scheduled'), apiData<Reminder[]>('/api/reminders')]);
       setDrafts(d); setScheduled(s); setReminders(r); setError('');
-    } catch (cause) { setError(requestError(cause)); }
+    } catch (cause) { setError(requestError(cause)); setFailed(true); }
     finally { setReady(true); }
   }, []);
   useEffect(() => {
@@ -55,19 +59,19 @@ export function DraftsView({ onOpen }: { onOpen: (place: Place, threadId: string
   const tabs: [Tab, string, number][] = [['drafts', 'Drafts', drafts.length], ['scheduled', 'Scheduled', scheduled.length], ['reminders', 'Reminders', reminders.length]];
   const empty: Record<Tab, string> = {
     drafts: 'No drafts. Anything you type and don’t send is kept here automatically.',
-    scheduled: 'Nothing scheduled. Use the arrow next to Send to send a message later.',
+    scheduled: 'Nothing scheduled. Use the clock next to Send to send a message later.',
     reminders: 'No reminders. Type /remind in 30m call the bank in any chat.',
   };
   const count = tab === 'drafts' ? drafts.length : tab === 'scheduled' ? scheduled.length : reminders.length;
 
   return <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-    <div role="tablist" aria-label="Drafts and scheduled" className="mb-4 flex gap-1 border-b border-white/10">
+    <div role="tablist" aria-label="Drafts and scheduled" className={secondaryTabs}>
       {tabs.map(([id, label, total]) => <UiButton key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => setTab(id)}
-        className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${tab === id ? 'border-brand text-brand' : 'border-transparent text-white/60 hover:text-white'}`}>
+        className={secondaryTab(tab === id)}>
         {label}{total > 0 && <span className="ml-1.5 rounded-full bg-brand-soft px-1.5 text-xs text-brand">{total}</span>}</UiButton>)}
     </div>
-    {error && <p role="alert" className="mb-3 text-sm text-rose-500">{error}</p>}
-    {!ready ? <LoadingState label={`Loading ${tab}`} /> : !count ? <EmptyState title={tab === 'drafts' ? 'No drafts' : tab === 'scheduled' ? 'Nothing scheduled' : 'No reminders'} description={empty[tab]} /> : <ul className="space-y-3">
+    {error && <ViewError title={failed ? "Couldn’t load drafts, scheduled messages and reminders" : "Couldn’t complete the request"} detail={error} retry={failed ? () => void load() : undefined} />}
+    {!ready ? <LoadingState label={`Loading ${tab}`} /> : failed && !count ? null : !count ? <EmptyState title={tab === 'drafts' ? 'No drafts' : tab === 'scheduled' ? 'Nothing scheduled' : 'No reminders'} description={empty[tab]} /> : <ul className="space-y-3">
       {tab === 'drafts' && drafts.map(draft => <li key={`${draft.channelId}:${draft.parentId ?? ''}`} className="card p-4">
         <p className="text-xs font-medium text-white/50">{placeLabel(draft.place)}{draft.parentId ? ' · in a thread' : ''} · edited {when(draft.updatedAt)}</p>
         <p className="mt-1 line-clamp-3 whitespace-pre-wrap break-words">{draft.body}</p>
