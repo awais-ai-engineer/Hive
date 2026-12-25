@@ -76,21 +76,74 @@ function ConversationTabs({ label, current, items, onTab }: {
   label: string; current: ChatTab; items: { value: ChatTab; icon: IconName; label: string }[]; onTab: (value: ChatTab) => void;
 }) {
   const list = useRef<HTMLDivElement>(null);
+  const indicator = useRef<HTMLSpanElement>(null);
+  const glass = useRef<HTMLSpanElement>(null);
+  const reflection = useRef<HTMLSpanElement>(null);
+  const previousTab = useRef<ChatTab | null>(null);
+  const targetGeometry = useRef<{ left: number; width: number } | null>(null);
   useLayoutEffect(() => {
     const root = list.current;
-    if (!root) return;
-    const measure = () => {
+    const pill = indicator.current;
+    if (!root || !pill) return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const stop = () => [pill, glass.current, reflection.current].forEach(element => element?.getAnimations().forEach(animation => animation.cancel()));
+    const measure = (animate: boolean) => {
       const active = root.querySelector<HTMLButtonElement>('[aria-selected="true"]');
-      if (!active) { root.style.setProperty('--tab-visible', '0'); return; }
-      root.style.setProperty('--tab-left', `${active.offsetLeft}px`);
-      root.style.setProperty('--tab-width', `${active.offsetWidth}px`);
+      if (!active) { stop(); root.style.setProperty('--tab-visible', '0'); return; }
+      const next = { left: active.offsetLeft, width: active.offsetWidth };
+      if (targetGeometry.current?.left === next.left && targetGeometry.current.width === next.width) return;
+      // Sample the currently visible lens before cancelling, so a rapid retarget never snaps.
+      const oldBox = pill.getBoundingClientRect();
+      const old = { left: oldBox.left - root.getBoundingClientRect().left + root.scrollLeft, width: oldBox.width };
+      const hadTarget = targetGeometry.current !== null;
+      stop();
+      targetGeometry.current = next;
+      root.style.setProperty('--tab-left', `${next.left}px`);
+      root.style.setProperty('--tab-width', `${next.width}px`);
       root.style.setProperty('--tab-visible', '1');
+      if (!hadTarget || !animate || motion.matches || old.width < 1) return;
+      const distance = next.left + next.width / 2 - (old.left + old.width / 2);
+      if (Math.abs(distance) < 1 && Math.abs(old.width - next.width) < 1) return;
+      const direction = distance < 0 ? -1 : 1;
+      const travel = Math.abs(distance);
+      const stretch = Math.min(38, Math.max(12, travel * .28));
+      const interpolate = (a: number, b: number, t: number) => a + (b - a) * t;
+      const geometry = (progress: number, extra: number) => {
+        // The leading edge accelerates first; the tail catches up into the final shape.
+        const width = interpolate(old.width, next.width, progress) + extra;
+        const center = interpolate(old.left + old.width / 2, next.left + next.width / 2, progress) + direction * extra * .16;
+        const left = Math.max(0, Math.min(root.scrollWidth - width, center - width / 2));
+        return { transform: `translateX(${left}px)`, width: `${width}px` };
+      };
+      const options = { duration: 520, easing: 'cubic-bezier(.18,.68,.25,1)' };
+      pill.animate([
+        { transform: `translateX(${old.left}px)`, width: `${old.width}px`, offset: 0 },
+        { ...geometry(.32, stretch), offset: .30 },
+        { ...geometry(.88, stretch * .65), offset: .62 },
+        { ...geometry(1, 0), offset: .86 },
+        { transform: `translateX(${next.left}px)`, width: `${next.width}px`, offset: 1 },
+      ], options);
+      glass.current?.animate([
+        { transform: 'scaleY(1)', offset: 0 },
+        { transform: 'scaleY(.84)', offset: .30 },
+        { transform: 'scaleY(.94)', offset: .62 },
+        { transform: 'scaleY(1.035)', offset: .86 },
+        { transform: 'scaleY(1)', offset: 1 },
+      ], options);
+      reflection.current?.animate([
+        { transform: `translateX(${-direction * 75}%)`, opacity: .15 },
+        { opacity: .85, offset: .36 },
+        { transform: `translateX(${direction * 85}%)`, opacity: 0 },
+      ], options);
     };
-    measure();
-    const observer = new ResizeObserver(measure);
+    measure(previousTab.current !== null && previousTab.current !== current);
+    previousTab.current = current;
+    const observer = new ResizeObserver(() => measure(false));
     observer.observe(root);
     root.querySelectorAll('[role=tab]').forEach(item => observer.observe(item));
-    return () => observer.disconnect();
+    const onMotion = () => { if (motion.matches) stop(); };
+    motion.addEventListener('change', onMotion);
+    return () => { observer.disconnect(); motion.removeEventListener('change', onMotion); };
   }, [current, items.length]);
   function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     let next: number;
@@ -106,7 +159,7 @@ function ConversationTabs({ label, current, items, onTab }: {
     target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   return <div ref={list} role="tablist" aria-label={label} className="hive-tab-scroll">
-    <span aria-hidden className="hive-tab-indicator" />
+    <span ref={indicator} aria-hidden className="hive-tab-indicator"><span ref={glass} className="hive-tab-glass"><span ref={reflection} className="hive-tab-reflection" /></span></span>
     {items.map((item, index) => <UiButton key={item.value} type="button" role="tab" aria-selected={current === item.value}
       tabIndex={current === item.value ? 0 : -1} onKeyDown={event => navigate(event, index)} onClick={() => onTab(item.value)}
       className="flex items-center gap-2 text-sm font-medium">

@@ -24,6 +24,7 @@ import { HuddleNotes } from './ai/huddle-notes';
 import { TranslateLink } from './ai/translate';
 import { useSaved } from '../lib/saved';
 import { ViewOnce } from './view-once';
+import { MessageImageStack, isStackableImage } from './message-image-stack';
 import { fixVideoDuration } from '../lib/video-duration';
 import styles from './message-item.module.css';
 
@@ -95,6 +96,8 @@ const canDeleteForEveryone =
   const secret = !!message.ciphertext || message.plain !== undefined;
   const secretBody = message.plain ?? secretText;
   const viewOnce = message.attachments.some(file => file.viewOnce);
+  const images = message.attachments.filter(isStackableImage);
+  const stackImages = images.length > 1;
     const canPin =
     pinScopes !== undefined &&
     !!userId &&
@@ -272,7 +275,9 @@ return <><ContextMenu label="Message actions" items={actions} disabled={!live}><
     {!editing && !message.deleted && !secret && message.kind !== 'poll' && !!message.body && !message.post_previews?.length
       && <LinkPreview source={message.body} messageId={message.id} userId={userId} />}
     {message.attachments.length > 0 && <div className="mt-1 flex flex-wrap gap-2">
-      {message.attachments.map(file => <AttachmentView key={file.id} file={file} own={own} />)}
+      {message.attachments.map(file => stackImages && isStackableImage(file)
+        ? file.id === images[0].id ? <MessageImageStack key={file.id} files={images} /> : null
+        : <AttachmentView key={file.id} file={file} own={own} />)}
     </div>}
     {!message.deleted && !!message.post_previews?.length && <div className="mt-1 flex flex-col gap-2">
       {message.post_previews.map(preview => <Link key={preview.id} href={`/p/${preview.id}`}
