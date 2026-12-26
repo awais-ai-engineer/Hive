@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     moderation_url: str = "http://localhost:8000"
     google_client_id: str = ""
     google_client_secret: str = ""
+    # Dedicated encryption key and per-provider OAuth registrations for integrations.
+    # Never reuse login credentials implicitly.
+    integration_token_key: str = ""
+    integration_oauth_clients: str = "{}"
     jwt_secret: str = "dev-change-me"
     access_token_minutes: int = 15
     refresh_token_days: int = 30
