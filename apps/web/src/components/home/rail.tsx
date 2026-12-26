@@ -9,7 +9,7 @@ import { apiData, requestError, SPACES_CHANGED, type Space } from '../../lib/spa
 import { isTextEntryTarget } from '../../lib/keyboard';
 import { activeStatus } from '../../lib/status';
 import { Avatar } from '../ui/avatar';
-import { Icon, type IconName } from '../ui/icons';
+import { Icon, Logo, type IconName } from '../ui/icons';
 import { OPEN_SEARCH } from '../search/search-palette';
 import { StatusDialog } from '../status-dialog';
 import { SpaceIcon, SpaceTiles } from './space-tiles';
@@ -142,32 +142,63 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
     buttons[next]?.focus();
   }
+  const [customize, setCustomize] = useState(false);
+  const [navPrefs, setNavPrefs] = useState<{order:string[];hidden:string[]}>({order:['DMs','Activity','Tasks','Teams','Agents & tools'],hidden:[]});
+  const prefKey = user ? `hive:navigation:${user.id}` : null;
+  const defaultNav = ['DMs','Activity','Tasks','Teams','Agents & tools'];
+  useEffect(() => {
+    if (!prefKey) return;
+    try {
+      const raw = JSON.parse(localStorage.getItem(prefKey) ?? 'null');
+      const order = Array.isArray(raw?.order) ? [...new Set<string>(raw.order.filter((n:unknown)=>typeof n==='string'&&defaultNav.includes(n))), ...defaultNav.filter(n=>!raw.order.includes(n))] : defaultNav;
+      const hidden = Array.isArray(raw?.hidden) ? raw.hidden.filter((n:unknown)=>typeof n==='string'&&defaultNav.includes(n)) : [];
+      setNavPrefs({order,hidden});
+    } catch { setNavPrefs({order:defaultNav,hidden:[]}); }
+  },[prefKey]);
+  function saveNav(next:{order:string[];hidden:string[]}) {
+    setNavPrefs(next);
+    if(prefKey)try{localStorage.setItem(prefKey,JSON.stringify(next))}catch{/* local preference unavailable */}
+  }
+  function moveNav(item:string,to:number) {
+    const order=navPrefs.order.filter(n=>n!==item);
+    order.splice(Math.max(0,Math.min(order.length,to)),0,item);
+    saveNav({...navPrefs,order});
+  }
   const navItem = (href: string, icon: IconName, label: string, count = 0) => {
     const view = new URLSearchParams(href.split('?')[1]).get('view');
-    const isActive = pathname === href.split('?')[0] && (view ? search.get('view') === view : !['inbox', 'todos', 'directory', 'files'].includes(search.get('view') ?? ''));
-    return <Tooltip key={href} content={"Home: Your workspace and conversations|DMs: Recent direct messages|Activity: Mentions and updates|Tasks: Your assigned work|Teams: Manage spaces".split('|').find(text => text.startsWith(label + ':')) ?? label}><Link href={href} aria-current={isActive ? 'page' : undefined} className={`rail-global-link ${isActive ? 'rail-global-active' : ''}`}>
-      <Icon name={icon} size={20} /><span>{label}</span>{count > 0 && <span className={`rail-global-badge ${focusMode ? 'focus-unread-dot' : ''}`} aria-label={`${count} unread`}><span>{count > 99 ? '99+' : count}</span></span>}
+    const isActive = pathname === href.split('?')[0] && (view ? search.get('view') === view : !['inbox', 'todos', 'directory', 'files', 'tools', 'admin'].includes(search.get('view') ?? ''));
+    return <Tooltip key={href} content={"Home: Your workspace and conversations|DMs: Recent direct messages|Activity: Mentions and updates|Tasks: Your assigned work|Teams: Manage spaces".split('|').find(text => text.startsWith(label + ':')) ?? label}><Link href={href} aria-label={label === 'Agents & tools' ? label : undefined} aria-current={isActive ? 'page' : undefined} className={`rail-global-link ${isActive ? 'rail-global-active' : ''}`}>
+      <Icon name={icon} size={20} />{label === "Agents & tools" ? <span className="rail-tools-label" aria-hidden="true"><span>Agents</span><span>&amp;</span><span>Tools</span></span> : <span>{label}</span>}{count > 0 && <span className={`rail-global-badge ${focusMode ? 'focus-unread-dot' : ''}`} aria-label={`${count} unread`}><span>{count > 99 ? '99+' : count}</span></span>}
     </Link></Tooltip>;
   };
+  const connectedHref=(view:string)=>`/home?${current?'s='+encodeURIComponent(current)+'&':''}view=${view}`;
+  const canAdmin=selectedSpace?.my_role==='owner'||selectedSpace?.my_role==='admin';
   const destinations = [
+    { label: 'Agents & tools', icon: <Icon name="connectedTools" />, onSelect: () => router.push(connectedHref('tools')) },
+    ...(canAdmin?[{ label: 'Admin', icon: <Icon name="settings" />, onSelect: () => router.push(connectedHref('admin')) }]:[]),
     { label: 'All files', icon: <Icon name="folder" />, onSelect: () => router.push('/home?view=files') },
     { label: 'Feed', icon: <Icon name="activity" />, onSelect: () => router.push('/feed') },
     { label: 'Explore', icon: <Icon name="compass" />, onSelect: () => router.push('/spaces') },
   ];
-  const globalNav = <>
-    {navItem('/home', 'home', 'Home')}
-    {navItem('/home?view=directory&dir=recent', 'message', 'DMs')}
-    {navItem('/home?view=inbox', 'bell', 'Activity', unread)}
-    {navItem('/home?view=todos', 'checkSquare', 'Tasks', todos)}
-    {spaces.length <= 1 && navItem('/spaces', 'users', 'Teams')}
-    {spaces.length > 1 && <UiButton type="button" onClick={onToggleSwitcher} aria-expanded={switcherOpen}
+  const teamNav=spaces.length <= 1 ? navItem('/spaces','users','Teams') : <UiButton type="button" onClick={onToggleSwitcher} aria-expanded={switcherOpen}
       aria-label={switcherOpen ? 'Teams — Hide space switcher' : 'Teams — Show space switcher'} tooltip="Teams · Ctrl Shift S" tooltipSide="right" className="rail-global-link">
       <Icon name="users" size={20} /><span>Teams</span>
-    </UiButton>}
+    </UiButton>;
+  const personalLinks:Record<string,ReactNode>={
+    'DMs':navItem('/home?view=directory&dir=recent','message','DMs'),
+    'Activity':navItem('/home?view=inbox','bell','Activity',unread),
+    'Tasks':navItem('/home?view=todos','checkSquare','Tasks',todos),
+    'Teams':teamNav,
+    'Agents & tools':navItem(connectedHref('tools'),'connectedTools','Agents & tools'),
+  };
+  const hiddenDestinations=navPrefs.hidden.filter(n=>n!=='Agents & tools').map(n=>({label:n,onSelect:()=> n==='Teams' ? (spaces.length>1?onToggleSwitcher():router.push('/spaces')) : router.push(n==='DMs'?'/home?view=directory&dir=recent':n==='Activity'?'/home?view=inbox':'/home?view=todos')}));
+  const globalNav=<>
+    {navItem('/home','home','Home')}
+    {navPrefs.order.filter(n=>!navPrefs.hidden.includes(n)).map(n=><div key={n} className="contents">{personalLinks[n]}</div>)}
     <DropdownMenu label="More destinations" triggerTooltip="More destinations" triggerTooltipSide="right" trigger={
       <UiButton type="button" aria-label="More" className="rail-global-link"><Icon name="more" size={20} /><span>More</span></UiButton>
     } items={[
-      ...destinations,
+      ...destinations,...hiddenDestinations,{label:'Customize navigation',icon:<Icon name="sidebar"/>,onSelect:()=>setCustomize(true)},
     ]} />
   </>;
   const profileItems = [
@@ -206,6 +237,7 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
   return <>
     <header role="region" className="hive-workspace-toolbar on-dark" aria-label="Workspace toolbar">
       <div className="workspace-toolbar-left">
+        <Link className="hive-toolbar-brand" href={current ? `/home?s=${encodeURIComponent(current)}` : "/home"} aria-label="Hive home"><Logo size={32}/><span className="hive-wordmark">Hive</span></Link>
         <div className="rail-mobile-top">
           {controls}
           <Sheet open={sheet} onOpenChange={setSheet} title="Your spaces" description="Choose a work space or community."
@@ -254,6 +286,7 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
       <nav aria-label="Main" className="on-dark space-rail" onKeyDown={arrows}>
         <div className="rail-global">{globalNav}</div>
         <div className="rail-personal">
+          {canAdmin && navItem(connectedHref('admin'), 'settings', 'Admin')}
           <UiButton type="button" className="rail-global-link" aria-pressed={focusMode} aria-label="Focus mode"
             tooltip={focusMode ? 'Manage your Focus session' : 'Start a timed Focus session'} tooltipSide="right" onClick={openFocus}>
             <Icon name="focus" size={20} /><span>Focus</span>
@@ -271,6 +304,11 @@ export function Rail({ spaces, current, onSwitch, unread, todos = 0, switcherOpe
         items={[...destinations, { label: 'Teams', onSelect: () => setSheet(true) }, { label: focusMode ? 'Manage Focus session' : 'Start Focus session', icon: <Icon name="focus" />, onSelect: openFocus }]} />
     </nav>
     {focusMode && <UiButton type="button" className="focus-mobile-session" onClick={openFocus} aria-label="Manage Focus session"><Icon name="focus" size={16}/> Focus · {timerText}</UiButton>}
+    <Sheet open={customize} onOpenChange={setCustomize} title="Customize navigation" description="Personal preferences on this device. Home and More always remain available.">
+      <div className="space-y-3"><p className="text-sm text-muted">Drag items to reorder, or use the arrow buttons. Hidden items are available under More.</p>
+      {navPrefs.order.map((item,index)=><div className="ct-admin-card" key={item} draggable onDragStart={e=>e.dataTransfer.setData('text/plain',item)} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const from=e.dataTransfer.getData('text/plain');if(navPrefs.order.includes(from))moveNav(from,index)}}><span aria-hidden>⠿</span><div>{item}</div><UiButton type="button" disabled={index===0} aria-label={`Move ${item} up`} onClick={()=>moveNav(item,index-1)}>↑</UiButton><UiButton type="button" disabled={index===navPrefs.order.length-1} aria-label={`Move ${item} down`} onClick={()=>moveNav(item,index+1)}>↓</UiButton><UiCheckbox role="switch" aria-label={`Show ${item}`} checked={!navPrefs.hidden.includes(item)} onChange={e=>saveNav({...navPrefs,hidden:e.target.checked?navPrefs.hidden.filter(n=>n!==item):[...navPrefs.hidden,item]})}/></div>)}
+      <UiButton className="ct-button" onClick={()=>saveNav({order:defaultNav,hidden:[]})}>Reset defaults</UiButton></div>
+    </Sheet>
     <Sheet open={focusDialog} onOpenChange={setFocusDialog} title={focusMode ? 'Focus session' : 'Start a Focus session'} description={focusMode ? 'Messages and unread activity are still saved. Your regular preferences resume after Focus.' : 'Make room for concentrated work. Optional sounds and notifications pause; your messages keep arriving.'} center>
       {focusMode ? <div className="focus-session-form">
         <div className="focus-session-time" aria-label="Time remaining"><Icon name="focus" size={24}/><span>{timerText}</span></div>

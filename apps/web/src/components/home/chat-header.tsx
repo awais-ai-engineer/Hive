@@ -158,7 +158,7 @@ export function ChatHeader({ onHome, title, channel, space, conversation, tab = 
       </div>
       {onTab && channel.type !== 'voice' && <LiquidShifter<ChatTab> label="Channel views" current={tab} onTab={onTab} items={[
         { value: 'messages', icon: 'message', label: t('tabs.messages') },
-        { value: 'photos', icon: 'image', label: 'Photos' },
+        ...(space.type === 'community' ? [{ value: 'photos' as const, icon: 'image', label: 'Photos' }] : []),
         { value: 'files', icon: 'folder', label: t('tabs.files') },
         { value: 'posts', icon: 'layers', label: t('tabs.posts') },
         { value: 'docs', icon: 'file', label: t('tabs.docs') },

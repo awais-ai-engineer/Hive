@@ -1,0 +1,68 @@
+import {expect,test} from '@playwright/test';
+import {mockApi,makeSpace} from './fixtures';
+test('owner can discover the catalog, use native workflows, and access admin without a fake connection',async({page})=>{
+ await mockApi(page,undefined,true);
+ for(const route of ['webhooks','bots','commands','workflows'])await page.route('**/api/spaces/*/'+route,r=>r.fulfill({json:[]}));
+ await page.goto('/home?s=studio&view=tools');
+ await expect(page.getByRole('heading',{name:'Apps, agents & workflows'})).toBeVisible();
+ const label=page.getByRole('navigation',{name:'Main',exact:true}).getByRole('link',{name:'Agents & tools',exact:true}).locator('.rail-tools-label');
+ await expect(label).toBeVisible();
+ expect(await label.locator(':scope > span').allTextContents()).toEqual(['Agents','&','Tools']);
+ const bounds=await label.boundingBox();
+ const rail=await page.getByRole('navigation',{name:'Main',exact:true}).boundingBox();
+ expect(bounds&&rail&&bounds.x>=rail.x&&bounds.x+bounds.width<=rail.x+rail.width).toBe(true);
+ await expect(page.locator('img[src="/integrations/drive.svg"]')).toBeVisible();
+ await page.getByRole('textbox',{name:'Search apps'}).fill('Google Drive');
+ await expect(page.getByRole('heading',{name:'Google Drive',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Zoom',exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'Details',exact:true}).click();
+ await expect(page.getByText('This provider has no configured native connection.',{exact:false})).toBeVisible();
+ await page.keyboard.press('Escape');
+ await page.getByRole('button',{name:'Workflows',exact:true}).click();
+ await expect(page.getByText('Weekly check-in',{exact:true})).toBeVisible();
+ await page.getByRole('navigation',{name:'Main',exact:true}).getByText('Admin',{exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Workspace administration',exact:true})).toBeVisible();
+ await expect(page.locator('.ct-admin-grid').getByRole('link',{name:/Manage members/})).toHaveAttribute('href','/s/studio/members');
+});
+test('non-admin cannot access administration and app management routes are not called',async({page})=>{
+ await mockApi(page,[makeSpace('studio','Studio Team','work',{my_role:'member',role:'member'})],true);
+ const requests:string[]=[];page.on('request',r=>{if(/\/api\/spaces\/studio\/(bots|webhooks|workflows|commands)$/.test(r.url())) requests.push(r.url())});
+ await page.goto('/home?s=studio&view=admin');
+ await expect(page.getByText('Only workspace owners and admins can access administration.')).toBeVisible();
+ await expect(page.getByRole('navigation',{name:'Main',exact:true}).getByText('Admin',{exact:true})).toHaveCount(0);
+ expect(requests).toEqual([]);
+});
+test('navigation customization hides desktop items, restores them, and persists account-scoped preferences',async({page})=>{
+ await mockApi(page,undefined,true);
+ await page.goto('/home?s=studio&view=tools');
+ const main=page.getByRole('navigation',{name:'Main',exact:true});
+ await main.getByRole('button',{name:'More',exact:true}).click();
+ await page.getByText('Customize navigation',{exact:true}).click();
+ await page.getByRole('switch',{name:'Show DMs'}).click();
+ await expect(main.getByText('DMs',{exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'Move Agents & tools up'}).click();
+ await page.keyboard.press('Escape');
+ await page.reload();
+ await expect(main.getByText('DMs',{exact:true})).toHaveCount(0);
+ await main.getByRole('button',{name:'More',exact:true}).click();
+ await expect(page.getByText('DMs',{exact:true}).last()).toBeVisible();
+ await page.getByText('Customize navigation',{exact:true}).click();
+ await page.getByRole('button',{name:'Reset defaults'}).click();
+ await page.keyboard.press('Escape');
+ await expect(main.getByText('DMs',{exact:true})).toBeVisible();
+});
+
+test('workspace Photos links open Files; community Photos remains accessible',async({page})=>{
+ await mockApi(page,[makeSpace('studio','Studio Team','work'),makeSpace('garden','Garden Club','community')],true);
+ const requests:string[]=[];
+ await page.route('**/api/channels/*/files?*',route=>{requests.push(new URL(route.request().url()).searchParams.get('kind')??'all');return route.fulfill({json:{items:[],nextCursor:null,uploaders:[]}})});
+ await page.goto('/home?s=studio&c=studio-channel&tab=photos');
+ await expect(page.getByRole('tab',{name:'Photos'})).toHaveCount(0);
+ await expect(page.getByRole('tab',{name:'Files'})).toHaveAttribute('aria-selected','true');
+ await expect(page.getByText('No files yet')).toBeVisible();
+ expect(requests.at(-1)).toBe('all');
+ await page.goto('/home?s=garden&c=garden-channel&tab=photos');
+ await expect(page.getByRole('tab',{name:'Photos'})).toHaveAttribute('aria-selected','true');
+ await expect(page.getByText('No photos yet')).toBeVisible();
+ expect(requests.at(-1)).toBe('image');
+});

@@ -14,6 +14,7 @@ import { DocsView } from '../../components/docs/docs-view';
 import { ChatHeader, type ChatTab } from '../../components/home/chat-header';
 import { DirectoryView, type DirectoryTab } from '../../components/home/directory-view';
 import { Rail } from '../../components/home/rail';
+import { ConnectedTools } from '../../components/home/connected-tools';
 import { Sidebar } from '../../components/home/sidebar';
 import { ThreadsView } from '../../components/home/threads-view';
 import { UnreadsView } from '../../components/home/unreads-view';
@@ -87,7 +88,7 @@ function Home() {
   const docParam = search.get('doc');
   const messageParam = search.get('m');
   const tabParam = search.get('tab');
-  const tab: ChatTab = docParam ? 'docs' : tabParam === 'posts' || tabParam === 'docs' || tabParam === 'todos' || tabParam === 'photos' || tabParam === 'files' ? tabParam : 'messages';
+  const requestedTab: ChatTab = docParam ? 'docs' : tabParam === 'posts' || tabParam === 'docs' || tabParam === 'todos' || tabParam === 'photos' || tabParam === 'files' ? tabParam : 'messages';
   const directoryTab: DirectoryTab = search.get('dir') === 'recent' ? 'recent' : search.get('dir') === 'channels' ? 'channels' : 'people';
 
   const [spaces, setSpaces] = useState<Space[]>(() => initialSnapshot?.spaces ?? []);
@@ -436,17 +437,22 @@ function Home() {
 
   const conversation = conversations.find(item => item.id === selected) ?? null;
   const channel = channels.find(item => item.id === selected) ?? null;
+  // Old workspace Photos links open Files; community and DM Photos remain available.
+  const tab: ChatTab = requestedTab === 'photos' && !conversation && channel && space?.type === 'workspace' ? 'files' : requestedTab;
   const myRank = space?.my_role ? rank[space.my_role] : 0;
   const openingConversation = !!selected && !view && !conversation && !channel &&
     (!spacesReady || !conversationsReady || (!!spaceSlug && channelsFor !== spaceSlug && channelError?.slug !== spaceSlug));
   const unreadTotal = unreads.reduce((sum, item) => sum + item.unread, 0);
-  const showView = view === 'unreads' || view === 'threads' || view === 'directory' || view === 'todos' || view === 'drafts' || view === 'inbox' || view === 'saved' || view === 'files' || (!conversation && !channel);
-  const activeView = view === 'directory' || view === 'todos' || view === 'drafts' || view === 'saved' || view === 'files' || view === 'inbox' ? view : showView && view !== 'threads' ? 'unreads' : view;
+  const showView = view === 'tools' || view === 'admin' || view === 'unreads' || view === 'threads' || view === 'directory' || view === 'todos' || view === 'drafts' || view === 'inbox' || view === 'saved' || view === 'files' || (!conversation && !channel);
+  const activeView = view === 'tools' || view === 'admin' || view === 'directory' || view === 'todos' || view === 'drafts' || view === 'saved' || view === 'files' || view === 'inbox' ? view : showView && view !== 'threads' ? 'unreads' : view;
   const threadChange = (id: string | null) => go({ c: selected, t: id });
   const headerProps = { onHome: () => go({}) };
 
   let main;
-  if (view === 'todos' && user) {
+  if (view === 'tools' || view === 'admin') {
+    const tooltab=search.get('tooltab');
+    main = <><ChatHeader {...headerProps} title={view==='admin'?'Admin':'Agents & tools'} /><ConnectedTools key={space?.id ?? 'none'} space={space} channels={channels} adminView={view==='admin'} tab={tooltab==='agents'||tooltab==='workflows'||tooltab==='native'?tooltab:'apps'} onTab={next=>go({view:'tools',tooltab:next})}/></>;
+  } else if (view === 'todos' && user) {
     main = <>
       <ChatHeader {...headerProps} title="Tasks" />
       <TodosView userId={user.id} />
@@ -534,7 +540,7 @@ function Home() {
     <div className="home-sidebar">
       <aside className="h-full w-full min-[760px]:w-[257px]">
         <Sidebar spaces={spaces} space={space} channels={channels} conversations={conversations}
-          selected={selected} view={view || selected ? activeView : null} onNewHuddle={startHuddle}
+          selected={selected} toolTab={search.get('tooltab')} view={view || selected ? activeView : null} onNewHuddle={startHuddle}
           unreadTotal={unreadTotal} threadsUnread={threadsUnread}
           data={sidebar.data} update={sidebar.setData} onChanged={sidebar.reload}
           onBrowseChannels={() => go({ view: 'directory', dir: 'channels' })}
