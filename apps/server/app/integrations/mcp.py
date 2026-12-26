@@ -36,6 +36,7 @@ from app.db.models import (
     User,
 )
 from app.db.session import get_session, redis
+from app.integrations import assistant
 from app.messages.schemas import SendIn
 from app.messages.service import readable, send, writable
 from app.realtime.socket import broadcast_message
@@ -115,6 +116,8 @@ async def identity(session: AsyncSession, authorization: str | None):
     scheme, _, token = (authorization or "").partition(" ")
     def invalid():
         return HTTPException(401, "A valid Hive MCP key is required", headers={"WWW-Authenticate": "Bearer"})
+    if scheme.lower() == "bearer" and token.startswith(assistant.PREFIX) and len(token) <= 128:
+        return await assistant.resolve(session, token)
     if scheme.lower() != "bearer" or not token.startswith("hive_mcp_") or len(token)>128:
         raise invalid()
     row = await tokens.find_by_token(session, McpConnectionKey, token)
@@ -147,6 +150,8 @@ async def call_tool(session, bot, issuer, grant, name, args):
     if name == "list_channels":
         if args:
             raise ValueError("Unexpected tool arguments")
+        if isinstance(grant, assistant.AssistantLink):
+            return [{"id": bot.id, "name": bot.name}]
         return await service.bot_channels(session, bot, issuer)
     if name in {"send_message","send_photo"}:
         return await write_tool(session,bot,issuer,grant,name,args)
@@ -155,7 +160,11 @@ async def call_tool(session, bot, issuer, grant, name, args):
     cid, limit = args.get("channelId"), args.get("limit", 15)
     if not isinstance(cid, str) or len(cid)>26 or type(limit) is not int or not 1<=limit<=20 or set(args)-{"channelId","limit"}:
         raise ValueError("Invalid channel or limit")
-    await service.bot_in_channel(session, bot, cid)
+    if isinstance(grant, assistant.AssistantLink):
+        if cid != grant.channel_id:
+            raise HTTPException(403, "Outside selected channel")
+    else:
+        await service.bot_in_channel(session, bot, cid)
     await readable(session, cid, issuer.id)
     if name == "read_messages":
         hidden = select(MessageVisibility.message_id).where(MessageVisibility.user_id == issuer.id)
@@ -256,7 +265,9 @@ async def mcp_request(request: Request, session: Session,
     if origin and origin != settings.web_origin:
         raise HTTPException(403, "Origin not allowed")
     bot, issuer, grant = await identity(session, authorization)
-    await service.rate_limit(f"rl:mcp:{bot.id}", 60)
+    personal = isinstance(grant, assistant.AssistantLink)
+    bucket = f"personal:{issuer.id}" if personal else bot.id
+    await service.rate_limit(f"rl:mcp:{bucket}", 60)
     if protocol and protocol not in VERSIONS:
         raise HTTPException(400, "Unsupported MCP protocol version")
     if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
@@ -282,6 +293,8 @@ async def mcp_request(request: Request, session: Session,
         return rpc_error(ident, -32602, "Invalid parameters")
     if method=="initialize":
         version=params.get("protocolVersion")
+        if personal:
+            await assistant.mark_used(session, grant)
         return rpc_result(ident, {"protocolVersion": version if isinstance(version,str) and version in VERSIONS else "2025-11-25",
                                   "capabilities": {"tools": {}}, "serverInfo": {"name": "hive", "version": "1.0.0"}})
     if method=="ping":
@@ -290,6 +303,8 @@ async def mcp_request(request: Request, session: Session,
         return rpc_result(ident, {"tools": TOOLS + ([WRITE_TOOLS[0]] if grant.send_messages else []) + ([WRITE_TOOLS[1]] if grant.send_photos else [])})
     if method=="tools/call":
         try:
+            if personal and params.get("name") not in ("list_channels", "read_messages", "list_channel_tasks"):
+                raise HTTPException(403, "Read-only link")
             result=await call_tool(session,bot,issuer,grant,params.get("name"),params.get("arguments",{}))
             return rpc_result(ident,output(result))
         except HTTPException as err:

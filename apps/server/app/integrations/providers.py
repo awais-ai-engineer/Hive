@@ -116,6 +116,8 @@ PROVIDERS: dict[str, Provider] = {
     "gemini": Provider("Gemini", "gemini", "", "", (), "List API models",
                         "https://generativelanguage.googleapis.com/v1beta/models","models","displayName","name",
                         {"pageSize":"15"},mode="api_key",auth_header="x-goog-api-key"),
+    "zapier": Provider("Zapier", "zapier", "", "", (), "Send to Zap", "", "", "", mode="webhook"),
+    "n8n": Provider("n8n", "n8n", "", "", (), "Run workflow", "", "", "", mode="webhook"),
     "github": Provider("GitHub", "github", "https://github.com/login/oauth/authorize",
                        "https://github.com/login/oauth/access_token", (), "View public repositories",
                        "https://api.github.com/user/repos", "", "full_name", "updated_at",
@@ -124,13 +126,15 @@ PROVIDERS: dict[str, Provider] = {
 
 
 def fields(data, provider: Provider) -> list[dict[str, str]]:
-    records = data.get(provider.collection, []) if provider.collection and isinstance(data, dict) else data
+    if provider.collection and not isinstance(data, dict):
+        raise ValueError("Unexpected provider response")
+    records = data.get(provider.collection) if provider.collection else data
     if not isinstance(records, list):
-        return []
+        raise TypeError("Missing result list")
     result = []
     for row in records[:15]:
         if not isinstance(row, dict):
-            continue
+            raise TypeError("Invalid provider record")
         if provider.family=="hubspot":
             row=row.get("properties",{})
             if not isinstance(row,dict):
@@ -166,13 +170,22 @@ async def fetch_items(provider_id: str, token: str, resource: str | None = None)
         )
         response.raise_for_status()
         data=response.json()
+        if provider_id in {"linear", "figma", "sheets"} and not isinstance(data, dict):
+            raise ValueError("Invalid provider response")
         if provider_id=="linear":
             if data.get("errors"):raise ValueError("Linear query failed")
-            data=data.get("data",{}).get("issues",{}).get("nodes",[])
+            try:
+                data = data["data"]["issues"]["nodes"]
+            except (KeyError, TypeError):
+                raise ValueError("Missing issues") from None
         if provider_id=="figma":
-            data=[data.get("file",{})]
+            if not isinstance(data.get("file"),dict):
+                raise ValueError("Missing file")
+            data=[data["file"]]
         if provider_id=="sheets":
-            data=[r.get("properties",{}) for r in data.get("sheets",[]) if isinstance(r,dict)]
+            if not isinstance(data.get("sheets"),list):
+                raise ValueError("Missing sheets")
+            data=[r.get("properties",{}) for r in data["sheets"] if isinstance(r,dict)]
         return fields(data, provider)
 
 
@@ -189,7 +202,7 @@ async def public_github_runs(repository: str) -> list[dict[str,str]]:
         response.raise_for_status()
         runs=response.json().get("workflow_runs",[])
     return [{"title":str(r.get("name","Workflow"))[:120],
-             "detail":f'{r.get("head_branch","")} · {str(r.get("head_sha",""))[:7]} · {r.get("conclusion") or r.get("status","unknown")} · {r.get("updated_at","")}'[:250]}
+             "detail":f'{r.get("head_branch","")} Â· {str(r.get("head_sha",""))[:7]} Â· {r.get("conclusion") or r.get("status","unknown")} Â· {r.get("updated_at","")}'[:250]}
             for r in runs[:10] if isinstance(r,dict)]
 
 

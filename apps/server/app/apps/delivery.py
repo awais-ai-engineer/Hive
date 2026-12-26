@@ -53,6 +53,12 @@ def encode(payload: dict) -> bytes:
     return json.dumps(payload, separators=(",", ":"), ensure_ascii=False, default=str).encode()
 
 
+# HTTPX logs full paths at INFO. Workflow endpoints contain bearer secrets.
+logging.getLogger("httpx").addFilter(
+    lambda record: "/hooks/catch/" not in record.getMessage() and "/webhook/" not in record.getMessage()
+)
+
+
 def http_client() -> httpx.AsyncClient:
     """The one place a real HTTP client is created (tests replace it)."""
     return httpx.AsyncClient(

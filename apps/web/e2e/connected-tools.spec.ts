@@ -20,7 +20,7 @@ test('owner can discover the catalog, use native workflows, and access admin wit
  await expect(page.getByText('The provider requires an OAuth application registration', {exact:false})).toBeVisible();
  await page.keyboard.press('Escape');
  await page.getByRole('link',{name:'Workflows',exact:true}).click();
- await expect(page.getByText('Weekly check-in',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:/Daily stand-up reminder/})).toBeVisible();
  await page.getByRole('navigation',{name:'Main',exact:true}).getByText('Admin',{exact:true}).click();
  await expect(page.getByRole('heading',{name:'Workspace administration',exact:true})).toBeVisible();
  await expect(page.locator('.ct-admin-grid').getByRole('link',{name:/Manage members/})).toHaveAttribute('href','/s/studio/members');
@@ -137,4 +137,28 @@ test('dedicated MCP navigation, safe permissions and native controls remain reac
  await expect(page.getByRole('heading',{name:'HIVE MCP',exact:true})).toBeVisible();
  await page.emulateMedia({reducedMotion:'reduce'});
  await expect(page.locator('.ct-hero-content')).toHaveCSS('animation-name','none');
+});
+
+test('member selects a public channel and explicitly grants read-only access', async ({page}) => {
+  await mockApi(page,[makeSpace('studio','Studio Team','work',{my_role:'member',role:'member'})],true);
+  await page.route('**/api/spaces/*/integrations',r=>r.fulfill({json:{storage_configured:true,items:[]}}));
+  await page.route('**/api/spaces/*/integrations/assistant', async r=>{
+    if (r.request().method()==='POST') {
+      expect(r.request().postDataJSON()).toMatchObject({confirm_read:true, channel_id:expect.any(String)});
+      return r.fulfill({json:{token:'synthetic-link'}});
+    }
+    return r.fulfill({json:{enabled:true,link:null}});
+  });
+  await page.goto('/home?s=studio&view=tools');
+  await page.getByRole('link',{name:'AI agents',exact:true}).click();
+  const panel=page.getByRole('region',{name:'Personal assistant'});
+  const create=panel.getByRole('button',{name:'Create read-only link'});
+  await expect(create).toBeDisabled();
+  await panel.getByRole('combobox').last().click();
+  await page.getByRole('option',{name:/^#/}).first().click();
+  await panel.getByRole('checkbox').check();
+  await create.click();
+  await expect(panel.getByText('synthetic-link')).toBeVisible();
+  await panel.getByText('Hide key').click();
+  await expect(panel.getByText('synthetic-link')).toHaveCount(0);
 });

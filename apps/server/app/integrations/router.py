@@ -7,6 +7,7 @@ returned only to that member on explicit request, never auto-posted to a channel
 import base64
 import hashlib
 import json
+import re
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -21,6 +22,7 @@ from sqlalchemy import delete, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.apps import delivery
 from app.auth.deps import get_current_user
 from app.core.config import settings
 from app.db.models import (
@@ -237,11 +239,13 @@ async def list_integrations(slug: str, session: Session, user: CurrentUser):
     result = []
     for key, provider in providers.PROVIDERS.items():
         row = connections.get(key)
-        configured = bool(cipher()) if provider.mode=="api_key" else bool(await resolve_credentials(session, space.id, key))
+        configured = bool(cipher()) if provider.mode!="oauth" else bool(cipher() and await resolve_credentials(session, space.id, key))
         approved = bool(grants.get(key))
         expired_without_refresh = bool(row and row.expires_at and row.expires_at <= datetime.now(UTC))
         status = ("setup_required" if not configured else "approval_required" if not approved else
                   "reconnect" if row and row.needs_reconnect else
+                  "saved" if row and provider.mode == "webhook" and not row.last_checked_at else
+                  "delivered" if row and provider.mode == "webhook" else
                   "refresh_on_use" if expired_without_refresh else "connected" if row else "ready")
         result.append({"id": key, "name": provider.name, "configured": configured, "approved": approved,
                        "status": status, "has_connection": bool(row), "action": provider.action,
@@ -356,7 +360,7 @@ class KeyIn(BaseModel):
 @router.put("/{provider_id}/key")
 async def connect_key(slug: str, provider_id: str, data: KeyIn, session: Session, user: CurrentUser):
     provider=provider_for(provider_id)
-    if provider.mode!="api_key":raise HTTPException(422,"Use provider authorization")
+    if provider.mode not in {"api_key", "webhook"}:raise HTTPException(422,"Use provider authorization")
     space, _=await membership(session,slug,user)
     uid,sid=user.id,space.id
     await rate(uid)
@@ -366,21 +370,25 @@ async def connect_key(slug: str, provider_id: str, data: KeyIn, session: Session
     key=data.api_key.get_secret_value().strip()
     await session.rollback()
     try:
-        await providers.fetch_items(provider_id,key)
+        if provider.mode == "webhook":
+            validate_hook(provider_id, key)
+        else:
+            await providers.fetch_items(provider_id,key)
     except (httpx.HTTPError,ValueError,TypeError):
         raise HTTPException(422,"Provider did not accept the key or is temporarily unavailable") from None
     member=await member_for(session,sid,uid)
     if not member or member.role==MemberRole.guest or not await allowed(session,sid,provider_id):
         raise HTTPException(403,"Workspace access changed")
+    checked = None if provider.mode == "webhook" else datetime.now(UTC)
     encrypted=encryptor.encrypt(json.dumps({"access":key,"refresh":None}).encode()).decode()
     stmt=insert(IntegrationConnection).values(space_id=sid,user_id=uid,provider=provider_id,
         token_ciphertext=encrypted,expires_at=None,granted_scopes=list(provider.scopes),
-        needs_reconnect=False,last_checked_at=datetime.now(UTC))
+        needs_reconnect=False,last_checked_at=checked)
     await session.execute(stmt.on_conflict_do_update(index_elements=["space_id","user_id","provider"],
         set_={"token_ciphertext":encrypted,"expires_at":None,"granted_scopes":list(provider.scopes),
-              "needs_reconnect":False,"last_checked_at":datetime.now(UTC),"connected_at":datetime.now(UTC)}))
+              "needs_reconnect":False,"last_checked_at":checked,"connected_at":datetime.now(UTC)}))
     await session.commit()
-    return {"connected":True}
+    return {"connected":checked is not None}
 
 
 @router.delete("/{provider_id}/connection", status_code=204)
@@ -457,6 +465,7 @@ async def items(slug: str, provider_id: str, session: Session, user: CurrentUser
     provider=provider_for(provider_id)
     space, member = await membership(session, slug, user)
     if provider_id=="hubspot" and member.role not in {MemberRole.owner,MemberRole.admin}:raise HTTPException(403,"HubSpot account-wide access requires an admin")
+    if provider.mode == "webhook":raise HTTPException(405,"Use the confirmed delivery action")
     if provider.resource_label and not resource:raise HTTPException(422,"Provide the required resource ID")
     uid, sid = user.id, space.id
     await rate(uid)
@@ -504,6 +513,13 @@ async def github_public_runs(slug: str, session: Session, user: CurrentUser,
         records=await providers.public_github_runs(repository)
     except ValueError:
         raise HTTPException(422,"Enter a public repository as owner/name") from None
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code
+        if status == 404:
+            raise HTTPException(404, "Public repository or workflow runs unavailable") from None
+        if status in (403, 429):
+            raise HTTPException(429, "GitHub denied public access or reached its rate limit. Try later.") from None
+        raise HTTPException(502, "GitHub could not return workflow runs") from None
     except httpx.HTTPError:
         raise HTTPException(502,"Public GitHub runs could not be fetched. Check repo visibility or try later.") from None
     if not await member_for(session,sid,uid):
@@ -546,3 +562,53 @@ async def prompt_agent(slug: str, provider_id: str, data: AgentPromptIn, session
     if not row or row.needs_reconnect or unpack_tokens(row)["access"] != token:
         raise HTTPException(409, "Connection changed")
     return {"answer": answer}
+
+
+def validate_hook(provider_id: str, value: str):
+    patterns = {
+        "zapier": r"https://hooks\.zapier\.com/hooks/catch/[0-9]+/[a-zA-Z0-9_-]+/?",
+        "n8n": r"https://[a-zA-Z0-9-]+\.app\.n8n\.cloud/webhook/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*/?",
+    }
+    if not re.fullmatch(patterns[provider_id], value):
+        raise HTTPException(422, "Use a production Zapier Catch Hook or n8n Cloud webhook URL without query parameters")
+
+
+class DeliveryIn(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+    request_id: str = Field(pattern=r"^[a-f0-9-]{36}$")
+    confirmed: bool = False
+
+
+@router.post("/{provider_id}/deliver")
+async def deliver(slug: str, provider_id: str, data: DeliveryIn, session: Session, user: CurrentUser):
+    if provider_for(provider_id).mode != "webhook" or not data.confirmed or not data.text.strip():
+        raise HTTPException(422, "Confirm a nonempty workflow payload")
+    space, _ = await membership(session, slug, user)
+    sid, uid = space.id, user.id
+    await rate(uid)
+    if not await allowed(session, sid, provider_id):
+        raise HTTPException(403, "Workspace approval required")
+    row = await session.get(IntegrationConnection, (sid, uid, provider_id))
+    if not row or row.needs_reconnect:
+        raise HTTPException(409, "Configure your workflow endpoint first")
+    url = unpack_tokens(row)["access"]
+    validate_hook(provider_id, url)
+    prior = row.token_ciphertext
+    await session.rollback()
+    key = f"hive:workflow:{sid}:{uid}:{provider_id}:{data.request_id}"
+    if not await redis.set(key, "submitted", nx=True, ex=86400):
+        raise HTTPException(409, "Already submitted. Check your workflow history before sending again.")
+    payload = {"event": "hive.manual", "id": data.request_id, "text": data.text}
+    try:
+        code, _ = await delivery.post_signed(url, url, "hive.manual", payload)
+    except delivery.DeliveryError:
+        raise HTTPException(502, "Delivery unconfirmed. Check workflow history before retrying.") from None
+    if not 200 <= code < 300:
+        raise HTTPException(502, f"Workflow endpoint returned HTTP {code}. Check workflow history.")
+    checked = datetime.now(UTC)
+    await session.execute(update(IntegrationConnection).where(
+        IntegrationConnection.space_id == sid, IntegrationConnection.user_id == uid,
+        IntegrationConnection.provider == provider_id, IntegrationConnection.token_ciphertext == prior
+    ).values(last_checked_at=checked))
+    await session.commit()
+    return {"accepted": True, "checked_at": checked, "id": data.request_id}

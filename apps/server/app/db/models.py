@@ -1383,3 +1383,21 @@ class IntegrationRegistration(Base):
     space_id: Mapped[str] = mapped_column(ForeignKey("spaces.id", ondelete="CASCADE"), primary_key=True)
     provider: Mapped[str] = mapped_column(String(40), primary_key=True)
     credentials_ciphertext: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class AssistantLink(Base):
+    __tablename__ = "assistant_links"
+    __table_args__ = (
+        ForeignKeyConstraint(["space_id", "user_id"], ["space_members.space_id", "space_members.user_id"], ondelete="CASCADE"),
+    )
+    space_id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    channel_id: Mapped[str] = mapped_column(ForeignKey("channels.id", ondelete="CASCADE"))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    token_hint: Mapped[str] = mapped_column(String(8))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_used: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # Personal assistants never inherit bot write permissions.
+    send_messages = False
+    send_photos = False
