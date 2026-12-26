@@ -91,7 +91,7 @@ export function ChatHeader({ onHome, title, channel, space, conversation, tab = 
   const shell = 'conversation-heading mb-1 border-b border-white/10';
   const back = <UiButton type="button" className="chat-mobile-control" aria-label="Back to conversations" tooltip="Back to conversations" onClick={onHome}><Icon name="back" /></UiButton>;
   const mobileTools = <>
-    <UiButton type="button" aria-label="Search (Ctrl+K)" tooltip="Search across Hive (Ctrl+K)" aria-haspopup="dialog" className="chat-mobile-control" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}><Icon name="search" /></UiButton>
+    <UiButton type="button" data-search-trigger aria-label="Search (Ctrl+K)" tooltip="Search across Hive (Ctrl+K)" aria-haspopup="dialog" className="chat-mobile-control" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}><Icon name="search" /></UiButton>
     <UiButton type="button" className="chat-mobile-control" aria-label="Conversation options" tooltip="Conversation options" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}><Icon name="more" /></UiButton>
   </>;
 

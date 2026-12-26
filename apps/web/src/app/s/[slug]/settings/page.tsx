@@ -2,7 +2,7 @@
 
 import { publicUrl } from '../../../../lib/public-url';
 
-import { confirmAction as UiConfirm, Checkbox as UiCheckbox, Input as UiInput, Textarea as UiTextarea, Button as UiButton, Select as UiSelect, LoadingState } from '@hive/ui';
+import { confirmAction as UiConfirm, Switch as UiSwitch, Input as UiInput, Textarea as UiTextarea, Button as UiButton, Select as UiSelect, LoadingState } from '@hive/ui';
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -162,7 +162,7 @@ export default function SettingsPage() {
         ? 'Only people you invite can find or open this space. Outsiders see nothing, not even that it exists. Chat, files and posts are visible to members only.'
         : `Anyone can find this community and read its posts. ${space.public_chat ? 'Anyone can also read the chat without joining.' : 'Only members can read and join the chat.'} Posting always requires membership.`}</p>
       {space.type === 'community' && <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl bg-brand-soft p-3">
-        <UiCheckbox role="switch" className="mt-1" checked={space.public_chat} onChange={event => void togglePublicChat(event.target.checked)} />
+        <UiSwitch aria-label="Public chat" className="mt-1" checked={space.public_chat} onCheckedChange={value => void togglePublicChat(value)} />
         <span><span className="block font-semibold">Public chat</span>
           <span className="text-sm text-white/60">Let anyone read this community&apos;s chat without joining (posting still requires membership).</span></span>
       </label>}

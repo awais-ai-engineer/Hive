@@ -83,8 +83,8 @@ function PersonRow({ person, onMessage }: { person: Person; onMessage: (username
 }
 
 /** The "Directories" view: find people you share a space with, and browse the current space's channels. */
-export function DirectoryView({ conversations, ready, space, tab, onTab, onMessage, onOpenChannel }: {
-  conversations: Conversation[]; ready: boolean;
+export function DirectoryView({ conversations, ready, conversationError, onRetryConversations, space, tab, onTab, onMessage, onOpenChannel }: {
+  conversations: Conversation[]; ready: boolean; conversationError?: string | null; onRetryConversations?: () => void;
   space: Space | null; tab: DirectoryTab; onTab: (tab: DirectoryTab) => void;
   onMessage: (username: string) => void; onOpenChannel: (id: string) => void;
 }) {
@@ -99,6 +99,7 @@ export function DirectoryView({ conversations, ready, space, tab, onTab, onMessa
     <SegmentedShifter label="Directory" current={tab} onTab={onTab}
       items={[{value:'recent',label:'Recent',icon:'message'},{value:'people',label:'People',icon:'users'},{value:'channels',label:'Channels',icon:'hash'}]} />
     {tab === 'recent' ? <div className="min-h-0 flex-1 overflow-y-auto py-3">
+      {conversationError && <ViewError title="Couldn’t load conversations" detail={conversationError} retry={onRetryConversations} />}
       {!ready ? <LoadingState label="Loading conversations" /> : conversations.length ? (
         <ul className="space-y-1">
           {conversations.map(chat => {
@@ -117,10 +118,10 @@ export function DirectoryView({ conversations, ready, space, tab, onTab, onMessa
             </li>;
           })}
         </ul>
-      ) : <div className="py-12 text-center">
+      ) : !conversationError ? <div className="py-12 text-center">
         <p className="mb-3 font-semibold">No conversations yet</p>
         <UiButton type="button" className="auth-button" onClick={() => onTab('people')}>Find people</UiButton>
-      </div>}
+      </div> : null}
     </div> : <>
     <label className="relative mt-3 block">
       <span className="sr-only">{tab === 'people' ? 'Search people' : 'Search channels'}</span>

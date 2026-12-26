@@ -261,6 +261,7 @@ async def create(session, user, slug, data, channel_id=None):
                     Attachment.uploader_id == user.id,
                     Attachment.channel_id == channel.id if channel else Attachment.space_id == space.id,
                     Attachment.post_id.is_(None),
+                    Attachment.message_id.is_(None),
                 )
                 .with_for_update()
             )

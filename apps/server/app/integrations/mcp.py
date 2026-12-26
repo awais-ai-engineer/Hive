@@ -10,40 +10,43 @@ import io
 import json
 import secrets
 from datetime import UTC, datetime, timedelta
+from pathlib import PurePath
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, StrictBool
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import Headers
 
-from app.access import has_view_once_file, message_live
 from app.apps import service, tokens
 from app.auth.deps import get_current_user
 from app.core.config import settings
 from app.db.models import (
     AppBot,
+    AppBotChannel,
     Attachment,
+    Channel,
+    ChannelMember,
     McpConnectionKey,
     MemberRole,
     Message,
-    MessageVisibility,
-    Task,
+    SpaceMember,
     User,
 )
 from app.db.session import get_session, redis
 from app.integrations import assistant
+from app.integrations import mcp_permissions as permissions
 from app.messages.schemas import SendIn
 from app.messages.service import readable, send, writable
 from app.realtime.socket import broadcast_message
 from app.spaces.service import member_for
 from app.storage import get_storage
 from app.storage.media import detect_kind
-from app.uploads.router import store_upload
+from app.uploads.router import clean_filename, store_upload
 
 management = APIRouter(prefix="/spaces/{slug}/integrations/mcp", tags=["mcp"])
 remote = APIRouter(tags=["mcp"])
@@ -74,32 +77,51 @@ WRITE_TOOLS = [
 ]
 
 class McpGrant(BaseModel):
-    sendMessages: bool = False
-    sendPhotos: bool = False
+    model_config = ConfigDict(extra="forbid")
+
+    readMessages: StrictBool = True
+    readThreads: StrictBool = False
+    readDocs: StrictBool = False
+    readFiles: StrictBool = False
+    readTasks: StrictBool = True
+    sendMessages: StrictBool = False
+    sendReplies: StrictBool = False
+    sendPhotos: StrictBool = False
+    sendFiles: StrictBool = False
+    manageTasks: StrictBool = False
 
 
 @management.get("")
-async def list_keys(slug: str, session: Session, user: CurrentUser):
+async def list_keys(slug: str, response: Response, session: Session, user: CurrentUser):
+    response.headers["Cache-Control"] = "no-store"
     space = await service.admin_space(session, slug, user)
     rows = await session.execute(select(McpConnectionKey).join(AppBot, AppBot.id == McpConnectionKey.bot_id)
                                  .where(AppBot.space_id == space.id))
-    return [{"botId": key.bot_id, "hint": key.token_hint, "expiresAt": key.expires_at, "sendMessages": key.send_messages, "sendPhotos": key.send_photos} for key, in rows]
+    return [{"botId": key.bot_id, "hint": key.token_hint, "expiresAt": key.expires_at,
+             "sendMessages": key.send_messages, "sendPhotos": key.send_photos,
+             "permissions": permissions.scopes(key)} for key, in rows]
 
 
 @management.post("/{bot_id}", status_code=201)
-async def mint_key(slug: str, bot_id: str, session: Session, user: CurrentUser, grant: Annotated[McpGrant | None, Body()] = None):
+async def mint_key(slug: str, bot_id: str, response: Response, session: Session, user: CurrentUser,
+                   grant: Annotated[McpGrant | None, Body()] = None):
     grant = grant or McpGrant()
     space = await service.admin_space(session, slug, user)
     await service.own_bot(session, space, bot_id)
     await service.rate_limit(f"rl:mcp-mint:{user.id}", 8)
     token = tokens.new_token("hive_mcp_")
     expiry = datetime.now(UTC) + timedelta(days=30)
-    stmt = insert(McpConnectionKey).values(bot_id=bot_id, issued_by=user.id, token_hash=tokens.hash_token(token),
-                                          token_hint=tokens.hint(token), expires_at=expiry, send_messages=grant.sendMessages, send_photos=grant.sendPhotos)
-    await session.execute(stmt.on_conflict_do_update(index_elements=["bot_id"], set_={
+    data = {
         "issued_by": user.id, "token_hash": tokens.hash_token(token), "token_hint": tokens.hint(token),
-        "expires_at": expiry,"send_messages":grant.sendMessages,"send_photos":grant.sendPhotos}))
+        "expires_at": expiry, "send_messages": grant.sendMessages, "send_photos": grant.sendPhotos,
+        # An old client sending only its historical fields keeps the historical read semantics.
+        "permissions": (grant.model_dump(exclude={"sendMessages", "sendPhotos"})
+                        if grant.model_fields_set - {"sendMessages", "sendPhotos"} else None),
+    }
+    stmt = insert(McpConnectionKey).values(bot_id=bot_id, **data)
+    await session.execute(stmt.on_conflict_do_update(index_elements=["bot_id"], set_=data))
     await session.commit()
+    response.headers["Cache-Control"] = "no-store"
     return {"token": token, "expiresAt": expiry, "path": "/api/mcp"}
 
 
@@ -144,114 +166,178 @@ def output(value, failed=False):
     return {"content": [{"type": "text", "text": json.dumps(value, default=str, ensure_ascii=False)}], "isError": failed}
 
 
+ALL_TOOLS = TOOLS + WRITE_TOOLS + permissions.EXTRA_TOOLS
+KNOWN_TOOLS = {tool["name"] for tool in ALL_TOOLS}
+PERSONAL_TOOLS = {"list_channels", "read_messages", "list_channel_tasks"}
+TASK_WRITES = {"create_channel_task", "update_bot_task"}
+MESSAGE_WRITES = {"send_message", "send_reply", "send_photo", "send_file"}
+
+
+async def allowed_channel(session, bot, issuer, cid):
+    channel = await service.bot_in_channel(session, bot, cid)
+    if channel.encrypted:
+        raise HTTPException(403, "Secret channel")
+    await readable(session, cid, issuer.id)
+    return channel
+
+
 async def call_tool(session, bot, issuer, grant, name, args):
     if not isinstance(args, dict):
         raise TypeError("Invalid tool arguments")
+    if not isinstance(name, str) or name not in KNOWN_TOOLS:
+        raise ValueError("Unknown tool")
+    personal = isinstance(grant, assistant.AssistantLink)
+    if (personal and name not in PERSONAL_TOOLS) or (not personal and not permissions.allowed(grant, name)):
+        raise HTTPException(403, "Permission not granted")
     if name == "list_channels":
         if args:
             raise ValueError("Unexpected tool arguments")
-        if isinstance(grant, assistant.AssistantLink):
+        if personal:
             return [{"id": bot.id, "name": bot.name}]
-        return await service.bot_channels(session, bot, issuer)
-    if name in {"send_message","send_photo"}:
-        return await write_tool(session,bot,issuer,grant,name,args)
-    if name not in {"read_messages", "list_channel_tasks"}:
-        raise ValueError("Unknown tool")
-    cid, limit = args.get("channelId"), args.get("limit", 15)
-    if not isinstance(cid, str) or len(cid)>26 or type(limit) is not int or not 1<=limit<=20 or set(args)-{"channelId","limit"}:
-        raise ValueError("Invalid channel or limit")
-    if isinstance(grant, assistant.AssistantLink):
-        if cid != grant.channel_id:
+        result = []
+        for channel in await service.bot_channels(session, bot, issuer):
+            try:
+                await allowed_channel(session, bot, issuer, channel["id"])
+            except HTTPException as error:
+                if error.status_code not in (403, 404):
+                    raise
+            else:
+                result.append(channel)
+        return result
+    cid = permissions.valid_id(args.get("channelId"))
+    if personal:
+        if cid != grant.channel_id or bot.encrypted:
             raise HTTPException(403, "Outside selected channel")
+        await readable(session, cid, issuer.id)
     else:
-        await service.bot_in_channel(session, bot, cid)
-    await readable(session, cid, issuer.id)
-    if name == "read_messages":
-        hidden = select(MessageVisibility.message_id).where(MessageVisibility.user_id == issuer.id)
-        rows = await session.execute(select(Message.id, Message.body, Message.created_at, User.username)
-            .join(User, User.id == Message.author_id)
-            .where(Message.channel_id == cid, Message.deleted_at.is_(None), message_live(),
-                   Message.kind == "text", Message.ciphertext.is_(None), ~has_view_once_file(),
-                   Message.id.not_in(hidden)).order_by(Message.id.desc()).limit(limit))
-        return [{"id": ident, "text": body[:4000], "created_at": created, "author": name}
-                for ident, body, created, name in reversed(rows.all())]
-    tasks = await session.scalars(select(Task).where(Task.channel_id == cid, Task.needs_review.is_(False))
-                                  .order_by(Task.created_at.desc()).limit(limit))
-    return [{"id": t.id, "title": t.title, "status": t.status, "due_at": t.due_at} for t in tasks]
+        await allowed_channel(session, bot, issuer, cid)
+    if name in TASK_WRITES or name in MESSAGE_WRITES:
+        return await write_tool(session, bot, issuer, grant, name, cid, args)
+    return await permissions.read_items(session, cid, issuer, name, args,
+                                        legacy=personal or grant.permissions is None)
 
 
-async def write_tool(session, bot, issuer, grant, name, args):
-    photo = name == "send_photo"
-    if not (grant.send_photos if photo else grant.send_messages):
-        raise HTTPException(403,"Permission not granted")
-    permitted = {"channelId","requestId","filename","imageBase64","caption"} if photo else {"channelId","requestId","text"}
-    if set(args)-permitted:
-        raise ValueError("Unexpected arguments")
-    cid = args.get("channelId")
-    raw_id=args.get("requestId")
-    if not isinstance(raw_id,str):
+async def write_tool(session, bot, issuer, grant, name, cid, args):
+    media = name in {"send_photo", "send_file"}
+    raw_id = args.get("requestId")
+    if not isinstance(raw_id, str) or len(raw_id) > 36:
         raise TypeError("Invalid request ID")
     request_id = str(UUID(raw_id))
-    body = args.get("caption","") if photo else args.get("text","")
-    if not isinstance(cid,str) or len(cid)>26 or not isinstance(body,str) or len(body)>4000 or (not photo and not body.strip()):
+    await writable(session, cid, issuer.id, "media" if media else "messages")
+    await service.rate_limit(f"rl:mcp-write:{bot.id}", 10)
+    token_hash = grant.token_hash
+
+    async def recheck():
+        # Hold the grant, active membership and channel assignment through the commit.
+        latest = await session.get(McpConnectionKey, bot.id, populate_existing=True, with_for_update=True)
+        if (not latest or latest.token_hash != token_hash or latest.issued_by != issuer.id
+                or latest.expires_at <= datetime.now(UTC) or not permissions.allowed(latest, name)):
+            raise HTTPException(403, "Connection revoked")
+        await session.get(SpaceMember, (bot.space_id, issuer.id), populate_existing=True, with_for_update=True)
+        membership = await member_for(session, bot.space_id, issuer.id)
+        if not membership or membership.role not in {MemberRole.owner, MemberRole.admin}:
+            raise HTTPException(403, "Access changed")
+        binding = await session.get(AppBotChannel, (bot.id, cid), populate_existing=True, with_for_update=True)
+        if binding is None:
+            raise HTTPException(403, "Access changed")
+        channel = await session.get(Channel, cid, populate_existing=True, with_for_update=True)
+        if channel and channel.is_private:
+            await session.get(ChannelMember, (cid, issuer.id), populate_existing=True, with_for_update=True)
+        channel = await writable(session, cid, issuer.id, "media" if media else "messages")
+        if channel.encrypted:
+            raise HTTPException(403, "Secret channel")
+
+    if name in TASK_WRITES:
+        return await permissions.task_write(session, bot, cid, request_id, name, args, recheck)
+
+    photo = name == "send_photo"
+    reply = name == "send_reply"
+    parent_id = permissions.valid_id(args.get("messageId")) if reply else None
+    encoded_name = "imageBase64" if photo else "fileBase64"
+    permitted = {"channelId", "requestId"} | (
+        {"filename", encoded_name, "caption"} if media else {"text"} | ({"messageId"} if reply else set())
+    )
+    if set(args) - permitted:
+        raise ValueError("Unexpected arguments")
+    body = args.get("caption", "") if media else args.get("text", "")
+    if not isinstance(body, str) or len(body) > 4000 or (not media and not body.strip()):
         raise ValueError("Invalid message")
-    await service.bot_in_channel(session,bot,cid)
-    channel = await writable(session,cid,issuer.id,"media" if photo else "messages")
-    if channel.encrypted:
-        raise HTTPException(403,"Secret channel")
-    await service.rate_limit(f"rl:mcp-write:{bot.id}",10)
-    lock_key=f"mcp:write:{bot.id}:{request_id}"
-    lock=secrets.token_urlsafe(18)
-    if not await redis.set(lock_key,lock,nx=True,ex=60):
-        raise HTTPException(409,"Request already in progress")
-    token_hash=grant.token_hash
-    attachment_ids=[]
-    try:
-        identity = await session.get(User,bot.bot_user_id)
-        prior = await session.scalar(select(Message).where(Message.author_id==identity.id,Message.client_msg_id==request_id))
-        if prior:
-            if prior.channel_id!=cid:
-                raise HTTPException(403,"Request ID already used")
-            return {"messageId":prior.id,"duplicate":True}
-        if photo:
-            filename=args.get("filename")
-            encoded=args.get("imageBase64")
-            if not isinstance(filename,str) or not 1<=len(filename)<=255 or not isinstance(encoded,str) or len(encoded)>1398104:
-                raise ValueError("Invalid photo")
-            try:
-                image=base64.b64decode(encoded,validate=True)
-            except binascii.Error:
-                raise ValueError("Invalid base64") from None
-            if not image or len(image)>1048576:
-                raise ValueError("Invalid size")
-            kind,mime=detect_kind(image,"")
-            if kind!="image" or mime not in {"image/jpeg","image/png","image/gif","image/webp"}:
-                raise ValueError("Unsupported image")
-            file=UploadFile(io.BytesIO(image),filename=filename,headers=Headers({"content-type":mime}))
-            attachment=await store_upload(file,session,identity,channel_id=cid)
-            attachment_ids=[attachment.id]
-        # Recheck live key and channel permission after storage/network operations.
-        latest=await session.get(McpConnectionKey,bot.id,populate_existing=True)
-        if not latest or latest.token_hash!=token_hash or latest.expires_at<=datetime.now(UTC):
-            raise HTTPException(403,"Connection revoked")
-        membership=await member_for(session,bot.space_id,issuer.id)
-        if not membership or membership.role not in {MemberRole.owner,MemberRole.admin}:
-            raise HTTPException(403,"Access changed")
-        await service.bot_in_channel(session,bot,cid)
-        await writable(session,cid,issuer.id,"media" if photo else "messages")
-        message, inserted, parent = await send(session,identity,SendIn(channelId=cid,body=body,clientMsgId=request_id,attachmentIds=attachment_ids),trusted=True)
-        if inserted:
-            await broadcast_message(session,identity,message,parent,source="app")
-        return {"messageId":message["id"],"duplicate":not inserted}
-    except BaseException:
-        await session.rollback()
+    lock_key = f"mcp:write:{bot.id}:{request_id}"
+    lock = secrets.token_urlsafe(18)
+    if not await redis.set(lock_key, lock, nx=True, ex=60):
+        raise HTTPException(409, "Request already in progress")
+    attachment_ids = []
+
+    async def cleanup_pending():
         for attachment_id in attachment_ids:
-            pending=await session.get(Attachment,attachment_id)
+            pending = await session.get(Attachment, attachment_id)
             if pending and pending.message_id is None:
-                key=pending.storage_key
+                key = pending.storage_key
                 await session.delete(pending)
                 await session.commit()
                 await get_storage().delete([key])
+
+    async def check_parent():
+        if parent_id is not None and await session.scalar(select(Message.id).where(
+            Message.id == parent_id, Message.parent_id.is_(None), permissions.message_filter(issuer.id, cid)
+        ).with_for_update()) is None:
+            raise HTTPException(404, "Thread not found")
+
+    try:
+        actor = await session.get(User, bot.bot_user_id)
+        if actor is None:
+            raise HTTPException(403, "Bot no longer available")
+        # If there is a prior request, authorize it before returning its identity.
+        prior = await session.scalar(select(Message).where(
+            Message.author_id == actor.id, Message.client_msg_id == request_id))
+        if prior:
+            await recheck()
+            has_attachment = await session.scalar(select(Attachment.kind).where(Attachment.message_id == prior.id).limit(1))
+            expected = ("image" if photo else "file") if media else None
+            if (prior.channel_id != cid or prior.parent_id != parent_id or prior.deleted_at is not None
+                    or has_attachment != expected or prior.body != body):
+                raise HTTPException(409, "Request ID already used")
+            await check_parent()
+            return {"messageId": prior.id, "duplicate": True}
+        if media:
+            filename, encoded = args.get("filename"), args.get(encoded_name)
+            max_length = 1398104 if photo else 349528
+            max_size = 1048576 if photo else 262144
+            if (not isinstance(filename, str) or not 1 <= len(filename) <= 255
+                    or filename != clean_filename(filename)
+                    or not isinstance(encoded, str) or len(encoded) > max_length):
+                raise ValueError("Invalid attachment")
+            try:
+                payload = base64.b64decode(encoded, validate=True)
+            except binascii.Error:
+                raise ValueError("Invalid base64") from None
+            if not payload or len(payload) > max_size:
+                raise ValueError("Invalid size")
+            kind, mime = detect_kind(payload, "")
+            if photo and (kind != "image" or mime not in {"image/jpeg","image/png","image/gif","image/webp"}):
+                raise ValueError("Unsupported image")
+            if not photo:
+                if kind != "file" or PurePath(filename).suffix.lower() not in {".txt", ".md"}:
+                    raise ValueError("Only .txt or .md attachments are supported")
+                text = payload.decode("utf-8")
+                if any(ord(char) < 32 and char not in "\t\n\r" or ord(char) == 127 for char in text):
+                    raise ValueError("Only plain UTF-8 text is supported")
+            file = UploadFile(io.BytesIO(payload), filename=filename, headers=Headers({"content-type": mime}))
+            attachment = await store_upload(file, session, actor, channel_id=cid)
+            attachment_ids = [attachment.id]
+        await recheck()
+        await check_parent()
+        message, inserted, parent = await send(session, actor, SendIn(
+            channelId=cid, body=body, parentId=parent_id, clientMsgId=request_id, attachmentIds=attachment_ids,
+        ), trusted=True)
+        if inserted:
+            await broadcast_message(session, actor, message, parent, source="app")
+        else:
+            await cleanup_pending()
+        return {"messageId": message["id"], "duplicate": not inserted}
+    except BaseException:
+        await session.rollback()
+        await cleanup_pending()
         raise
     finally:
         await redis.eval("if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) else return 0 end",1,lock_key,lock)
@@ -300,7 +386,7 @@ async def mcp_request(request: Request, session: Session,
     if method=="ping":
         return rpc_result(ident,{})
     if method=="tools/list":
-        return rpc_result(ident, {"tools": TOOLS + ([WRITE_TOOLS[0]] if grant.send_messages else []) + ([WRITE_TOOLS[1]] if grant.send_photos else [])})
+        return rpc_result(ident, {"tools": [tool for tool in ALL_TOOLS if (tool["name"] in PERSONAL_TOOLS if personal else permissions.allowed(grant, tool["name"]))]})
     if method=="tools/call":
         try:
             if personal and params.get("name") not in ("list_channels", "read_messages", "list_channel_tasks"):

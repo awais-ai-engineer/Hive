@@ -149,12 +149,12 @@ export function TasksBoard({ userId }: { userId: string }) {
 
     <aside aria-label="Task details" className={`${current ? "absolute inset-0 z-20 block overflow-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xl" : "hidden"} xl:static xl:block xl:w-80 xl:shrink-0 xl:rounded-none xl:border-0 xl:border-l xl:bg-transparent xl:p-0 xl:pl-5 xl:shadow-none`}>
       {!current ? <div className="mt-24 text-center text-sm text-white/50"><Icon name="checkSquare" size={32} className="mx-auto mb-2 opacity-60" />Select a task to see and edit its details. Drag cards between columns to change their status.</div> : current.needs_review ? <div className="space-y-2">
-        <div className="flex justify-end"><UiButton type="button" aria-label="Close" onClick={() => setSelected(null)}><Icon name="x" size={16} /></UiButton></div>
+        <div className="flex justify-end"><UiButton type="button" aria-label="Close" className="ui-modal-close" onClick={() => setSelected(null)}><Icon name="x" size={16} /></UiButton></div>
         <CaptureReview key={current.id} task={current} userId={userId} onSaved={() => { setSelected(null); load(); }} />
       </div> : <div className="space-y-4">
         <div className="flex items-start justify-between gap-2">
           <p className="flex items-center gap-1.5 text-xs text-white/55"><span className="h-2 w-2 rounded-sm bg-[var(--brand)]" />{placeName(current)}</p>
-          <UiButton type="button" aria-label="Close" tooltip="Close" onClick={() => setSelected(null)} className="rounded p-1 text-white/55 hover:bg-[var(--surface-2)]"><Icon name="x" size={16} /></UiButton>
+          <UiButton type="button" aria-label="Close" tooltip="Close" onClick={() => setSelected(null)} className="ui-modal-close"><Icon name="x" size={16} /></UiButton>
         </div>
         <h3 className="text-lg font-bold">{current.title}</h3>
         <CaptureBadge task={current} />

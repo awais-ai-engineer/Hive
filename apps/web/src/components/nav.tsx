@@ -16,6 +16,7 @@ import { DMS_CHANGED } from '../lib/dms';
 import { socket } from '../lib/socket';
 import { apiData } from '../lib/spaces';
 import { useNotificationCount } from '../lib/notifications';
+import { IconCount } from './ui/icon-count';
 import { OPEN_SEARCH } from './search/search-palette';
 
 export default function Nav() {
@@ -93,6 +94,14 @@ export default function Nav() {
   }
 
   if (pathname?.startsWith('/home')) return null;
+  // Private management pages retain workspace identity instead of the public marketing header.
+  const spaceRoute = pathname?.match(/^\/s\/([^/]+)\/(settings(?:\/apps)?|members)$/);
+  const privatePage = user && (pathname === '/settings' || pathname === '/spaces/new' || pathname === '/communities/manage' || !!spaceRoute);
+  if (privatePage) {
+    const back = spaceRoute ? `/home?s=${encodeURIComponent(spaceRoute[1])}` : '/home';
+    return <header className="hive-management-toolbar"><nav aria-label="Workspace navigation" className="hive-management-nav"><Link href={back} className="hive-management-brand" aria-label="Hive home"><Logo size={30}/><span className="hive-wordmark">Hive</span></Link><span className="hive-management-divider"/><Link href={back} className="hive-management-back"><Icon name="back" size={17}/><span>Back to HIVE</span></Link><span className="hive-management-breadcrumb">{pathname === '/settings' ? 'Your preferences' : pathname === '/spaces/new' ? 'Create a space' : spaceRoute?.[2] === 'members' ? 'Workspace members' : 'Workspace management'}</span><span className="ml-auto"/><Avatar name={user.username} src={user.avatar_url} size={32}/></nav></header>;
+  }
+
 
   const link = (href: string, label: string) => {
     const active = pathname === href || (href !== '/' && pathname?.startsWith(`${href}/`)) || (href === '/feed' && pathname?.startsWith('/p/'));
@@ -114,11 +123,10 @@ export default function Nav() {
         </div>
         {!loading && <div className="ml-auto flex items-center gap-2 text-sm">
           {user ? <>
-            <UiButton type="button" aria-label="Search (Ctrl+K)" tooltip="Search (Ctrl+K)" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}
+            <UiButton type="button" data-search-trigger aria-label="Search (Ctrl+K)" tooltip="Search (Ctrl+K)" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}
               className="rounded-xl p-2 text-white/65 hover:bg-[var(--surface-2)] hover:text-white"><Icon name="search" size={20} /></UiButton>
             <UiTooltip content="Notifications"><Link href="/home?view=inbox" aria-label={notifications ? `Notifications, ${notifications > 99 ? '99+' : notifications} unread` : 'Notifications'}
-              className="relative rounded-xl p-2 text-white/65 hover:bg-[var(--surface-2)] hover:text-white"><Icon name="bell" size={20} />
-              {notifications > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-[18px] rounded-full bg-rose-500 px-1 text-center text-[10px] font-semibold" style={{ color: 'var(--rail-fg)' }}>{notifications > 99 ? '99+' : notifications}</span>}
+              className="relative rounded-xl p-2 text-white/65 hover:bg-[var(--surface-2)] hover:text-white"><IconCount count={notifications}><Icon name="bell" size={20} /></IconCount>
             </Link></UiTooltip>
             <Link href="/spaces/new" className="auth-button hidden h-10 sm:inline-flex"><Icon name="plus" size={16} />Create</Link>
             <div ref={menuRef} className="relative ml-1">

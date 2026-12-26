@@ -289,9 +289,10 @@ export function ChannelChat({ channel, space, channels, placeholder, reason, can
       {chat.hasOlder && <UiButton onClick={() => void loadOlder()} className="mb-4 w-full text-sm text-amber-400">Load older messages</UiButton>}
       {!chat.ready && <LoadingState label="Loading messages" />}
       {space && chat.ready && !chat.initialFailed && !chat.hasOlder && !reason && !encrypted &&
-        <ChannelWelcome channel={channel.name} slug={space.slug}
-          invite={space.my_role === 'owner' || space.my_role === 'admin'}
-          attach={file => channelUploads.current?.add([file])} />}
+        <ChannelWelcome channel={channel.name} channelId={channel.id} slug={space.slug}
+          invite={space.my_role === 'owner' || space.my_role === 'admin'} hasMessages={chat.messages.length>0}
+          startMessage={()=>list.current?.parentElement?.querySelector<HTMLElement>('[role="textbox"][aria-label="Message"][contenteditable="true"]')?.focus()}
+          />}
       {(!space || reason || encrypted) && chat.ready && !chat.initialFailed && !chat.messages.length && <EmptyState layout="compact" title="No messages yet" description="Send a message to start the conversation." />}
       {chat.messages.map((message, index) => {
   const previous = chat.messages[index - 1];

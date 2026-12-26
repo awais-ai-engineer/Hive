@@ -177,3 +177,20 @@
   @keyframes ui-overlay-in { from{opacity:0}to{opacity:1} }
 }
 @media (pointer:coarse), (width<760px) { .ui-menu-item,.ui-select-item { min-height:44px; } }
+
+/* Unified dismiss and precise time controls. */
+.ui-modal-close,.ui-modal-close[data-icon-only='true']{display:inline-grid;place-items:center;flex:none;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:13px;background:var(--danger-soft);color:var(--danger-text);border:1px solid color-mix(in srgb,var(--danger-text) 12%,transparent);transition:background .18s,border-color .18s,transform .18s}
+.ui-modal-close svg{width:21px;height:21px}.ui-modal-close:hover{background:color-mix(in srgb,var(--danger-soft) 78%,var(--danger-text));border-color:color-mix(in srgb,var(--danger-text) 30%,transparent);transform:scale(1.035)}.ui-modal-close:active{transform:scale(.96)}.ui-modal-close:focus-visible{outline:2px solid var(--danger-text);outline-offset:3px}
+.ui-time-leading{display:grid;place-items:center;flex:none;color:var(--muted);width:30px;height:32px}.ui-time-leading svg{width:18px;height:18px}.ui-time-picker{gap:4px;border:1px solid var(--border);padding:4px 6px;border-radius:12px;background:var(--surface);min-height:44px;width:max-content;max-width:100%;box-shadow:0 2px 6px color-mix(in srgb,var(--fg-base) 4%,transparent);font-variant-numeric:tabular-nums}.ui-time-picker:focus-within{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}.ui-time-picker>.ui-select-trigger{min-height:36px;min-width:61px;width:auto;border:0;background:var(--surface-2);border-radius:8px;padding:7px 9px;gap:6px;font-size:13px;font-weight:650;box-shadow:none}.ui-time-picker>.ui-select-trigger:hover{background:var(--brand-soft)}.ui-time-picker>.ui-select-trigger:focus-visible{outline-offset:-2px}.ui-time-picker>span[aria-hidden]:not(.ui-time-leading){font-weight:700;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.ui-modal-close{transition:none}.ui-modal-close:hover,.ui-modal-close:active{transform:none}}
+/* Equal switch appearance everywhere, with a larger invisible touch target on phones. */
+.ui-switch,.ui-switch[data-state='checked']{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:flex-start;flex:none;width:48px;min-width:48px;height:32px;min-height:32px;padding:4px;background:transparent;cursor:pointer}.ui-switch::before{content:'';position:absolute;left:0;right:0;top:50%;height:30px;border-radius:999px;z-index:-1;transform:translateY(-50%);background:var(--control-off);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fg-base) 10%,transparent);transition:background .18s,box-shadow .18s}.ui-switch[data-state=checked]::before{background:var(--brand)}.ui-switch-thumb{width:22px;height:22px;box-shadow:0 1px 4px rgb(0 0 0 / .15);transition:transform .18s cubic-bezier(.2,.75,.2,1)}.ui-switch-thumb[data-state=checked]{transform:translateX(18px)}.ui-switch:not(:disabled):hover::before{box-shadow:0 0 0 3px var(--brand-soft)}.ui-switch:disabled{cursor:not-allowed}
+@media(pointer:coarse),(max-width:759px){.ui-switch,.ui-switch[data-state=checked]{min-height:44px;height:44px}}
+@media(prefers-reduced-motion:reduce){.ui-switch::before,.ui-switch-thumb{transition:none}}
+
+/* Keep switch travel and track color in sync, including keyboard and reduced motion. */
+@media(prefers-reduced-motion:no-preference){
+ .ui-switch::before{transition:background-color .26s ease,box-shadow .22s ease}
+ .ui-switch-thumb{transition:transform .27s cubic-bezier(.22,.82,.25,1),box-shadow .2s ease;will-change:transform}
+ .ui-switch:not(:disabled):active .ui-switch-thumb{scale:.92;transition:transform .27s cubic-bezier(.22,.82,.25,1),scale .1s ease}
+}

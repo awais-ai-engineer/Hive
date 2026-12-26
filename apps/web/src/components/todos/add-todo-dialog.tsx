@@ -48,7 +48,7 @@ export function AddTodoDialog({ messageId, channelId, text, userId, onClose }: {
     <form role="dialog" aria-modal="true" aria-label="Add to to-dos" onSubmit={event => void submit(event)} className="card relative my-auto w-full max-w-md space-y-4 p-6">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-bold">{added ? 'Added to to-dos' : 'Add to to-dos'}</h2>
-        <UiButton tooltip="Close dialog" type="button" onClick={onClose} aria-label="Close dialog" className="rounded p-1 text-white/60 hover:bg-white/10"><Icon name="x" size={18} /></UiButton>
+        <UiButton tooltip="Close dialog" type="button" onClick={onClose} aria-label="Close dialog" className="ui-modal-close"><Icon name="x" size={21} /></UiButton>
       </div>
       {added ? <>
         <p className="text-sm text-white/70">Saved. {assignee && assignee !== userId ? 'They will see it in their to-dos.' : 'You will find it under My to-dos.'}</p>

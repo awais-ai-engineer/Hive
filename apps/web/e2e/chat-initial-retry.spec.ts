@@ -5,6 +5,7 @@ test('a chat whose first history request failed can recover once without resendi
   await mockApi(page,undefined,true);
   let unavailable=true;
   let reads=0;
+  let successfulReads=0;
   const packets:string[]=[];
   const events:string[]=[];
   await page.route(/\/socket\.io\//,async route=>{
@@ -27,6 +28,7 @@ test('a chat whose first history request failed can recover once without resendi
   const message={id:'recover-message',channel_id:'studio-channel',parent_id:null,author:{id:'maya',username:'Maya',avatar_url:null},client_msg_id:null,created_at:'2026-12-25T04:00:00Z',edited_at:null,deleted:false,reply_count:0,reactions:[],attachments:[],body:'Recovered history'};
   await page.route('**/api/channels/studio-channel/messages',route=>{
     reads++;
+    if (!unavailable) successfulReads++;
     return unavailable ? route.fulfill({status:503,json:{detail:'History temporarily unavailable'}}) : route.fulfill({json:{items:[message],has_more:false}});
   });
   await page.goto('/home?s=studio&c=studio-channel');
@@ -37,6 +39,19 @@ test('a chat whose first history request failed can recover once without resendi
   await expect(page.getByText('Recovered history',{exact:true})).toHaveCount(1);
   await expect(page.getByText('History temporarily unavailable',{exact:true})).toHaveCount(0);
   await expect.poll(()=>events.includes('sync')).toBeTruthy();
-  expect(reads).toBe(2);
+  // Development Strict Mode may mount the initial failed request twice.
+  expect(reads).toBeGreaterThanOrEqual(2);
+  expect(successfulReads).toBe(1);
   expect(events).not.toContain('message:send');
+});
+
+
+test('DM load failure displays recovery instead of an empty-success list', async ({page})=>{
+  await mockApi(page,undefined,true);let fail=true;
+  await page.route('**/api/dms',r=>r.fulfill(fail?{status:503,json:{detail:'Temporary failure'}}:{json:[]}));
+  await page.goto('/home?s=studio&view=directory&dir=recent');
+  await expect(page.getByText('Couldn’t load conversations',{exact:true})).toBeVisible();
+  await expect(page.getByText('No conversations yet',{exact:true})).toHaveCount(0);
+  fail=false;await page.getByRole('button',{name:'Try again',exact:true}).click();
+  await expect(page.getByText('No conversations yet',{exact:true})).toBeVisible();
 });

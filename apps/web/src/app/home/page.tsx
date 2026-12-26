@@ -1,6 +1,7 @@
 'use client';
 
 import { Button as UiButton } from '@hive/ui';
+import { FirstRun } from '../../components/home/first-run';
 
 import { playSound, setAudioConversation } from '../../lib/sounds';
 import Link from 'next/link';
@@ -93,9 +94,12 @@ function Home() {
 
   const [spaces, setSpaces] = useState<Space[]>(() => initialSnapshot?.spaces ?? []);
   const [spacesReady, setSpacesReady] = useState(() => !!initialSnapshot);
+  const [spacesConfirmed, setSpacesConfirmed] = useState(false);
   const [storedChannels, setChannels] = useState<Channel[]>(() => initialSnapshot?.channels ?? []);
   const [conversations, setConversations] = useState<Conversation[]>(() => initialSnapshot?.conversations ?? []);
   const [conversationsReady, setConversationsReady] = useState(() => !!initialSnapshot);
+  const [conversationsError, setConversationsError] = useState<string | null>(null);
+  const conversationsRequest = useRef(0);
   const [channelsFor, setChannelsFor] = useState<string | null>(() => initialSnapshot?.channelsFor ?? null);
   const [unreads, setUnreads] = useState<UnreadItem[]>(() => initialSnapshot?.unreads ?? []);
   const [unreadsReady, setUnreadsReady] = useState(() => !!initialSnapshot);
@@ -115,10 +119,10 @@ function Home() {
   prefs.current = sidebar.data.prefs;
 
   useEffect(() => {
-    if (!user || currentUserId() !== user.id || !spacesReady || !conversationsReady || !unreadsReady) return;
+    if (!user || currentUserId() !== user.id || !spacesReady || !conversationsReady || conversationsError || !unreadsReady) return;
     const snapshot = { spaces, channels: storedChannels, channelsFor, conversations, unreads, threadsUnread, todoCount };
     try { sessionStorage.setItem(homeSnapshotKey(user.id), JSON.stringify(snapshot)); } catch { /* session cache is best-effort */ }
-  }, [user, spaces, spacesReady, storedChannels, channelsFor, conversations, conversationsReady, unreads, unreadsReady, threadsUnread, todoCount]);
+  }, [user, spaces, spacesReady, storedChannels, channelsFor, conversations, conversationsReady, conversationsError, unreads, unreadsReady, threadsUnread, todoCount]);
 
   const preferredSlug = slugParam ?? (spacesReady ? loadSetting<string | null>(LAST_SPACE, null) : null);
   const slug = spacesReady && !spaces.some(item => item.slug === preferredSlug) ? spaces[0]?.slug ?? null : preferredSlug;
@@ -196,8 +200,8 @@ function Home() {
   // Data loading -------------------------------------------------------------------------
   useEffect(() => {
     if (loading || !user) return;
-    const refresh = () => apiData<Space[]>('/api/me/spaces').then(list => { setSpaces(list.map(space => ({ ...space, kind: space.kind ?? (space.type === 'community' ? 'community' : 'work') }))); setSpacesReady(true); })
-      .catch(cause => { setError(requestError(cause)); setSpacesReady(true); });
+    const refresh = () => apiData<Space[]>('/api/me/spaces').then(list => { setSpaces(list.map(space => ({ ...space, kind: space.kind ?? (space.type === 'community' ? 'community' : 'work') }))); setSpacesReady(true); setSpacesConfirmed(true); })
+      .catch(cause => { setError(requestError(cause)); setSpacesReady(true); setSpacesConfirmed(false); });
     void refresh();
     socket.on('spaces:updated', refresh).on('space:activity', refresh).on('read:updated', refresh).on('connect', refresh);
     window.addEventListener(SPACES_CHANGED, refresh);
@@ -229,8 +233,16 @@ function Home() {
   }, [spaceSlug, loadChannels]);
 
   const loadConversations = useCallback(() => {
-    apiData<Conversation[]>('/api/dms').then(list => { setConversations(list); setConversationsReady(true); })
-      .catch(() => setConversationsReady(true));
+    const request = ++conversationsRequest.current;
+    const identity = currentUserId();
+    setConversationsError(null);
+    apiData<Conversation[]>('/api/dms').then(list => {
+      if (request !== conversationsRequest.current || currentUserId() !== identity) return;
+      setConversations(list); setConversationsReady(true);
+    }).catch(cause => {
+      if (request !== conversationsRequest.current || currentUserId() !== identity) return;
+      setConversationsError(requestError(cause)); setConversationsReady(true);
+    });
   }, []);
   const loadUnreads = useCallback(() => {
     const request = ++unreadRequest.current;
@@ -442,6 +454,7 @@ function Home() {
   const myRank = space?.my_role ? rank[space.my_role] : 0;
   const openingConversation = !!selected && !view && !conversation && !channel &&
     (!spacesReady || !conversationsReady || (!!spaceSlug && channelsFor !== spaceSlug && channelError?.slug !== spaceSlug));
+  const firstUse = !view && !selected && spacesConfirmed && !spaces.length && conversationsReady && !conversationsError && !conversations.length;
   const unreadTotal = unreads.reduce((sum, item) => sum + item.unread, 0);
   const showView = view === 'tools' || view === 'admin' || view === 'unreads' || view === 'threads' || view === 'directory' || view === 'todos' || view === 'drafts' || view === 'inbox' || view === 'saved' || view === 'files' || (!conversation && !channel);
   const activeView = view === 'tools' || view === 'admin' || view === 'directory' || view === 'todos' || view === 'drafts' || view === 'saved' || view === 'files' || view === 'inbox' ? view : showView && view !== 'threads' ? 'unreads' : view;
@@ -449,6 +462,7 @@ function Home() {
   const headerProps = { onHome: () => go({}) };
 
   let main;
+  if (firstUse && user) return <FirstRun choose={search.get('onboarding') === 'choose'}/>;
   if (view === 'tools' || view === 'admin') {
     const tooltab=search.get('tooltab');
     main = <><ChatHeader {...headerProps} title={view==='admin'?'Admin':'Agents & tools'} /><ConnectedTools key={space?.id ?? 'none'} space={space} channels={channels} adminView={view==='admin'} tab={tooltab==='agents'||tooltab==='workflows'||tooltab==='native'||tooltab==='mcp'?tooltab:'apps'} onTab={next=>go({view:'tools',tooltab:next})}/></>;
@@ -475,7 +489,7 @@ function Home() {
   } else if (view === 'directory') {
     main = <>
       <ChatHeader {...headerProps} title={directoryTab === 'recent' ? 'Direct messages' : 'Directories'} />
-      <DirectoryView conversations={conversations} ready={conversationsReady} space={space} tab={directoryTab} onTab={next => go({ view: 'directory', dir: next === 'people' ? null : next })}
+      <DirectoryView conversations={conversations} ready={conversationsReady} conversationError={conversationsError} onRetryConversations={loadConversations} space={space} tab={directoryTab} onTab={next => go({ view: 'directory', dir: next === 'people' ? null : next })}
         onMessage={username => void openPerson(username)} onOpenChannel={id => go({ c: id })} />
     </>;
   } else if (conversation) {
@@ -516,7 +530,7 @@ function Home() {
   } else if (view === 'drafts') {
     main = <>
       <ChatHeader {...headerProps} title="Drafts & scheduled" />
-      <DraftsView onOpen={(place, threadId) => openPlace(place, threadId ?? undefined)} />
+      <DraftsView key={search.get('drafttab') ?? 'drafts'} initialTab={search.get('drafttab') === 'scheduled' ? 'scheduled' : search.get('drafttab') === 'reminders' ? 'reminders' : 'drafts'} onOpen={(place, threadId) => openPlace(place, threadId ?? undefined)} />
     </>;
   } else if (view === 'threads') {
     main = <>
@@ -534,7 +548,7 @@ function Home() {
   }
 
   // Full-screen app shell: workspace rail, conversation sidebar, then the open conversation.
-  return <main data-mobile-screen={selected && !showView ? 'chat' : view || selected ? 'view' : 'home'} className="hive-home flex h-dvh flex-col overflow-hidden bg-canvas">
+  return <main data-mobile-screen={selected && !showView ? 'chat' : view || selected || firstUse ? 'view' : 'home'} className="hive-home flex h-dvh flex-col overflow-hidden bg-canvas">
     <Rail spaces={spaces} current={space?.slug ?? null} onSwitch={next => go({ s: next })} unread={notifications} todos={todoCount}
       switcherOpen={switcherOpen} onToggleSwitcher={toggleSwitcher} onNewHuddle={startHuddle}>
     <div className="home-sidebar">

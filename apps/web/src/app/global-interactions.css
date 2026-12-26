@@ -1,0 +1,64 @@
+/* Search opens from the focused launcher's measured bounds. Its outline expands,
+   while the magnifier moves independently so its stroke never stretches. */
+.search-overlay .search-morph-field { isolation:isolate; }
+.search-overlay .search-morph-field::before {
+  content:""; position:absolute; inset:0; border:1px solid var(--border);
+  border-radius:10px; background:var(--surface); z-index:-1; transform-origin:left center;
+}
+.search-overlay .search-morph-field > input { background:transparent!important; border-color:transparent!important; }
+.search-overlay .search-morph-icon { color:var(--brand); z-index:1; translate:0 -50%; }
+.hive-count-anchor { display:inline-flex; position:relative; align-items:center; justify-content:center; flex:none; width:24px; height:24px; }
+.hive-icon-count {
+  position:absolute; inset:auto -4px auto auto; top:-4px; translate:30% 0;
+  display:grid; place-items:center; min-width:17px; height:17px; padding:0 3px;
+  border-radius:99px; background:var(--chrome-unread,var(--brand)); color:var(--chrome-unread-fg,var(--on-brand));
+  box-shadow:0 0 0 2px var(--rail,var(--surface)); font-size:10px; font-weight:700;
+  line-height:1; font-variant-numeric:tabular-nums; white-space:nowrap; pointer-events:none;
+  opacity:0; scale:.7; transition:opacity .15s,scale .22s cubic-bezier(.2,.8,.2,1);
+}
+.hive-icon-count[data-visible=true] { opacity:1;scale:1; }
+.hive-icon-count[data-dot=true] { width:8px;min-width:8px;height:8px;padding:0; background:var(--chrome-mark); }
+.hive-icon-count[data-dot=true] > span { display:none; }
+/* The number is decorative; the parent control carries the actual count in its accessible name. */
+.hive-count-number::before{content:attr(data-count)}
+.hive-home .rail-global-link:hover .hive-count-anchor > svg { transform:none; }
+@media (prefers-reduced-motion:no-preference) {
+  .search-overlay { animation:hive-fade 260ms ease-out both; }
+  .search-overlay [role=dialog] { animation:none; overflow:visible; }
+  .search-overlay[data-closing=true] { animation:search-overlay-out 260ms ease-in both; }
+  .search-overlay[data-closing=true] [role=dialog] { animation:none; }
+  .search-overlay [role=dialog] > div { animation:search-content-in 250ms ease-out both; }
+  .search-overlay[data-closing=true] [role=dialog] > div { animation:search-content-out 250ms ease-in both; }
+  .search-overlay .search-morph-field::before { animation:search-field-expand 320ms cubic-bezier(.22,.78,.25,1) both; }
+  .search-overlay .search-morph-icon { animation:search-icon-glide 320ms cubic-bezier(.22,.78,.25,1) both; }
+  .search-overlay .search-morph-field > input { animation:search-input-in 280ms ease both; }
+  .search-overlay[data-closing=true] .search-morph-field::before { animation:search-field-collapse 250ms cubic-bezier(.45,0,.7,.4) both; }
+  .search-overlay[data-closing=true] .search-morph-icon { animation:search-icon-return 250ms cubic-bezier(.45,0,.7,.4) both; }
+  .search-overlay[data-closing=true] .search-morph-field > input { animation:search-input-out 200ms ease both; }
+  @keyframes search-field-expand { from {transform:translate(var(--search-x,0),var(--search-y,-12px)) scaleX(var(--search-scale,.15));} to {transform:none;} }
+  @keyframes search-icon-glide { from {translate:var(--search-icon-x,50%) calc(-50% + var(--search-icon-y,-12px));} to {translate:0 -50%;} }
+  @keyframes search-input-in {0%,36% { opacity:0; } 100% { opacity:1; }}
+  @keyframes search-overlay-out {from {opacity:1} to {opacity:0}}
+  @keyframes search-content-out {from {opacity:1} to {opacity:.35}}
+  @keyframes search-field-collapse {from {transform:none} to {transform:translate(var(--search-x,0),var(--search-y,-12px)) scaleX(var(--search-scale,.15));}}
+  @keyframes search-icon-return {from {translate:0 -50%} to {translate:var(--search-icon-x,50%) calc(-50% + var(--search-icon-y,-12px));}}
+  @keyframes search-input-out {0% {opacity:1;} 65%,100% {opacity:0;}}
+  @keyframes search-content-in { from {opacity:.35;} to {opacity:1;} }
+  .hive-count-number { animation:hive-count-change .24s cubic-bezier(.23,.75,.3,1) both; }
+  @keyframes hive-count-change { from {scale:.72;opacity:.4;} 65% {scale:1.06;} to {scale:1;opacity:1;} }
+}
+.hive-home .conversation-filter-shell { gap:0; }
+.hive-home .conversation-filter-shell > svg {
+  position:absolute; top:50%; left:calc(100% - 26px); transform:translateY(-50%); pointer-events:none;
+  transition:left .27s cubic-bezier(.22,.78,.25,1),color .2s;
+}
+.hive-home .conversation-filter-shell > .conversation-filter { padding-right:24px!important; padding-left:0!important; transition:padding .27s cubic-bezier(.22,.78,.25,1); }
+.hive-home .conversation-filter-shell:is(:focus-within,[data-has-query=true]) > svg { left:10px; color:var(--brand); }
+.hive-home .conversation-filter-shell:is(:focus-within,[data-has-query=true]) > .conversation-filter { padding-left:24px!important; padding-right:0!important; }
+@media (width < 760px) {
+  .hive-home .on-sidebar .conversation-filter-shell { display:flex; }
+  .search-overlay [role=dialog] { overflow-y:auto; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .hive-icon-count,.hive-count-number,.hive-home .conversation-filter-shell > svg,.hive-home .conversation-filter-shell > .conversation-filter {transition:none!important;animation:none!important;}
+}

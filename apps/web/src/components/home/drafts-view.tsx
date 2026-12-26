@@ -20,8 +20,8 @@ const when = (value: string) => new Date(value).toLocaleString(undefined, { week
 const toInput = (value: string) => { const date = new Date(value); date.setMinutes(date.getMinutes() - date.getTimezoneOffset()); return date.toISOString().slice(0, 16); };
 
 /** Unsent drafts, messages waiting to be sent later, and personal reminders. */
-export function DraftsView({ onOpen }: { onOpen: (place: Place, threadId: string | null) => void }) {
-  const [tab, setTab] = useState<Tab>('drafts');
+export function DraftsView({ onOpen, initialTab = 'drafts' }: { onOpen: (place: Place, threadId: string | null) => void; initialTab?: Tab }) {
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [scheduled, setScheduled] = useState<Scheduled[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
@@ -61,7 +61,7 @@ export function DraftsView({ onOpen }: { onOpen: (place: Place, threadId: string
   const tabs: [Tab, string, number][] = [['drafts', 'Drafts', drafts.length], ['scheduled', 'Scheduled', scheduled.length], ['reminders', 'Reminders', reminders.length]];
   const empty: Record<Tab, string> = {
     drafts: 'No drafts. Anything you type and don’t send is kept here automatically.',
-    scheduled: 'Nothing scheduled. Use the clock next to Send to send a message later.',
+    scheduled: 'Nothing scheduled. Drag Send to the right, or press Alt+Enter on Send, to schedule a message.',
     reminders: 'No reminders. Type /remind in 30m call the bank in any chat.',
   };
   const count = tab === 'drafts' ? drafts.length : tab === 'scheduled' ? scheduled.length : reminders.length;

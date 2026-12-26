@@ -556,7 +556,7 @@ async def _finish_insert(session, user, data: SendIn, message: Message, *, commi
             update(Attachment)
             .where(
                 Attachment.id.in_(data.attachmentIds), Attachment.uploader_id == user.id,
-                Attachment.channel_id == data.channelId, Attachment.message_id.is_(None),
+                Attachment.channel_id == data.channelId, Attachment.message_id.is_(None), Attachment.post_id.is_(None),
             )
             .values(message_id=message.id, view_once=data.viewOnce)
             .returning(Attachment.id)
