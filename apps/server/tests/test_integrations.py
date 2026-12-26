@@ -18,6 +18,7 @@ START="/api/auth/integrations/chat/calendar/start"
 def configured(monkeypatch):
     monkeypatch.setattr(settings,"integration_token_key",Fernet.generate_key().decode())
     monkeypatch.setattr(settings,"integration_oauth_clients",json.dumps({"google":{"client_id":"synthetic-client","client_secret":"synthetic-secret"}}))
+    monkeypatch.setattr(settings,"integration_public_providers",["calendar","drive","gmail","sheets"])
 
 
 async def grant(client, ah):
@@ -170,8 +171,12 @@ async def test_workspace_registration_admin_only_and_encrypted(client,setup_chat
     monkeypatch.setattr(settings,"integration_oauth_clients","{}")
     config={"client_id":"workspace-client","client_secret":"workspace-secret"}
     assert (await client.put(SPACE+"/calendar/registration",headers=bh,json=config)).status_code==403
+    assert (await client.put(SPACE+"/calendar/registration",headers=ah,json=config)).status_code==403
+    monkeypatch.setattr(settings,"integration_workspace_registrations_enabled",True)
     r=await client.put(SPACE+"/calendar/registration",headers=ah,json=config)
     assert r.status_code==200,r.text
+    monkeypatch.setattr(settings,"integration_workspace_registrations_enabled",False)
+    assert (await state(client,ah))["distribution"]=="workspace_legacy"
     assert r.json()=={"configured":True}
     assert "workspace-secret" not in (await client.get(SPACE,headers=ah)).text
     async with SessionLocal() as db:
@@ -267,3 +272,41 @@ async def test_mcp_send_text_photo_and_retry_scopes(client,setup_chat):
     assert json.loads(retry["content"][0]["text"])["duplicate"]
     assert (await call("send_photo",{**photo,"channelId":other_channel}))["isError"]
     assert (await client.delete(path,headers=ah)).status_code==204
+
+
+async def test_public_registry_is_shared_but_connections_and_approval_are_not(client,setup_chat,monkeypatch):
+    _,_,_,ah,bh,ch,_,_=setup_chat
+    configured(monkeypatch)
+    monkeypatch.setattr(settings,"integration_public_providers",["calendar"])
+    await make_workspace(client,ch,"independent")
+    other="/api/spaces/independent/integrations"
+    first=await state(client,ah)
+    second=(await client.get(other,headers=ch)).json()["items"]
+    assert first["distribution"]=="public"
+    assert next(i for i in second if i["id"]=="calendar")["distribution"]=="public"
+    assert next(i for i in second if i["id"]=="drive")["status"]=="setup_required"
+    assert "synthetic-secret" not in (await client.get(other,headers=ch)).text
+    await grant(client,ah)
+    assert (await client.post("/api/auth/integrations/independent/calendar/start",headers=ch)).status_code==403
+    assert (await client.put(other+"/calendar/approval",headers=ch,json={"enabled":True})).status_code==200
+    state_a=await begin(client,bh)
+    async def exchange(provider, data, pair):
+        assert pair==("synthetic-client","synthetic-secret")
+        return {"access_token":"workspace-one-token" if data["code"]=="one" else "workspace-two-token","expires_in":3600}
+    monkeypatch.setattr(integration,"token_request",exchange)
+    r=await client.get("/api/auth/integrations/callback",params={"state":state_a,"code":"one"},follow_redirects=False)
+    assert "integrationResult=connected" in r.headers["location"]
+    start=await client.post("/api/auth/integrations/independent/calendar/start",headers=ch)
+    assert start.status_code==200
+    state_b=parse_qs(urlsplit(start.json()["authorization_url"]).query)["state"][0]
+    assert state_a!=state_b
+    r=await client.get("/api/auth/integrations/callback",params={"state":state_b,"code":"two"},follow_redirects=False)
+    assert "integrationResult=connected" in r.headers["location"]
+    async def fetch(provider,token):
+        return [{"title":token,"detail":"synthetic"}]
+    monkeypatch.setattr(providers,"fetch_items",fetch)
+    assert (await client.get(SPACE+"/calendar/items",headers=bh)).json()["items"][0]["title"]=="workspace-one-token"
+    assert (await client.get(other+"/calendar/items",headers=ch)).json()["items"][0]["title"]=="workspace-two-token"
+    assert (await client.get(other+"/calendar/items",headers=bh)).status_code==404
+    assert (await client.get(SPACE+"/calendar/items",headers=ch)).status_code==403
+    assert (await client.put(other+"/calendar/registration",headers=ch,json={"client_id":"untrusted","client_secret":"untrusted"})).status_code==403

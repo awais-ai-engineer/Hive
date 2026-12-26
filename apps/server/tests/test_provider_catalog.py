@@ -15,6 +15,7 @@ async def test_catalog_lifecycle(name, client, setup_chat, monkeypatch):
     _, _, _, admin, member, outsider, _, _ = setup_chat
     configured(monkeypatch)
     provider = providers.PROVIDERS[name]
+    monkeypatch.setattr(settings, "integration_public_providers", [name])
     path = SPACE + "/" + name
     monkeypatch.setattr(settings, "integration_oauth_clients", json.dumps({
         provider.family: {"client_id": "fixture-id", "client_secret": "fixture-secret"}
