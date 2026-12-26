@@ -138,3 +138,26 @@ test('dedicated MCP navigation, safe permissions and native controls remain reac
  await page.emulateMedia({reducedMotion:'reduce'});
  await expect(page.locator('.ct-hero-content')).toHaveCSS('animation-name','none');
 });
+
+test('member selects a public channel and explicitly grants read-only access', async ({page}) => {
+  await mockApi(page,[makeSpace('studio','Studio Team','work',{my_role:'member',role:'member'})],true);
+  await page.route('**/api/spaces/*/integrations',r=>r.fulfill({json:{storage_configured:true,items:[]}}));
+  await page.route('**/api/spaces/*/integrations/assistant', async r=>{
+    if (r.request().method()==='POST') {
+      expect(r.request().postDataJSON()).toMatchObject({confirm_read:true, channel_id:expect.any(String)});
+      return r.fulfill({json:{token:'synthetic-link'}});
+    }
+    return r.fulfill({json:{enabled:true,link:null}});
+  });
+  await page.goto('/home?s=studio&view=tools');
+  await page.getByRole('navigation',{name:'Tools sections'}).getByRole('button',{name:/Agents/i}).click();
+  const panel=page.getByRole('region',{name:'Personal assistant'});
+  const create=panel.getByRole('button',{name:'Create read-only link'});
+  await expect(create).toBeDisabled();
+  await panel.locator('select').last().selectOption({index:1});
+  await panel.getByRole('checkbox').check();
+  await create.click();
+  await expect(panel.getByText('synthetic-link')).toBeVisible();
+  await panel.getByText('Hide key').click();
+  await expect(panel.getByText('synthetic-link')).toHaveCount(0);
+});

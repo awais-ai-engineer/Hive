@@ -31,6 +31,7 @@ from app.explore.router import router as explore_router
 from app.files.router import router as files_router
 from app.games.router import hub_router as games_hub_router
 from app.games.router import router as games_router
+from app.integrations.assistant import router as assistant_router
 from app.integrations.mcp import management as mcp_management
 from app.integrations.mcp import remote as mcp_remote
 from app.integrations.router import oauth_router as integrations_oauth_router
@@ -132,6 +133,7 @@ api.include_router(notifications_router, prefix="/api")
 api.include_router(search_router, prefix="/api")
 api.include_router(apps_router, prefix="/api")
 api.include_router(apps_public_router, prefix="/api")
+api.include_router(assistant_router, prefix="/api")
 api.include_router(integrations_router, prefix="/api")
 api.include_router(integrations_oauth_router, prefix="/api")
 api.include_router(mcp_management, prefix="/api")
