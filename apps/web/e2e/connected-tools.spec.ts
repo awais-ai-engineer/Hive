@@ -20,7 +20,7 @@ test('owner can discover the catalog, use native workflows, and access admin wit
  await expect(page.getByText('The provider requires an OAuth application registration', {exact:false})).toBeVisible();
  await page.keyboard.press('Escape');
  await page.getByRole('link',{name:'Workflows',exact:true}).click();
- await expect(page.getByText('Weekly check-in',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:/Daily stand-up reminder/})).toBeVisible();
  await page.getByRole('navigation',{name:'Main',exact:true}).getByText('Admin',{exact:true}).click();
  await expect(page.getByRole('heading',{name:'Workspace administration',exact:true})).toBeVisible();
  await expect(page.locator('.ct-admin-grid').getByRole('link',{name:/Manage members/})).toHaveAttribute('href','/s/studio/members');
@@ -150,7 +150,7 @@ test('member selects a public channel and explicitly grants read-only access', a
     return r.fulfill({json:{enabled:true,link:null}});
   });
   await page.goto('/home?s=studio&view=tools');
-  await page.getByRole('navigation',{name:'Tools sections'}).getByRole('button',{name:/Agents/i}).click();
+  await page.getByRole('link',{name:'AI agents',exact:true}).click();
   const panel=page.getByRole('region',{name:'Personal assistant'});
   const create=panel.getByRole('button',{name:'Create read-only link'});
   await expect(create).toBeDisabled();

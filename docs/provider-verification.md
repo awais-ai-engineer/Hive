@@ -8,10 +8,10 @@ No live personal grant, inference, workflow execution or external write is verif
 
 | Provider reference | Hive action | Requested scopes | Remaining live setup |
 |---|---|---|---|
-| [Google Drive](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list) | View file names | https://www.googleapis.com/auth/drive.metadata.readonly | Register client, enable API and obtain account consent |
-| [Google Calendar](https://developers.google.com/workspace/calendar/api/v3/reference/events/list) | View upcoming events | https://www.googleapis.com/auth/calendar.events.readonly | Register client, enable API and obtain account consent |
-| [Gmail](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.labels/list) | View mailbox labels | https://www.googleapis.com/auth/gmail.labels | Register client, enable API and obtain account consent |
-| [Google Sheets](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/get) | List spreadsheet sheets | https://www.googleapis.com/auth/spreadsheets.readonly | Register client, enable API and obtain account consent |
+| [Google Drive](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list) | View file names | https://www.googleapis.com/auth/drive.metadata.readonly | Encrypted setup saved. Verify API enablement and obtain consent. |
+| [Google Calendar](https://developers.google.com/workspace/calendar/api/v3/reference/events/list) | View upcoming events | https://www.googleapis.com/auth/calendar.events.readonly | Encrypted setup saved. Google unverified-app warning at consent. |
+| [Gmail](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.labels/list) | View mailbox labels | https://www.googleapis.com/auth/gmail.labels | Encrypted setup saved. Verify API enablement and obtain consent. |
+| [Google Sheets](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/get) | List spreadsheet sheets | https://www.googleapis.com/auth/spreadsheets.readonly | Encrypted setup saved. Verify API enablement and obtain consent. |
 | [Outlook](https://learn.microsoft.com/en-us/graph/api/user-list-messages) | View recent email subjects | Mail.ReadBasic, offline_access | Register client, enable API and obtain account consent |
 | [OneDrive](https://learn.microsoft.com/en-us/graph/api/driveitem-list-children) | View root files | Files.Read, offline_access | Register client, enable API and obtain account consent |
 | [SharePoint](https://learn.microsoft.com/en-us/graph/api/site-search) | View accessible sites | Sites.Read.All, offline_access | Register client, enable API and obtain account consent |
@@ -20,7 +20,7 @@ No live personal grant, inference, workflow execution or external write is verif
 | [Dropbox](https://developers.dropbox.com/oauth-guide) | View root files | files.metadata.read | Register client, enable API and obtain account consent |
 | [Box](https://developer.box.com/guides/authentication/oauth2/) | View root files | root_readonly | Register client, enable API and obtain account consent |
 | [Asana](https://developers.asana.com/docs/oauth) | View Asana workspaces | workspaces:read | Register client, enable API and obtain account consent |
-| [GitHub](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) | View public repositories | No OAuth scopes | App created. Owner verification, encrypted setup and user consent pending. Public actions/checkout runs returned 10 results locally. |
+| [GitHub](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) | View public repositories | No OAuth scopes | Live GitHub OAuth, public-only consent and repository read passed on Render. Public actions/checkout runs also returned 10 results locally. |
 | [Linear](https://linear.app/developers/oauth-2-0-authentication) | View recent issues | read | Register client, enable API and obtain account consent |
 | [Figma](https://developers.figma.com/docs/rest-api/authentication/) | Read file metadata | file_metadata:read | Register client, enable API and obtain account consent |
 | [HubSpot](https://developers.hubspot.com/docs/api-reference/auth-oauth-v3/guide) | View deal names (account-wide permission) | crm.objects.deals.read | Register client, enable API and obtain account consent (workspace admin only) |
