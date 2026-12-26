@@ -67,7 +67,7 @@ function NavItem({ icon, label, active, count, onClick, href }: {
 }) {
   const body = <><Icon name={icon} size={17} className="shrink-0 opacity-80" /><span className="truncate">{label}</span><Count value={count ?? 0} /></>;
   const style = `hive-sidebar-shortcut flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left justify-start text-[14px] transition ${active ? 'hive-sidebar-selected font-semibold' : 'text-white/80 hover:bg-white/10 hover:text-white'}`;
-  return <li>{href ? <Link href={href} className={style}>{body}</Link> : <UiButton type="button" tooltipSide="right" tooltip={count ? `${label} · ${count} unread` : label} onClick={onClick} className={style} aria-current={active ? 'page' : undefined}>{body}</UiButton>}</li>;
+  return <li>{href ? <Link href={href} className={style} aria-current={active ? "page" : undefined}>{body}</Link> : <UiButton type="button" tooltipSide="right" tooltip={count ? `${label} · ${count} unread` : label} onClick={onClick} className={style} aria-current={active ? 'page' : undefined}>{body}</UiButton>}</li>;
 }
 
 const hint = (text: string) => <li className="px-2.5 py-0.5 text-xs text-white/50">{text}</li>;
@@ -257,12 +257,13 @@ export function Sidebar(props: Props) {
         onKeyDown={event => { if (event.key === 'Escape') setFilter(''); }} />}
       {space && term ? matches.length ? <ul>{matches.map(row)}</ul>
         : <p className="p-3 text-sm" role="status">No matching conversations</p> : <>
-      {space && view==='tools' ? <ul className="space-y-0.5">
+      {space && view==='tools' ? <ul className="ct-sidebar-nav space-y-0.5">
         <NavItem icon="connectedTools" label="Discover apps" active={!props.toolTab||props.toolTab==='apps'} href={`/home?s=${encodeURIComponent(space.slug)}&view=tools`} />
         <NavItem icon="sparkles" label="AI agents" active={props.toolTab==='agents'} href={`/home?s=${encodeURIComponent(space.slug)}&view=tools&tooltab=agents`} />
         <NavItem icon="checkSquare" label="Workflows" active={props.toolTab==='workflows'} href={`/home?s=${encodeURIComponent(space.slug)}&view=tools&tooltab=workflows`} />
+        <NavItem icon="automation" label="MCP connections" active={props.toolTab==='mcp'} href={`/home?s=${encodeURIComponent(space.slug)}&view=tools&tooltab=mcp`} />
         <NavItem icon="automation" label="Custom integrations" active={props.toolTab==='native'} href={`/home?s=${encodeURIComponent(space.slug)}&view=tools&tooltab=native`} />
-      </ul> : space && view==='admin' && isAdmin ? <ul className="space-y-0.5">
+      </ul> : space && view==='admin' && isAdmin ? <ul className="ct-sidebar-nav space-y-0.5">
         <NavItem icon="settings" label="Overview" active href={`/home?s=${encodeURIComponent(space.slug)}&view=admin`} />
         <NavItem icon="edit" label="Workspace settings" href={`/s/${encodeURIComponent(space.slug)}/settings`} />
         <NavItem icon="users" label="Manage members" href={`/s/${encodeURIComponent(space.slug)}/members`} />

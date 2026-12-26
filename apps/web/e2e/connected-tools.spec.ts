@@ -5,7 +5,7 @@ test('owner can discover the catalog, use native workflows, and access admin wit
  for(const route of ['webhooks','bots','commands','workflows'])await page.route('**/api/spaces/*/'+route,r=>r.fulfill({json:[]}));
  await page.route('**/api/spaces/*/integrations',r=>r.fulfill({json:{storage_configured:true,callback_url:'https://hive.test/api/auth/integrations/callback',items:[{id:'drive',name:'Google Drive',configured:false,approved:false,status:'setup_required',has_connection:false,action:'View file names',scopes:['drive.metadata.readonly'],mode:'oauth',resource_label:null,last_checked_at:null}]}}));
  await page.goto('/home?s=studio&view=tools');
- await expect(page.getByRole('heading',{name:'Apps, agents & workflows'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Discover apps',exact:true})).toBeVisible();
  const label=page.getByRole('navigation',{name:'Main',exact:true}).getByRole('link',{name:'Agents & tools',exact:true}).locator('.rail-tools-label');
  await expect(label).toBeVisible();
  expect(await label.locator(':scope > span').allTextContents()).toEqual(['Agents','&','Tools']);
@@ -19,7 +19,7 @@ test('owner can discover the catalog, use native workflows, and access admin wit
  await page.getByRole('button',{name:'Details',exact:true}).click();
  await expect(page.getByText('The provider requires an OAuth application registration', {exact:false})).toBeVisible();
  await page.keyboard.press('Escape');
- await page.getByRole('button',{name:'Workflows',exact:true}).click();
+ await page.getByRole('link',{name:'Workflows',exact:true}).click();
  await expect(page.getByText('Weekly check-in',{exact:true})).toBeVisible();
  await page.getByRole('navigation',{name:'Main',exact:true}).getByText('Admin',{exact:true}).click();
  await expect(page.getByRole('heading',{name:'Workspace administration',exact:true})).toBeVisible();
@@ -107,4 +107,34 @@ test('connected agent submits explicit personal prompt only after cost acknowled
  await expect(page.getByText('Synthetic answer',{exact:true})).toBeVisible();
  expect(calls).toBe(1);
  await expect(page.getByRole('button',{name:'Ask agent'})).toBeDisabled();
+});
+
+test('dedicated MCP navigation, safe permissions and native controls remain reachable',async({page})=>{
+ await mockApi(page,undefined,true);
+ for(const route of ['webhooks','commands','workflows'])await page.route('**/api/spaces/*/'+route,r=>r.fulfill({json:[]}));
+ await page.route('**/api/spaces/*/bots',r=>r.fulfill({json:[{id:'test-bot',name:'Workspace assistant',description:'Synthetic',emoji:'✦',tokenHint:'test',webhookUrl:null,channels:[{id:'studio-channel',name:'general'}],createdAt:'2026-12-26T00:00:00Z'}]}));
+ await page.route('**/api/spaces/*/integrations/mcp',r=>r.fulfill({json:[]}));
+ let writes=0;
+ await page.route('**/api/spaces/*/integrations/mcp/test-bot',r=>{writes++;return r.fulfill({json:{token:'synthetic-mcp-token',expiresAt:'2027-01-25T00:00:00Z'}})});
+ await page.goto('/home?s=studio&view=tools');
+ await page.getByRole('link',{name:'MCP connections',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'HIVE MCP',exact:true})).toBeVisible();
+ await expect(page.getByText('Hive MCP · Permissions',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Regenerate token'})).toHaveCount(0);
+ await expect(page.getByRole('checkbox',{name:/Send messages/})).not.toBeChecked();
+ await expect(page.getByRole('checkbox',{name:/Send photos/})).not.toBeChecked();
+ await page.getByRole('checkbox',{name:/Send photos/}).check();
+ await expect(page.getByRole('checkbox',{name:/Send messages/})).not.toBeChecked();
+ expect(writes).toBe(0);
+ await page.getByRole('link',{name:'Custom integrations',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Incoming webhooks'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Regenerate token'})).toBeVisible();
+ await page.getByRole('link',{name:'Manage MCP connections'}).click();
+ await expect(page.getByRole('heading',{name:'HIVE MCP',exact:true})).toBeVisible();
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/home?s=studio&view=tools&tooltab=mcp');
+ await expect(page.getByRole('button',{name:'MCP',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'HIVE MCP',exact:true})).toBeVisible();
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await expect(page.locator('.ct-hero-content')).toHaveCSS('animation-name','none');
 });

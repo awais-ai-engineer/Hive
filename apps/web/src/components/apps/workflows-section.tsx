@@ -7,6 +7,7 @@ import { describeWorkflow, personTriggers, weekdays, workflowSchema, workflowTem
 import { apiData, requestError } from '../../lib/spaces';
 import { base, type AppChannel, type Bot, type SpaceMemberRow, type Workflow, type WorkflowRun } from '../../lib/apps';
 import { Empty, Section } from './parts';
+import { Icon } from '../ui/icons';
 
 type Props = {
   slug: string; spaceName: string; channels: (AppChannel & { is_private?: boolean })[]; bots: Bot[]; members: SpaceMemberRow[];
@@ -75,7 +76,7 @@ export function WorkflowsSection({ slug, spaceName, channels, bots, members, wor
     <label className="block text-sm">{label}<UiSelect aria-label="Choose option" className="auth-input" value={value ?? ''} onChange={event => onChange(event.target.value)}>
       <option value="">Choose…</option>{list.map(channel => <option key={channel.id} value={channel.id}>#{channel.name}</option>)}</UiSelect></label>;
 
-  return <Section id="workflows" title="Workflows" intro="Automate routine work without code: pick what should start it (“When…”), then what Hive should do (“Then…”). Hive never runs a workflow because of a message another workflow posted, and a workflow pauses after 20 runs in a minute.">
+  return <Section id="workflows" title="Your automations" intro="Choose a trigger, define an action, and manage the workflows that run in your workspace.">
     {!workflows.length && editing === null && <Empty>No workflows yet. Start from a ready-made one below.</Empty>}
     <ul className="space-y-2">{workflows.map(workflow => <li key={workflow.id} className="space-y-2 rounded-xl border border-white/10 p-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -96,13 +97,13 @@ export function WorkflowsSection({ slug, spaceName, channels, bots, members, wor
 
     {editing === null ? <div>
       <p className="mb-2 text-sm font-medium">Start from a template</p>
-      <div className="grid gap-2 sm:grid-cols-3">{workflowTemplates.map(template => <UiButton key={template.id} type="button" className="card p-3 text-left justify-start hover:border-brand"
+      <div className="grid gap-2 sm:grid-cols-3">{workflowTemplates.map((template,index) => <UiButton key={template.id} type="button" className="card p-3 text-left justify-start hover:border-brand"
         onClick={() => open({ name: template.name, trigger: structuredClone(template.trigger) as Trigger, action: structuredClone(template.action) as Action }, 'new')}>
-        <span className="block font-semibold">{template.title}</span><span className="text-xs text-white/60">{template.blurb}</span></UiButton>)}</div>
+        <span className="ct-template-icon"><Icon name={index===0?"users":index===1?"clock":index===2?"checkSquare":"automation"}/></span><span className="block font-semibold">{template.title}</span><span className="text-xs text-white/60">{template.blurb}</span></UiButton>)}</div>
       <UiButton type="button" className="auth-button mt-3" onClick={() => open({ name: '', trigger: blankTrigger('member_joined'), action: blankAction('post_message') }, 'new')}>Build your own</UiButton>
-    </div> : <div className="space-y-4 rounded-xl border border-brand/40 p-4">
+    </div> : <div className="ct-builder space-y-4 rounded-xl border border-brand/40 p-4">
       <label className="block text-sm">Name<UiInput className="auth-input" value={name} maxLength={80} onChange={event => setName(event.target.value)} placeholder="Welcome new members" /></label>
-      <fieldset className="space-y-2"><legend className="font-semibold">1. When…</legend>
+      <fieldset className="ct-builder-stage space-y-2"><legend className="font-semibold"><span className="ct-template-icon"><Icon name="clock"/></span> When this happens</legend>
         <UiSelect aria-label="Trigger" className="auth-input" value={trigger.type} onChange={event => pickTrigger(event.target.value as Trigger['type'])}>
           <option value="member_joined">someone joins the space</option><option value="message_keyword">a message contains a word</option>
           <option value="reaction_added">someone adds an emoji reaction</option><option value="schedule">it is a certain time</option></UiSelect>
@@ -115,7 +116,7 @@ export function WorkflowsSection({ slug, spaceName, channels, bots, members, wor
           <label className="text-sm">At<UiTimePicker label="At" className="auth-input" value={trigger.time} onChange={event => setTrigger({ ...trigger, time: event.target.value })} /></label>
           <label className="min-w-40 flex-1 text-sm">Time zone<UiInput className="auth-input" value={trigger.timezone} onChange={event => setTrigger({ ...trigger, timezone: event.target.value })} /></label></div>}
       </fieldset>
-      <fieldset className="space-y-2"><legend className="font-semibold">2. Then…</legend>
+      <fieldset className="ct-builder-stage space-y-2"><legend className="font-semibold"><span className="ct-template-icon"><Icon name="automation"/></span> Then do this</legend>
         <UiSelect aria-label="Action" className="auth-input" value={action.type} onChange={event => setAction(blankAction(event.target.value as Action['type']))}>
           <option value="post_message">post a message</option><option value="create_todo">create a to-do</option>
           {hasPerson && <option value="add_to_channel">add the person to a private channel</option>}</UiSelect>
