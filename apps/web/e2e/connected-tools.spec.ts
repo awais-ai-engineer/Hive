@@ -154,7 +154,8 @@ test('member selects a public channel and explicitly grants read-only access', a
   const panel=page.getByRole('region',{name:'Personal assistant'});
   const create=panel.getByRole('button',{name:'Create read-only link'});
   await expect(create).toBeDisabled();
-  await panel.locator('select').last().selectOption({index:1});
+  await panel.getByRole('combobox').last().click();
+  await page.getByRole('option',{name:/^#/}).first().click();
   await panel.getByRole('checkbox').check();
   await create.click();
   await expect(panel.getByText('synthetic-link')).toBeVisible();
