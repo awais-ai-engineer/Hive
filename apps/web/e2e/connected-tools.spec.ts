@@ -3,6 +3,7 @@ import {mockApi,makeSpace} from './fixtures';
 test('owner can discover the catalog, use native workflows, and access admin without a fake connection',async({page})=>{
  await mockApi(page,undefined,true);
  for(const route of ['webhooks','bots','commands','workflows'])await page.route('**/api/spaces/*/'+route,r=>r.fulfill({json:[]}));
+ await page.route('**/api/spaces/*/integrations',r=>r.fulfill({json:{storage_configured:true,callback_url:'https://hive.test/api/auth/integrations/callback',items:[{id:'drive',name:'Google Drive',configured:false,approved:false,status:'setup_required',has_connection:false,action:'View file names',scopes:['drive.metadata.readonly'],mode:'oauth',resource_label:null,last_checked_at:null}]}}));
  await page.goto('/home?s=studio&view=tools');
  await expect(page.getByRole('heading',{name:'Apps, agents & workflows'})).toBeVisible();
  const label=page.getByRole('navigation',{name:'Main',exact:true}).getByRole('link',{name:'Agents & tools',exact:true}).locator('.rail-tools-label');
@@ -16,7 +17,7 @@ test('owner can discover the catalog, use native workflows, and access admin wit
  await expect(page.getByRole('heading',{name:'Google Drive',exact:true})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Zoom',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'Details',exact:true}).click();
- await expect(page.getByText('This provider has no configured native connection.',{exact:false})).toBeVisible();
+ await expect(page.getByText('The provider requires an OAuth application registration', {exact:false})).toBeVisible();
  await page.keyboard.press('Escape');
  await page.getByRole('button',{name:'Workflows',exact:true}).click();
  await expect(page.getByText('Weekly check-in',{exact:true})).toBeVisible();
@@ -65,4 +66,45 @@ test('workspace Photos links open Files; community Photos remains accessible',as
  await expect(page.getByRole('tab',{name:'Photos'})).toHaveAttribute('aria-selected','true');
  await expect(page.getByText('No photos yet')).toBeVisible();
  expect(requests.at(-1)).toBe('image');
+});
+
+
+test('connector UI reflects authorization state and reads provider data only on explicit action',async({page})=>{
+ await mockApi(page,undefined,true);
+ let status='approval_required', approved=false, reads=0;
+ await page.route('**/api/spaces/studio/integrations', r=>r.fulfill({json:{storage_configured:true,callback_url:'https://hive.test/api/auth/integrations/callback',items:[{id:'calendar',name:'Google Calendar',configured:true,approved,status,has_connection:status==='connected',action:'View upcoming events',mode:'oauth',resource_label:null,scopes:['calendar.events.readonly'],last_checked_at:null}]}}));
+ await page.route('**/api/spaces/studio/integrations/calendar/approval',async r=>{approved=true;status='ready';await r.fulfill({json:{approved:true}})});
+ await page.route('**/api/spaces/studio/integrations/calendar/items',async r=>{reads++;await r.fulfill({json:{items:[{title:'Synthetic event',detail:'Tomorrow'}],checked_at:'2026-12-26T00:00:00Z'}})});
+ await page.goto('/home?s=studio&view=tools');
+ await page.getByRole('textbox',{name:'Search apps'}).fill('Google Calendar');
+ await page.getByRole('button',{name:'Details',exact:true}).click();
+ await page.getByRole('button',{name:'Approve for workspace'}).click();
+ await expect(page.getByRole('button',{name:'Connect account'})).toBeVisible();
+ expect(reads).toBe(0);
+ status='connected';
+ await page.reload();
+ await page.getByRole('textbox',{name:'Search apps'}).fill('Google Calendar');
+ await page.getByRole('button',{name:'Open',exact:true}).click();
+ expect(reads).toBe(0);
+ await page.getByRole('button',{name:'View upcoming events'}).click();
+ await expect(page.getByText('Synthetic event',{exact:true})).toBeVisible();
+ expect(reads).toBe(1);
+});
+
+test('connected agent submits explicit personal prompt only after cost acknowledgement',async({page})=>{
+ await mockApi(page,undefined,true);
+ let calls=0;
+ await page.route('**/api/spaces/studio/integrations',r=>r.fulfill({json:{storage_configured:true,callback_url:'https://hive.test/api/auth/integrations/callback',items:[{id:'openai',name:'OpenAI',configured:true,approved:true,status:'connected',has_connection:true,action:'List API models',mode:'api_key',resource_label:null,scopes:[],last_checked_at:null}]}}));
+ await page.route('**/api/spaces/studio/integrations/openai/prompt',r=>{calls++;expect(r.request().postDataJSON()).toEqual({model:'synthetic-model',prompt:'Only this text',accept_cost:true});return r.fulfill({json:{answer:'Synthetic answer'}})});
+ await page.goto('/home?s=studio&view=tools&tooltab=agents');
+ await page.locator('.ct-card').filter({has:page.getByRole('heading',{name:'OpenAI',exact:true})}).getByRole('button',{name:'Open'}).click();
+ await page.getByLabel('Model ID',{exact:true}).fill('synthetic-model');
+ await page.getByLabel('Your prompt',{exact:true}).fill('Only this text');
+ await expect(page.getByRole('button',{name:'Ask agent'})).toBeDisabled();
+ expect(calls).toBe(0);
+ await page.getByRole('checkbox',{name:/I understand this request/}).check();
+ await page.getByRole('button',{name:'Ask agent'}).click();
+ await expect(page.getByText('Synthetic answer',{exact:true})).toBeVisible();
+ expect(calls).toBe(1);
+ await expect(page.getByRole('button',{name:'Ask agent'})).toBeDisabled();
 });

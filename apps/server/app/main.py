@@ -3,6 +3,8 @@ from contextlib import asynccontextmanager
 
 import socketio
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -29,6 +31,10 @@ from app.explore.router import router as explore_router
 from app.files.router import router as files_router
 from app.games.router import hub_router as games_hub_router
 from app.games.router import router as games_router
+from app.integrations.mcp import management as mcp_management
+from app.integrations.mcp import remote as mcp_remote
+from app.integrations.router import oauth_router as integrations_oauth_router
+from app.integrations.router import router as integrations_router
 from app.invites.router import router as invites_router
 from app.linkpreview.router import router as linkpreview_router
 from app.messages.router import router as messages_router
@@ -126,6 +132,10 @@ api.include_router(notifications_router, prefix="/api")
 api.include_router(search_router, prefix="/api")
 api.include_router(apps_router, prefix="/api")
 api.include_router(apps_public_router, prefix="/api")
+api.include_router(integrations_router, prefix="/api")
+api.include_router(integrations_oauth_router, prefix="/api")
+api.include_router(mcp_management, prefix="/api")
+api.include_router(mcp_remote, prefix="/api")
 api.include_router(workflows_router, prefix="/api")
 api.include_router(disappearing_router, prefix="/api")
 api.include_router(secret_router, prefix="/api")
@@ -133,6 +143,13 @@ api.include_router(push_router, prefix="/api")
 
 # One ASGI app: Socket.IO handles /socket.io, everything else goes to FastAPI.
 app = socketio.ASGIApp(sio, other_asgi_app=api)
+
+
+@api.exception_handler(RequestValidationError)
+async def safe_integration_validation(request, exc):
+    if "/integrations/" in request.url.path:
+        return JSONResponse(status_code=422, content={"detail": "Invalid integration request"})
+    return await request_validation_exception_handler(request, exc)
 
 
 @api.exception_handler(StorageError)

@@ -2,7 +2,7 @@
 
 import { Button as UiButton, confirmAction as UiConfirm, Checkbox as UiCheckbox, Input as UiInput } from '@hive/ui';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { botCreateSchema } from '@hive/shared';
 import { API_URL } from '../../lib/api';
 import { apiData, requestError } from '../../lib/spaces';
@@ -14,6 +14,10 @@ export function BotsSection({ slug, channels, bots, reload, fail }: {
 }) {
   type Secret = { label: string; value: string; note: string };
   const [secrets, setSecrets] = useState<Secret[]>([]);
+  const [mcpKeys,setMcpKeys]=useState<{botId:string;hint:string;expiresAt:string;sendMessages:boolean;sendPhotos:boolean}[]>([]);
+  const [mcpGrants,setMcpGrants]=useState<Record<string,{sendMessages:boolean;sendPhotos:boolean}>>({});
+  const refreshMcp=()=>apiData<{botId:string;hint:string;expiresAt:string;sendMessages:boolean;sendPhotos:boolean}[]>(`${base(slug)}/integrations/mcp`).then(setMcpKeys);
+  useEffect(()=>{setMcpKeys([]);void refreshMcp().catch(()=>{})},[slug]);
   const [created, setCreated] = useState<Bot | null>(null);
   const [log, setLog] = useState<{ id: string; rows: Delivery[] } | null>(null);
 
@@ -59,6 +63,20 @@ export function BotsSection({ slug, channels, bots, reload, fail }: {
           <UiButton type="button" className="btn-ghost" onClick={async () => { if (await UiConfirm('The old token stops working immediately. Continue?')) void act(apiData<Bot>(`${base(slug)}/bots/${bot.id}/regenerate`, { method: 'POST' }).then(show)); }}>Regenerate token</UiButton>
           <UiButton type="button" className="btn-ghost" onClick={() => void act(apiData<Bot>(`${base(slug)}/bots/${bot.id}/rotate-secret`, { method: 'POST' }).then(show))}>Rotate signing secret</UiButton>
           <UiButton type="button" className="text-rose-500" onClick={async () => { if (await UiConfirm(`Delete ${bot.name}? Its token and slash commands are removed.`)) void act(apiData(`${base(slug)}/bots/${bot.id}`, { method: 'DELETE' })); }}>Delete</UiButton>
+        </div>
+        <div className="rounded-lg border border-white/15 p-3 space-y-2">
+          <p className="font-semibold">Hive MCP · Permissions</p>
+          <p className="text-xs text-muted">Use with an MCP-compatible client supporting Streamable HTTP and a Bearer header. The separate key expires in 30 days and can read only this bot’s authorized channels and shared tasks that you can currently access. Sending is separately opt-in; messages are posted as this bot.</p>
+          <div className="flex flex-wrap gap-3 text-sm">
+            <span>Read messages ✓</span>
+            <label><UiCheckbox checked={mcpGrants[bot.id]?.sendMessages??false} onChange={e=>setMcpGrants(v=>({...v,[bot.id]:{sendMessages:e.target.checked,sendPhotos:v[bot.id]?.sendPhotos??false}}))}/> Send messages</label>
+            <label><UiCheckbox checked={mcpGrants[bot.id]?.sendPhotos??false} onChange={e=>setMcpGrants(v=>({...v,[bot.id]:{sendMessages:v[bot.id]?.sendMessages??false,sendPhotos:e.target.checked}}))}/> Send photos</label>
+          </div>
+          {mcpKeys.some(k=>k.botId===bot.id)&&<p className="text-xs">Current key: Read{mcpKeys.find(k=>k.botId===bot.id)?.sendMessages?' · Send messages':''}{mcpKeys.find(k=>k.botId===bot.id)?.sendPhotos?' · Send photos':''}. Replace key to change permissions.</p>}
+          <div className="flex flex-wrap gap-2">
+            <UiButton className="btn-ghost" onClick={async()=>{if(mcpKeys.some(k=>k.botId===bot.id)&&!await UiConfirm('Replace the previous MCP key? It will stop working immediately.'))return;if((mcpGrants[bot.id]?.sendMessages||mcpGrants[bot.id]?.sendPhotos)&&!await UiConfirm('Allow this MCP client to post to the selected bot channels? Only share the key with a trusted client.'))return;try{const r=await apiData<{token:string;expiresAt:string}>(`${base(slug)}/integrations/mcp/${bot.id}`,{method:'POST',body:JSON.stringify(mcpGrants[bot.id]??{sendMessages:false,sendPhotos:false})});setSecrets([{label:'MCP key for '+bot.name,value:r.token,note:'Shown once. Store securely in your MCP client as a Bearer token; expires '+new Date(r.expiresAt).toLocaleDateString()+'.'}]);await refreshMcp()}catch(cause){fail(requestError(cause))}}}> {mcpKeys.some(k=>k.botId===bot.id)?'Replace MCP key':'Create MCP key'}</UiButton>
+            {mcpKeys.some(k=>k.botId===bot.id)&&<UiButton className="btn-ghost" onClick={async()=>{if(!await UiConfirm('Revoke this MCP key?'))return;try{await apiData(`${base(slug)}/integrations/mcp/${bot.id}`,{method:'DELETE'});setSecrets([]);await refreshMcp()}catch(cause){fail(requestError(cause))}}}>Revoke MCP key</UiButton>}
+          </div><Code label="MCP endpoint">{API_URL+'/api/mcp'}</Code>
         </div>
         <fieldset><legend className="text-sm font-medium">Channels this bot may use</legend>
           <div className="mt-1 flex flex-wrap gap-2">{channels.map(channel => {

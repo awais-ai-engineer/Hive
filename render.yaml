@@ -28,6 +28,8 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
+      - key: INTEGRATION_TOKEN_KEY
+        generateValue: true
       - key: GAME_SECRET
         generateValue: true
       - key: COOKIE_SECURE

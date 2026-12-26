@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { LoadingState, Button as UiButton, Sheet } from '@hive/ui';
 import { apiData, requestError, type Channel, type Space } from '../../lib/spaces';
 import { base, type Bot, type SlashCommand, type SpaceMemberRow, type Webhook, type Workflow } from '../../lib/apps';
@@ -12,33 +13,38 @@ import { CommandsSection } from '../apps/commands-section';
 import { Icon, type IconName } from '../ui/icons';
 
 type Tab = 'apps' | 'agents' | 'workflows' | 'native';
+type ProviderStatus = {id:string;name:string;configured:boolean;approved:boolean;status:'setup_required'|'approval_required'|'reconnect'|'refresh_on_use'|'connected'|'ready';has_connection:boolean;action:string;last_checked_at:string|null;scopes:string[];mode:"oauth"|"api_key";resource_label:string|null};
+type ProviderResponse={items:ProviderStatus[];storage_configured:boolean;callback_url:string};
+type ProviderItem={title:string;detail:string};
 type Catalog = { name: string; category: string; description: string; logo?: string; docs: string };
 const catalog: Catalog[] = [
-  {name:'Google Drive',category:'Files',description:'Share, search and preview documents.',logo:'drive',docs:'https://developers.google.com/drive/api/guides/about-sdk'},
-  {name:'Google Calendar',category:'Meetings',description:'Meetings, reminders and calendar events.',logo:'calendar',docs:'https://developers.google.com/calendar/api/guides/overview'},
-  {name:'Zoom',category:'Meetings',description:'Start or schedule video meetings.',logo:'zoom',docs:'https://developers.zoom.us/'},
-  {name:'Gmail',category:'Email',description:'Share email updates with teammates.',logo:'gmail',docs:'https://developers.google.com/gmail/api/guides'},
-  {name:'OneDrive',category:'Files',description:'Access and share cloud files.',logo:'onedrive',docs:'https://learn.microsoft.com/graph/api/resources/onedrive'},
-  {name:'Outlook',category:'Email',description:'Email and calendar notifications.',logo:'outlook',docs:'https://learn.microsoft.com/graph/outlook-mail-concept-overview'},
-  {name:'Asana',category:'Productivity',description:'Create and track project tasks.',logo:'asana',docs:'https://developers.asana.com/'},
-  {name:'Dropbox',category:'Files',description:'Share documents across your team.',logo:'dropbox',docs:'https://www.dropbox.com/developers'},
-  {name:'Webex',category:'Meetings',description:'Connect video meetings and reminders.',logo:'webex',docs:'https://developer.webex.com/'},
+  {name:'Google Drive',category:'Files',description:'Browse authorized file names.',logo:'drive',docs:'https://developers.google.com/drive/api/guides/about-sdk'},
+  {name:'Google Calendar',category:'Meetings',description:'View upcoming calendar events.',logo:'calendar',docs:'https://developers.google.com/calendar/api/guides/overview'},
+  {name:'Zoom',category:'Meetings',description:'View upcoming Zoom meetings.',logo:'zoom',docs:'https://developers.zoom.us/'},
+  {name:'Google Sheets',category:'Productivity',description:'Open authorized spreadsheet metadata.',logo:'sheets',docs:'https://developers.google.com/workspace/sheets/api'},
+ {name:'Gmail',category:'Email',description:'View mailbox labels.',logo:'gmail',docs:'https://developers.google.com/gmail/api/guides'},
+  {name:'OneDrive',category:'Files',description:'View root files.',logo:'onedrive',docs:'https://learn.microsoft.com/graph/api/resources/onedrive'},
+  {name:'Outlook',category:'Email',description:'View recent inbox subjects.',logo:'outlook',docs:'https://learn.microsoft.com/graph/outlook-mail-concept-overview'},
+  {name:'Asana',category:'Productivity',description:'Browse your Asana workspaces.',logo:'asana',docs:'https://developers.asana.com/'},
+  {name:'Dropbox',category:'Files',description:'Browse authorized root files.',logo:'dropbox',docs:'https://www.dropbox.com/developers'},
+  {name:'Webex',category:'Meetings',description:'View your Webex spaces.',logo:'webex',docs:'https://developer.webex.com/'},
   {name:'Zapier',category:'Automation',description:'Connect business apps through webhooks.',logo:'zapier',docs:'https://zapier.com/apps/webhook/integrations'},
-  {name:'SharePoint',category:'Files',description:'Access team sites and files.',logo:'sharepoint',docs:'https://learn.microsoft.com/graph/api/resources/sharepoint'},
-  {name:'Box',category:'Files',description:'Browse and share company files.',logo:'box',docs:'https://developer.box.com/'},
-  {name:'HubSpot',category:'Productivity',description:'Track leads and customer activity.',logo:'hubspot',docs:'https://developers.hubspot.com/'},
-  {name:'Figma',category:'Productivity',description:'Share design updates and feedback.',logo:'figma',docs:'https://developers.figma.com/'},
-  {name:'GitHub',category:'Productivity',description:'Follow code reviews and delivery updates.',logo:'github',docs:'https://docs.github.com/en/rest'},
-  {name:'Linear',category:'Productivity',description:'Track and assign team issues.',logo:'linear',docs:'https://linear.app/developers'},
-  {name:'Sentry',category:'Productivity',description:'Receive error tracking updates.',logo:'sentry',docs:'https://docs.sentry.io/api/'},
+  {name:'SharePoint',category:'Files',description:'Browse accessible SharePoint sites.',logo:'sharepoint',docs:'https://learn.microsoft.com/graph/api/resources/sharepoint'},
+  {name:'Box',category:'Files',description:'Browse authorized root files.',logo:'box',docs:'https://developer.box.com/'},
+  {name:'HubSpot',category:'Productivity',description:'View deal names with admin-approved access.',logo:'hubspot',docs:'https://developers.hubspot.com/'},
+  {name:'Figma',category:'Productivity',description:'Read authorized design file metadata.',logo:'figma',docs:'https://developers.figma.com/'},
+  {name:'GitHub',category:'Productivity',description:'View public repositories and CI status.',logo:'github',docs:'https://docs.github.com/en/rest'},
+  {name:'Linear',category:'Productivity',description:'View recent issues.',logo:'linear',docs:'https://linear.app/developers'},
+  {name:'Sentry',category:'Productivity',description:'View authorized Sentry organizations.',logo:'sentry',docs:'https://docs.sentry.io/api/'},
   {name:'n8n',category:'Automation',description:'Run custom business workflows with webhooks.',logo:'n8n',docs:'https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/'},
 ];
 const agents: Catalog[] = [
- {name:'OpenAI',category:'AI agent',description:'Reason, draft, and analyze with approved tools.',docs:'https://platform.openai.com/docs/overview'},
- {name:'Claude',category:'AI agent',description:'Collaborate on drafts and review documents.',logo:'claude',docs:'https://docs.anthropic.com/'},
- {name:'Gemini',category:'AI agent',description:'Reason with approved business context.',logo:'gemini',docs:'https://ai.google.dev/gemini-api/docs'},
+ {name:'OpenAI',category:'AI agent',description:'Connect your API key and ask privately.',docs:'https://platform.openai.com/docs/overview'},
+ {name:'Claude',category:'AI agent',description:'Connect your API key and ask privately.',logo:'claude',docs:'https://docs.anthropic.com/'},
+ {name:'Gemini',category:'AI agent',description:'Connect your API key and ask privately.',logo:'gemini',docs:'https://ai.google.dev/gemini-api/docs'},
 ];
 type Data={hooks:Webhook[]; bots:Bot[]; commands:SlashCommand[]; workflows:Workflow[]; members:SpaceMemberRow[]};
+const statusNames:Record<string,string>={setup_required:'Setup required',approval_required:'Admin approval',reconnect:'Reconnect',refresh_on_use:'Refresh on use',connected:'Connected',ready:'Ready to connect'};
 const empty:Data={hooks:[],bots:[],commands:[],workflows:[],members:[]};
 const isAdmin=(space:Space|null)=>space?.my_role==='owner'||space?.my_role==='admin';
 
@@ -49,8 +55,80 @@ export function ConnectedTools({space,channels,adminView=false,tab,onTab}:{space
  const [query,setQuery]=useState('');
  const [category,setCategory]=useState('All apps');
  const [selected,setSelected]=useState<Catalog|null>(null);
+ const [providers,setProviders]=useState<ProviderStatus[]>([]);
+ const [providerError,setProviderError]=useState('');
+ const [providerBusy,setProviderBusy]=useState(false);
+ const [providerItems,setProviderItems]=useState<{rows:ProviderItem[];checked:string}|null>(null);
+ const [providerReady,setProviderReady]=useState(false);
+ const [registration,setRegistration]=useState({storage:false,callback:''});
+ const [clientId,setClientId]=useState('');
+ const [clientSecret,setClientSecret]=useState('');
+ const [resource,setResource]=useState('');
+ const [publicRepo,setPublicRepo]=useState('');
+ const [agentModel,setAgentModel]=useState('');
+ const [agentInput,setAgentInput]=useState('');
+ const [agentConsent,setAgentConsent]=useState(false);
+ const [agentAnswer,setAgentAnswer]=useState('');
+ const result=useSearchParams().get('integrationResult');
  const allowed=isAdmin(space);
  const slug=space?.slug;
+ const loadProviders=useCallback(async()=>{
+   if(!slug||!space?.my_role||space.my_role==='guest')return;
+   const response=await apiData<ProviderResponse>(base(slug)+'/integrations');
+   setProviders(response.items);setRegistration({storage:response.storage_configured,callback:response.callback_url});setProviderReady(true);setProviderError('');
+ },[slug,space?.my_role]);
+ useEffect(()=>{let active=true;if(!slug||!space?.my_role||space.my_role==='guest')return;
+   apiData<ProviderResponse>(base(slug)+'/integrations').then(response=>{if(active){setProviders(response.items);setRegistration({storage:response.storage_configured,callback:response.callback_url});setProviderReady(true);setProviderError('')}}).catch(cause=>{if(active)setProviderError(requestError(cause))});
+   return()=>{active=false};
+ },[slug,space?.my_role]);
+ async function saveRegistration(){
+   const provider=selected?statusFor(selected):undefined;
+   if(!slug||!provider||!clientId.trim()||!clientSecret.trim()||providerBusy)return;
+   setProviderBusy(true);setProviderError('');
+   try{await apiData(base(slug)+'/integrations/'+provider.id+'/registration',{method:'PUT',body:JSON.stringify({client_id:clientId,client_secret:clientSecret})});setClientId('');setClientSecret('');await loadProviders()}
+   catch(cause){setProviderError(requestError(cause))}finally{setProviderBusy(false)}
+ }
+ async function publicGithub(){
+   if(!slug||!publicRepo.trim()||providerBusy)return;
+   setProviderBusy(true);setProviderError('');setProviderItems(null);
+   try{const data=await apiData<{items:ProviderItem[];checked_at:string}>(base(slug)+'/integrations/github/public-runs?repository='+encodeURIComponent(publicRepo.trim()));setProviderItems({rows:data.items,checked:data.checked_at})}
+   catch(cause){setProviderError(requestError(cause))}finally{setProviderBusy(false)}
+ }
+ async function askAgent(){
+   const provider=selected?statusFor(selected):undefined;
+   if(!slug||!provider||!agentModel.trim()||!agentInput.trim()||!agentConsent||providerBusy)return;
+   setProviderBusy(true);setProviderError('');setAgentAnswer('');setAgentConsent(false);
+   try{const result=await apiData<{answer:string}>(base(slug)+'/integrations/'+provider.id+'/prompt',{method:'POST',body:JSON.stringify({model:agentModel.trim(),prompt:agentInput.trim(),accept_cost:true})});setAgentAnswer(result.answer)}
+   catch(cause){setProviderError(requestError(cause))}finally{setProviderBusy(false)}
+ }
+ function statusFor(app:Catalog){return providers.find(provider=>provider.name===app.name)}
+ async function operate(kind:'approve'|'disable'|'connect'|'read'|'disconnect'){
+   if(!slug||!selected||providerBusy)return;
+   const provider=statusFor(selected);if(!provider)return;
+   setProviderBusy(true);setProviderError('');
+   try {
+      if(kind==='approve'||kind==='disable'){
+        await apiData(base(slug)+'/integrations/'+provider.id+'/approval',{method:'PUT',body:JSON.stringify({enabled:kind==='approve'})});
+      }else if(kind==='connect'){
+        if(provider.mode==='api_key'){
+          if(!clientSecret.trim())throw new Error('Enter the provider API key first.');
+          await apiData(base(slug)+'/integrations/'+provider.id+'/key',{method:'PUT',body:JSON.stringify({api_key:clientSecret})});
+          setClientSecret('');await loadProviders();return;
+        }
+        const r=await apiData<{authorization_url:string}>('/api/auth/integrations/'+encodeURIComponent(slug)+'/'+provider.id+'/start',{method:'POST'});
+        const target=new URL(r.authorization_url);if(target.protocol!=='https:')throw new Error('Invalid authorization URL');
+        window.location.assign(target.toString());return;
+      }else if(kind==='disconnect'){
+        await apiData(base(slug)+'/integrations/'+provider.id+'/connection',{method:'DELETE'});
+        setProviderItems(null);
+      }else{
+        const data=await apiData<{items:ProviderItem[];checked_at:string}>(base(slug)+'/integrations/'+provider.id+'/items'+(provider.resource_label?'?resource='+encodeURIComponent(resource.trim()):''));
+        setProviderItems({rows:data.items,checked:data.checked_at});
+      }
+      await loadProviders();
+   }catch(cause){setProviderItems(null);await loadProviders().catch(()=>{});setProviderError(requestError(cause))}
+   finally{setProviderBusy(false)}
+ }
  const reload=useCallback(async()=>{
    if(!slug||!allowed)return;
    const [hooks,bots,commands,workflows,members]=await Promise.all([
@@ -70,7 +148,8 @@ export function ConnectedTools({space,channels,adminView=false,tab,onTab}:{space
  if(!space?.my_role) return <div className="connected-tools"><h2>Choose a workspace</h2><p className="ct-muted">Join a workspace to discover tools and workflows.</p><Link className="ct-button" href="/spaces">Browse spaces</Link></div>;
  const settings=`/s/${encodeURIComponent(space.slug)}/settings`;
  const filtered=catalog.filter(a=>(category==='All apps'||a.category===category)&&[a.name,a.description,a.category].join(' ').toLowerCase().includes(query.toLowerCase()));
- const cards=(items:Catalog[])=>items.map(app=><article className="ct-card" key={app.name}><div className="ct-card-head">{app.logo?<img src={`/integrations/${app.logo}.svg`} alt="" className="ct-brand"/>:<span className="ct-brand ct-brand-text">{app.name}</span>}<div><h3>{app.name}</h3><small>{app.category}</small></div></div><p>{app.description}</p><footer><span className="ct-state">Not configured</span><UiButton className="ct-button" onClick={()=>setSelected(app)}>Details</UiButton></footer></article>);
+ const selectedStatus=selected?statusFor(selected):undefined;
+ const cards=(items:Catalog[])=>items.map(app=><article className="ct-card" key={app.name}><div className="ct-card-head">{app.logo?<img src={`/integrations/${app.logo}.svg`} alt="" className="ct-brand"/>:<span className="ct-brand ct-brand-text">{app.name}</span>}<div><h3>{app.name}</h3><small>{app.category}</small></div></div><p>{app.description}</p><footer><span className="ct-state">{statusFor(app)?statusNames[statusFor(app)!.status]:providerReady?(app.name==='Zapier'||app.name==='n8n'?'Native webhook':'Custom integration'):'Checking setup'}</span><UiButton className="ct-button" onClick={()=>{setSelected(app);setProviderItems(null);setProviderError('');setClientId('');setClientSecret('');setResource('');setAgentModel('');setAgentInput('');setAgentConsent(false);setAgentAnswer('')}}>{statusFor(app)?.status==='connected'?'Open':'Details'}</UiButton></footer></article>);
  const loading= !ready&&!error;
  return <div className="connected-tools">
  <div className="ct-intro"><div><h2 className="ct-title">{adminView?'Workspace administration':'Apps, agents & workflows'}</h2><p className="ct-muted">{adminView?space.name+' · Workspace controls':'Bring your team’s tools and automations together.'}</p></div>{allowed&&<Link className="ct-button" href={adminView?'/spaces/new?type=workspace':settings}>{adminView?'+ Add workspace':'Workspace settings'}</Link>}</div>
@@ -78,15 +157,35 @@ export function ConnectedTools({space,channels,adminView=false,tab,onTab}:{space
   <div className="ct-stats"><div><small>Members</small><strong>{space.member_count}</strong></div><div><small>Channels</small><strong>{channels.length}</strong></div><div><small>Custom bots</small><strong>{ready?data.bots.length:'—'}</strong></div><div><small>Workflows</small><strong>{ready?data.workflows.length:'—'}</strong></div></div>
   <h2>Manage workspace</h2><div className="ct-grid ct-admin-grid">
    {([{name:'Workspace settings',description:'Workspace identity, access and invitations',icon:'settings',href:settings},{name:'Manage members',description:'Members and roles',icon:'users',href:`/s/${encodeURIComponent(space.slug)}/members`},{name:'Apps & automation',description:'Configure authorized bots, webhooks and workflows',icon:'automation',href:`/home?s=${encodeURIComponent(space.slug)}&view=tools&tooltab=native`},{name:'Security and access',description:'Workspace visibility and invitation controls',icon:'lock',href:settings}] satisfies {name:string;description:string;icon:IconName;href:string}[]).map(a=><Link key={a.name} className="ct-admin-card" href={a.href}><span className="ct-icon"><Icon name={a.icon}/></span><div><h3>{a.name}</h3><p>{a.description}</p></div><Icon name="chevronRight"/></Link>)}
-  </div><div className="ct-note">The counts above come from this workspace. Advanced analytics and external app approval policies are not configured.</div></>}</>:<>
+  </div><div className="ct-note">The counts above come from this workspace. Approve external apps from their directory details before members can connect.</div></>}</>:<>
  <nav className="ct-tabs" aria-label="Tools sections">{(['apps','agents','workflows','native'] as Tab[]).map((t,i)=><button key={t} className={tab===t?'active':''} aria-current={tab===t?'page':undefined} onClick={()=>onTab(t)}>{['Apps','Agents','Workflows','Custom integrations'][i]}</button>)}</nav>
- {tab==='apps'&&<><div className="ct-search"><Icon name="search"/><input aria-label="Search apps" placeholder="Search apps by name or use case" value={query} onChange={e=>setQuery(e.target.value)}/></div><div className="ct-filters">{['All apps','Meetings','Email','Files','Productivity','Automation'].map(cat=><button key={cat} className={category===cat?'active':''} onClick={()=>setCategory(cat)}>{cat}</button>)}</div><div className="ct-heading"><h2>Discover apps</h2><small>{filtered.length} apps</small></div><div className="ct-note">External connectors require provider authorization and configuration. No external account is connected by browsing this catalog.</div><div className="ct-grid">{cards(filtered)}</div></>}
+ {tab==='apps'&&<><div className="ct-search"><Icon name="search"/><input aria-label="Search apps" placeholder="Search apps by name or use case" value={query} onChange={e=>setQuery(e.target.value)}/></div><div className="ct-filters">{['All apps','Meetings','Email','Files','Productivity','Automation'].map(cat=><button key={cat} className={category===cat?'active':''} onClick={()=>setCategory(cat)}>{cat}</button>)}</div><div className="ct-heading"><h2>Discover apps</h2><small>{filtered.length} apps</small></div>{result&&<div role="status" className="ct-note">{result==='connected'?'Provider authorization saved. Open the app to verify it with a live read.':result==='cancelled'?'Authorization cancelled.':result==='not_approved'?'Workspace approval is required.':'Authorization was not completed. Try again.'}</div>}<div className="ct-note">Connections are personal and workspace approved. Data is fetched only when you request it; nothing is automatically shared.</div>{providerError&&!selected&&<div role="alert" className="ct-note">{providerError} <UiButton className="ct-button" onClick={()=>void loadProviders().catch(e=>setProviderError(requestError(e)))}>Retry</UiButton></div>}<div className="ct-grid">{cards(filtered)}</div></>}
  {tab==='agents'&&<><div className="ct-note"><strong>Hive agent capabilities</strong><p>Meeting recaps and task capture are available in their respective Huddle and Tasks views. External agents need separate configuration.</p></div><h2>External AI providers</h2><div className="ct-grid">{cards(agents)}</div>{allowed&&<UiButton className="ct-button" onClick={()=>onTab('native')}>Configure a custom bot</UiButton>}</>}
  {tab==='workflows'&&(!allowed?<div className="ct-note">Ask a workspace owner or admin to configure workflows.</div>:loading?<LoadingState label="Loading workflows"/>:ready?<WorkflowsSection slug={space.slug} spaceName={space.name} channels={channels.filter(c=>c.type==='text')} bots={data.bots} members={data.members} workflows={data.workflows} reload={reload} fail={setError}/>:null)}
  {tab==='native'&&(!allowed?<div className="ct-note">An owner or admin must configure custom integrations.</div>:loading?<LoadingState label="Loading integrations"/>:ready?<div className="space-y-5"><div className="ct-note">Native incoming webhooks, bots and slash commands use the existing permission-scoped Hive APIs. Tokens are displayed only on creation or rotation.</div><WebhooksSection slug={space.slug} channels={channels.filter(c=>c.type==='text')} hooks={data.hooks} reload={reload} fail={setError}/><BotsSection slug={space.slug} channels={channels.filter(c=>c.type==='text')} bots={data.bots} reload={reload} fail={setError}/><CommandsSection slug={space.slug} bots={data.bots} commands={data.commands} reload={reload} fail={setError}/></div>:null)}
  </>}
  {error&&<div role="alert" className="ct-note">{error} <UiButton className="ct-button" onClick={()=>void reload().catch(e=>setError(requestError(e)))}>Retry</UiButton></div>}
- <Sheet open={!!selected} onOpenChange={o=>{if(!o)setSelected(null)}} title={selected?.name??'Integration details'} description="External provider · Not configured">
- {selected&&<div className="space-y-4"><p>{selected.description}</p><p className="ct-note">This provider has no configured native connection. No authorization or account credentials are requested on this screen.</p><a className="ct-button" href={selected.docs} target="_blank" rel="noopener noreferrer">Provider documentation ↗</a>{allowed&&['n8n','Zapier'].includes(selected.name)&&<UiButton className="ct-button" onClick={()=>{setSelected(null);onTab('native')}}>Set up incoming webhook</UiButton>}</div>}
+ <Sheet open={!!selected} onOpenChange={o=>{if(!o&&!providerBusy){setSelected(null);setProviderItems(null);setClientId('');setClientSecret('');setResource('');setAgentModel('');setAgentInput('');setAgentConsent(false);setAgentAnswer('')}}} title={selected?.name??'Integration details'} description={selectedStatus?statusNames[selectedStatus.status]:'Custom integration'}>
+ {selected&&<div className="space-y-4"><p>{selected.description}</p>
+ {selectedStatus?<><p className="ct-note">{selectedStatus.configured?(selectedStatus.mode==='api_key'?'Create a limited API key in your provider account. HIVE stores it encrypted and verifies the connection via a read request. Model inference is not automatically run.':'This connection uses provider consent. Only your own authorized account is accessed.'):'The provider requires an OAuth application registration and secure server configuration before users can connect.'}</p>
+ {allowed&&!selectedStatus.configured&&registration.storage&&selectedStatus.mode==='oauth'&&<form className="space-y-3" onSubmit={e=>{e.preventDefault();void saveRegistration()}}>
+ <h3>Register OAuth app</h3><p className="ct-muted">Create an OAuth client in the provider's developer console. Add this redirect URL and enable the exact listed scopes. HIVE encrypts the credentials in this workspace.</p><label className="block text-sm">Redirect URL<input className="auth-input" value={registration.callback} readOnly onFocus={e=>e.target.select()}/></label><p className="ct-muted">Required scopes: {selectedStatus.scopes.join(' ')||'Public access only'}</p><label className="block text-sm">Client ID<input required className="auth-input" autoComplete="off" value={clientId} onChange={e=>setClientId(e.target.value)}/></label><label className="block text-sm">Client secret<input required className="auth-input" type="password" autoComplete="new-password" value={clientSecret} onChange={e=>setClientSecret(e.target.value)}/></label><UiButton type="submit" className="ct-button" disabled={providerBusy}>Save encrypted setup</UiButton></form>}
+ {allowed&&selectedStatus.configured&&<UiButton className="ct-button" disabled={providerBusy} onClick={()=>void operate(selectedStatus.approved?'disable':'approve')}>{selectedStatus.approved?'Disable for workspace':'Approve for workspace'}</UiButton>}
+ {selectedStatus.approved&&selectedStatus.configured&&<>{selectedStatus.mode==='api_key'&&<label className="block text-sm">Provider API key<input className="auth-input" type="password" autoComplete="new-password" value={clientSecret} onChange={e=>setClientSecret(e.target.value)}/></label>}{selectedStatus.resource_label&&<label className="block text-sm">{selectedStatus.resource_label}<input className="auth-input" value={resource} onChange={e=>setResource(e.target.value)}/></label>}<UiButton className="ct-button" disabled={providerBusy||selectedStatus.mode==='api_key'&&!clientSecret.trim()} onClick={()=>void operate('connect')}>{selectedStatus.has_connection?'Reconnect account':'Connect account'}</UiButton>{selectedStatus.has_connection&&selectedStatus.status!=='reconnect'&&<UiButton className="ct-button" disabled={providerBusy||!!selectedStatus.resource_label&&!resource.trim()} onClick={()=>void operate('read')}>{selectedStatus.action}</UiButton>}</>}
+ {selected.name==='GitHub'&&<div className="ct-note space-y-2"><strong>Public CI status · no account connection</strong><p>Fetch the latest public workflow runs on demand. This does not install or authorize a GitHub app.</p><input className="auth-input" placeholder="owner/repository" aria-label="Public repository" value={publicRepo} onChange={e=>setPublicRepo(e.target.value)}/><UiButton className="ct-button" disabled={providerBusy||!publicRepo.trim()} onClick={()=>void publicGithub()}>Check public CI runs</UiButton></div>}
+ {selectedStatus.approved&&selectedStatus.configured&&selectedStatus.has_connection&&selectedStatus.status==='connected'&&['openai','claude','gemini'].includes(selectedStatus.id)&&<div className="ct-note space-y-3">
+ <h3>Talk to this agent</h3><p>Only the text you enter is sent to your connected provider. No channel messages, files or workspace context are included automatically. Responses stay in this panel.</p>
+ <label className="block text-sm">Model ID<input className="auth-input" placeholder="Choose a model from List API models" value={agentModel} onChange={e=>setAgentModel(e.target.value)}/></label>
+ <label className="block text-sm">Your prompt<textarea className="auth-input" rows={4} maxLength={4000} value={agentInput} onChange={e=>setAgentInput(e.target.value)}/></label>
+ <label className="flex gap-2 items-start"><input type="checkbox" checked={agentConsent} onChange={e=>setAgentConsent(e.target.checked)}/>I understand this request uses my provider API quota and may incur charges.</label>
+ <UiButton className="ct-button" disabled={providerBusy||!agentModel.trim()||!agentInput.trim()||!agentConsent} onClick={()=>void askAgent()}>Ask agent</UiButton>
+ {agentAnswer&&<div role="status" className="whitespace-pre-wrap break-words">{agentAnswer}</div>}
+ </div>}
+ {selectedStatus.has_connection&&<UiButton className="ct-button" disabled={providerBusy} onClick={()=>void operate('disconnect')}>Disconnect my account from Hive</UiButton>}
+ {selectedStatus.last_checked_at&&<p className="ct-muted">Last successful provider read: {new Date(selectedStatus.last_checked_at).toLocaleString()}</p>}
+ {providerItems&&<div className="ct-note"><h3>Provider results</h3><small>Checked {new Date(providerItems.checked).toLocaleString()}. Not posted to a channel.</small>{providerItems.rows.length?<ul>{providerItems.rows.map((item,index)=><li key={index} className="py-2 border-b border-white/10"><strong>{item.title}</strong><p>{item.detail}</p></li>)}</ul>:<p>No results returned.</p>}</div>}
+ </>:<p className="ct-note">Use a custom webhook or bot to connect this provider. No direct provider authorization is implemented for this app yet.</p>}
+ {providerBusy&&<LoadingState label="Working with integration"/>}{providerError&&<p role="alert" className="ct-note">{providerError}</p>}
+ <div className="flex flex-wrap gap-2"><a className="ct-button" href={selected.docs} target="_blank" rel="noopener noreferrer">Provider documentation ↗</a>{allowed&&<UiButton className="ct-button" disabled={providerBusy} onClick={()=>{setSelected(null);onTab('native')}}>Configure webhook or bot</UiButton>}</div></div>}
  </Sheet></div>
 }

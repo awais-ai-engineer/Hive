@@ -1342,3 +1342,44 @@ class HuddleInvitation(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     connected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+class IntegrationConnection(Base):
+    __tablename__ = "integration_connections"
+    __table_args__ = (
+        ForeignKeyConstraint(["space_id", "user_id"], ["space_members.space_id", "space_members.user_id"],
+                             ondelete="CASCADE", name="fk_integration_connection_membership"),
+    )
+    space_id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(26), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(40), primary_key=True)
+    token_ciphertext: Mapped[str] = mapped_column(Text, nullable=False)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    granted_scopes: Mapped[list[str]] = mapped_column(JSONB, server_default="[]")
+    connected_at: Mapped[datetime] = created_at()
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    needs_reconnect: Mapped[bool] = mapped_column(Boolean, server_default="false")
+
+
+class IntegrationGrant(Base):
+    __tablename__ = "integration_grants"
+    space_id: Mapped[str] = mapped_column(ForeignKey("spaces.id", ondelete="CASCADE"), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(40), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+
+
+class McpConnectionKey(Base):
+    __tablename__ = "mcp_connection_keys"
+    bot_id: Mapped[str] = mapped_column(ForeignKey("app_bots.id", ondelete="CASCADE"), primary_key=True)
+    issued_by: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    token_hint: Mapped[str] = mapped_column(String(8))
+    send_messages: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    send_photos: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class IntegrationRegistration(Base):
+    __tablename__ = "integration_registrations"
+    space_id: Mapped[str] = mapped_column(ForeignKey("spaces.id", ondelete="CASCADE"), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(40), primary_key=True)
+    credentials_ciphertext: Mapped[str] = mapped_column(Text, nullable=False)
