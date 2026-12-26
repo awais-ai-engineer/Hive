@@ -451,7 +451,7 @@ function Home() {
   let main;
   if (view === 'tools' || view === 'admin') {
     const tooltab=search.get('tooltab');
-    main = <><ChatHeader {...headerProps} title={view==='admin'?'Admin':'Agents & tools'} /><ConnectedTools key={space?.id ?? 'none'} space={space} channels={channels} adminView={view==='admin'} tab={tooltab==='agents'||tooltab==='workflows'||tooltab==='native'?tooltab:'apps'} onTab={next=>go({view:'tools',tooltab:next})}/></>;
+    main = <><ChatHeader {...headerProps} title={view==='admin'?'Admin':'Agents & tools'} /><ConnectedTools key={space?.id ?? 'none'} space={space} channels={channels} adminView={view==='admin'} tab={tooltab==='agents'||tooltab==='workflows'||tooltab==='native'||tooltab==='mcp'?tooltab:'apps'} onTab={next=>go({view:'tools',tooltab:next})}/></>;
   } else if (view === 'todos' && user) {
     main = <>
       <ChatHeader {...headerProps} title="Tasks" />
