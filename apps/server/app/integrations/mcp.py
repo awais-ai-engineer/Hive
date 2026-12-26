@@ -4,22 +4,22 @@ A separate expiring, revocable key is minted by an active admin for a bot.
 Every call intersects that bot's current channels with the issuing admin's
 current access. No bot REST credentials or personal DMs. Writes require explicit additional grants.
 """
-import json
 import base64
 import binascii
 import io
+import json
 import secrets
-from uuid import UUID
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, Response, UploadFile
-from pydantic import BaseModel
-from starlette.datastructures import Headers
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.datastructures import Headers
 
 from app.access import has_view_once_file, message_live
 from app.apps import service, tokens
@@ -36,13 +36,13 @@ from app.db.models import (
     User,
 )
 from app.db.session import get_session, redis
-from app.messages.service import readable, writable, send
 from app.messages.schemas import SendIn
+from app.messages.service import readable, send, writable
 from app.realtime.socket import broadcast_message
-from app.storage.media import detect_kind
-from app.storage import get_storage
-from app.uploads.router import store_upload
 from app.spaces.service import member_for
+from app.storage import get_storage
+from app.storage.media import detect_kind
+from app.uploads.router import store_upload
 
 management = APIRouter(prefix="/spaces/{slug}/integrations/mcp", tags=["mcp"])
 remote = APIRouter(tags=["mcp"])
@@ -86,7 +86,8 @@ async def list_keys(slug: str, session: Session, user: CurrentUser):
 
 
 @management.post("/{bot_id}", status_code=201)
-async def mint_key(slug: str, bot_id: str, session: Session, user: CurrentUser, grant: McpGrant = Body(default=McpGrant())):
+async def mint_key(slug: str, bot_id: str, session: Session, user: CurrentUser, grant: Annotated[McpGrant | None, Body()] = None):
+    grant = grant or McpGrant()
     space = await service.admin_space(session, slug, user)
     await service.own_bot(session, space, bot_id)
     await service.rate_limit(f"rl:mcp-mint:{user.id}", 8)
@@ -180,7 +181,7 @@ async def write_tool(session, bot, issuer, grant, name, args):
     cid = args.get("channelId")
     raw_id=args.get("requestId")
     if not isinstance(raw_id,str):
-        raise ValueError("Invalid request ID")
+        raise TypeError("Invalid request ID")
     request_id = str(UUID(raw_id))
     body = args.get("caption","") if photo else args.get("text","")
     if not isinstance(cid,str) or len(cid)>26 or not isinstance(body,str) or len(body)>4000 or (not photo and not body.strip()):

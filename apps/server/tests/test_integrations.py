@@ -235,8 +235,8 @@ async def test_agent_explicit_consent_and_personal_connection(client,setup_chat,
 
 async def test_mcp_send_text_photo_and_retry_scopes(client,setup_chat):
     from uuid import uuid4
-    import base64
-    from app.db.models import Message, Attachment
+
+    from app.db.models import Attachment, Message
     _,_,_,ah,_,_,_,channel=setup_chat
     _,other_channel=await make_workspace(client,ah,"other-mcp")
     bot=await make_bot(client,ah,channels=[channel])
