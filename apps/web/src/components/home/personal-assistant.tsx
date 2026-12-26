@@ -24,6 +24,7 @@ export function PersonalAssistant({ slug, admin, channels }: { slug: string; adm
   const [channel, setChannel] = useState('');
   const [client, setClient] = useState('Codex');
   const [consent, setConsent] = useState(false);
+  const [revokeAll, setRevokeAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [secret, setSecret] = useState('');
@@ -40,8 +41,8 @@ export function PersonalAssistant({ slug, admin, channels }: { slug: string; adm
 
   async function run(action: 'policy' | 'issue' | 'remove' | 'check') {
     if (busy) return;
-    if (action === "policy" && state?.enabled && !window.confirm("Revoke every personal assistant link in this workspace? Members will need to create new links.")) return;
-    setBusy(true); setError(''); setSecret(''); setConsent(false);
+    if (action === "policy" && state?.enabled && !revokeAll) return;
+    setRevokeAll(false); setBusy(true); setError(''); setSecret(''); setConsent(false);
     try {
       if (action === 'policy') await apiData(path + '/policy', { method: 'PUT', body: JSON.stringify({enabled: !state?.enabled}) });
       if (action === 'issue') {
@@ -60,7 +61,8 @@ export function PersonalAssistant({ slug, admin, channels }: { slug: string; adm
     <p>Work in your signed-in assistant using MCP. Your assistant can read recent messages and tasks in one public channel. No AI API key is needed. Your assistant's usage limits still apply.</p>
     {error && <p role="alert">{error}</p>}
     {state && !state.enabled && <p>Workspace approval required. An admin can allow members to create read-only connections.</p>}
-    {admin && state && <Button className="ct-button" disabled={busy} onClick={() => void run('policy')}>
+    {admin && state?.enabled && <label className="flex gap-2"><Checkbox checked={revokeAll} onChange={e => setRevokeAll(e.target.checked)} />I understand disabling this will revoke every member’s link.</label>}
+    {admin && state && <Button className="ct-button" disabled={busy || (state.enabled && !revokeAll)} onClick={() => void run('policy')}>
       {state.enabled ? 'Disable and revoke all personal links' : 'Allow personal assistants in this workspace'}
     </Button>}
     {state?.enabled && <>
