@@ -207,3 +207,29 @@ async def test_concurrent_sends_exceed_bounded_pool_without_starvation(setup_cha
         await quiet(queue["message:new"])
         async with SessionLocal() as session:
             assert await session.scalar(select(func.count()).select_from(Message)) == 8
+
+
+async def test_channel_attachment_claim_cannot_be_double_used_or_discarded(client, setup_chat, live_server):
+    alice, _, _, ah, _, _, _, channel = setup_chat
+    upload_path = f"/api/channels/{channel}/uploads"
+    async def upload_file():
+        response = await client.post(upload_path, headers=ah, files={"file": ("proof.png", b"\x89PNG\r\n\x1a\ncontent", "image/png")})
+        assert response.status_code == 201, response.text
+        return response.json()["id"]
+    mid = await upload_file()
+    async with connected(live_server, alice) as (peer,_):
+        assert (await call(peer,"channel:join",{"channelId":channel}))["ok"]
+        sent=await call(peer,"message:send",{"channelId":channel,"body":"media","clientMsgId":str(uuid4()),"attachmentIds":[mid]})
+        assert sent["ok"], sent
+        assert (await client.delete(f"{upload_path}/{mid}",headers=ah)).status_code == 404
+        post_path=f"/api/channels/{channel}/posts"
+        assert (await client.post(post_path,headers=ah,json={"title":"re-use","mediaIds":[mid]})).status_code==422
+        pid=await upload_file()
+        assert (await client.post(post_path,headers=ah,json={"title":"post","mediaIds":[pid]})).status_code==201
+        second=await call(peer,"message:send",{"channelId":channel,"body":"media","clientMsgId":str(uuid4()),"attachmentIds":[pid]})
+        assert not second["ok"]
+        assert (await client.delete(f"{upload_path}/{pid}",headers=ah)).status_code == 404
+        draft=await upload_file()
+        assert (await client.delete(f"{upload_path}/{draft}",headers=ah)).status_code == 204
+        history=(await client.get(f"/api/channels/{channel}/messages",headers=ah)).json()["items"]
+        assert any(a["id"]==mid for item in history for a in item["attachments"])

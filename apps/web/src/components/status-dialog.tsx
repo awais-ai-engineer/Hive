@@ -1,6 +1,6 @@
 'use client';
 
-import { Button as UiButton, Input as UiInput, Select as UiSelect, DateTimePicker as UiDateTimePicker, Checkbox as UiCheckbox, DatePicker as UiDatePicker } from '@hive/ui';
+import { Button as UiButton, Input as UiInput, Select as UiSelect, DateTimePicker as UiDateTimePicker, Switch as UiSwitch, DatePicker as UiDatePicker } from '@hive/ui';
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { apiFetch, responseData, type User } from '../lib/api';
@@ -75,7 +75,7 @@ export function StatusDialog({ user, onSaved, onClose }: { user: User; onSaved: 
     <form role="dialog" aria-modal="true" aria-label="Set a status" onSubmit={submit} className="card relative my-auto w-full max-w-md space-y-4 p-6">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-bold">Set a status</h2>
-        <UiButton tooltip="Close dialog" type="button" onClick={onClose} aria-label="Close dialog" className="rounded p-1 text-white/60 hover:bg-white/10"><Icon name="x" size={18} /></UiButton>
+        <UiButton tooltip="Close dialog" type="button" onClick={onClose} aria-label="Close dialog" className="ui-modal-close"><Icon name="x" size={21} /></UiButton>
       </div>
       <div className="flex gap-2">
         <UiInput aria-label="Status emoji" className="auth-input !mt-0 !w-14 text-center text-xl" maxLength={16} value={emoji} placeholder="💬" onChange={event => setEmoji(event.target.value)} />
@@ -102,7 +102,7 @@ export function StatusDialog({ user, onSaved, onClose }: { user: User; onSaved: 
       </label>}
       <div className="rounded-xl bg-brand-soft p-3">
         <label className="flex cursor-pointer items-start gap-3">
-          <UiCheckbox role="switch" className="mt-1" checked={away} onChange={event => setAway(event.target.checked)} />
+          <UiSwitch aria-label="Out of office" className="mt-1" checked={away} onCheckedChange={setAway} />
           <span><span className="text-sm font-semibold">🌴 Out of office</span>
             <span className="block text-sm text-white/60">Shows a note in your direct messages so people know when you are back.</span></span>
         </label>

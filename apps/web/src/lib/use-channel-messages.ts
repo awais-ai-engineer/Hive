@@ -111,7 +111,7 @@ export function useMessageList(channelId: string, parentId: string | null = null
     const mine = (message: { channel_id: string; parent_id: string | null }) =>
       message.channel_id === channelId && message.parent_id === parentId;
     const onMessage = (message: Message) => {
-      if (!active) return;
+      if (!active || message.channel_id !== channelId || (!mine(message) && !(parentId && message.id === parentId))) return;
       if (!cacheValidated) {
         pendingMessageEvents.set(message.id, message);
         return;
@@ -228,8 +228,10 @@ export function useMessageList(channelId: string, parentId: string | null = null
       merge(page.items.filter(item => !hiddenIds.has(item.id))); setHasOlder(page.has_more); setReady(true); initialized = true;
       const pending = [...pendingMessageEvents.values()].filter(item => !hiddenIds.has(item.id));
       pendingMessageEvents.clear();
-      merge(pending);
-      if (cacheKey) writeMessageCache(cacheKey, { messages: messagesRef.current, parent: parentId && !hiddenIds.has(parentId) ? (page as ThreadPage).parent : null, hasOlder: page.has_more });
+      const updatedParent = parentId ? pending.find(item => item.id === parentId) : undefined;
+      if (updatedParent) setParent(updatedParent);
+      merge(pending.filter(mine));
+      if (cacheKey) writeMessageCache(cacheKey, { messages: messagesRef.current, parent: parentId && !hiddenIds.has(parentId) ? updatedParent ?? (page as ThreadPage).parent : null, hasOlder: page.has_more });
       void catchUp();
       } catch (cause) {
         if (active) {

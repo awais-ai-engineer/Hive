@@ -1,6 +1,6 @@
 'use client';
 
-import { confirmAction as UiConfirm, Select as UiSelect, Checkbox as UiCheckbox, Button as UiButton, Input as UiInput, TimePicker as UiTimePicker, Textarea as UiTextarea } from '@hive/ui';
+import { confirmAction as UiConfirm, Select as UiSelect, Switch as UiSwitch, Button as UiButton, Input as UiInput, TimePicker as UiTimePicker, Textarea as UiTextarea } from '@hive/ui';
 
 import { useMemo, useState } from 'react';
 import { describeWorkflow, personTriggers, weekdays, workflowSchema, workflowTemplates, type Action, type Trigger } from '@hive/shared';
@@ -76,11 +76,11 @@ export function WorkflowsSection({ slug, spaceName, channels, bots, members, wor
     <label className="block text-sm">{label}<UiSelect aria-label="Choose option" className="auth-input" value={value ?? ''} onChange={event => onChange(event.target.value)}>
       <option value="">Choose…</option>{list.map(channel => <option key={channel.id} value={channel.id}>#{channel.name}</option>)}</UiSelect></label>;
 
-  return <Section id="workflows" title="Your automations" intro="Choose a trigger, define an action, and manage the workflows that run in your workspace.">
+  return <Section id="workflows" title="Your automations" intro="Create and manage your workflows.">
     {!workflows.length && editing === null && <Empty>No workflows yet. Start from a ready-made one below.</Empty>}
     <ul className="space-y-2">{workflows.map(workflow => <li key={workflow.id} className="space-y-2 rounded-xl border border-white/10 p-3">
       <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2"><UiCheckbox role="switch" checked={workflow.enabled} aria-label={`Turn ${workflow.name} ${workflow.enabled ? 'off' : 'on'}`} onChange={event => void patch(workflow, { enabled: event.target.checked })} />
+        <label className="flex items-center gap-2"><UiSwitch checked={workflow.enabled} aria-label={`Turn ${workflow.name} ${workflow.enabled ? 'off' : 'on'}`} onCheckedChange={enabled => void patch(workflow, { enabled })} />
           <span className="font-medium">{workflow.name}</span></label>
         <span className={`text-xs ${workflow.enabled ? 'text-emerald-500' : 'text-white/50'}`}>{workflow.enabled ? 'On' : 'Off'}</span>
         <span className="ml-auto flex gap-3 text-sm">
@@ -110,10 +110,10 @@ export function WorkflowsSection({ slug, spaceName, channels, bots, members, wor
         {(trigger.type === 'message_keyword' || trigger.type === 'reaction_added') && channelSelect(trigger.channelId, id => setTrigger({ ...trigger, channelId: id }), channels, 'In channel')}
         {trigger.type === 'message_keyword' && <label className="block text-sm">Word or phrase<UiInput className="auth-input" maxLength={100} value={trigger.keyword} onChange={event => setTrigger({ ...trigger, keyword: event.target.value })} placeholder="deploy" /></label>}
         {trigger.type === 'reaction_added' && <label className="block text-sm">Emoji<UiInput className="auth-input w-28" maxLength={16} value={trigger.emoji} onChange={event => setTrigger({ ...trigger, emoji: event.target.value })} /></label>}
-        {trigger.type === 'schedule' && <div className="flex flex-wrap items-end gap-3">
+        {trigger.type === 'schedule' && <div className="ct-schedule-fields">
           <label className="text-sm">Repeats<UiSelect aria-label="Repeats" className="auth-input" value={trigger.frequency} onChange={event => setTrigger({ ...trigger, frequency: event.target.value as 'daily' | 'weekly', weekday: event.target.value === 'weekly' ? trigger.weekday ?? 0 : undefined })}><option value="daily">every day</option><option value="weekly">every week</option></UiSelect></label>
           {trigger.frequency === 'weekly' && <label className="text-sm">On<UiSelect aria-label="On" className="auth-input" value={trigger.weekday ?? 0} onChange={event => setTrigger({ ...trigger, weekday: Number(event.target.value) })}>{weekdays.map((day, index) => <option key={day} value={index}>{day}</option>)}</UiSelect></label>}
-          <label className="text-sm">At<UiTimePicker label="At" className="auth-input" value={trigger.time} onChange={event => setTrigger({ ...trigger, time: event.target.value })} /></label>
+          <label className="ct-schedule-time text-sm">At<UiTimePicker label="At" className="ct-time-control" value={trigger.time} onChange={event => setTrigger({ ...trigger, time: event.target.value })} /></label>
           <label className="min-w-40 flex-1 text-sm">Time zone<UiInput className="auth-input" value={trigger.timezone} onChange={event => setTrigger({ ...trigger, timezone: event.target.value })} /></label></div>}
       </fieldset>
       <fieldset className="ct-builder-stage space-y-2"><legend className="font-semibold"><span className="ct-template-icon"><Icon name="automation"/></span> Then do this</legend>

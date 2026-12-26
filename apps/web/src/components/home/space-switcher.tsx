@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertDialog, Button as UiButton, DropdownMenu, Sheet } from '@hive/ui';
+import { AlertDialog, Switch as UiSwitch, Button as UiButton, DropdownMenu, Sheet } from '@hive/ui';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { apiData, requestError, SPACES_CHANGED, type Space } from '../../lib/spaces';
@@ -82,7 +82,7 @@ export function SpaceSwitcher({ current, onOpenSwitcher, spaces = [], onSwitch, 
       onConfirm={() => current?.my_role === 'owner' ? router.push(`/s/${current.slug}/settings`) : leave()}>{error && <p role="alert" className="ui-error">{error}</p>}</AlertDialog>
     <Sheet open={notifications} onOpenChange={setNotifications} title="Notification preferences" center description={`Choose activity notifications for ${current?.name ?? 'this space'}. Mentions remain visible when muted.`}>
       {error && <p role="alert" className="mb-3 text-sm text-rose-500">{error}</p>}
-      <UiButton type="button" role="switch" aria-checked={current?.muted ?? false} disabled={busy} onClick={() => void mute()} className="btn-ghost min-h-11 w-full justify-between"><span>Mute space activity</span><span>{current?.muted ? 'On' : 'Off'}</span></UiButton>
+      <label className="flex w-full items-center justify-between gap-4 rounded-xl p-3"><span>Mute space activity</span><UiSwitch aria-label="Mute space activity" checked={current?.muted ?? false} disabled={busy} onCheckedChange={() => void mute()} /></label>
       <UiButton className="btn-ghost mt-3 min-h-11 w-full justify-center" onClick={() => router.push('/settings?section=notifications')}>All notification settings</UiButton>
     </Sheet>
   </>;

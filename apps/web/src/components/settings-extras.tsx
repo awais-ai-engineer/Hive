@@ -1,6 +1,6 @@
 'use client';
 
-import { Button as UiButton, TimePicker as UiTimePicker, confirmAction as UiConfirm, LoadingState, EmptyState } from '@hive/ui';
+import { Button as UiButton, Switch as UiSwitch, TimePicker as UiTimePicker, confirmAction as UiConfirm, LoadingState, EmptyState } from '@hive/ui';
 
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../lib/api';
@@ -13,9 +13,7 @@ const toTime = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart
 const toMinutes = (value: string) => { const [h, m] = value.split(':').map(Number); return h * 60 + m; };
 
 function Switch({ on, label, onClick, disabled }: { on: boolean; label: string; onClick: () => void; disabled?: boolean }) {
-  return <UiButton tooltip={label} type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={onClick}
-    className={`relative mt-1 h-6 w-11 shrink-0 rounded-full transition disabled:opacity-40 ${on ? 'bg-brand' : 'bg-white/20'}`}>
-    <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-[var(--rail-fg)] shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`} /></UiButton>;
+  return <UiSwitch aria-label={label} checked={on} disabled={disabled} onCheckedChange={onClick} className="mt-1 shrink-0" />;
 }
 
 /** Browser notifications for this device, with optional quiet hours. */

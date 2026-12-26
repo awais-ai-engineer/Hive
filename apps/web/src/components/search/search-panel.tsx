@@ -182,14 +182,14 @@ export function SearchPanel({ variant, initialQuery = '', onDone }: { variant: '
 
   const body = <>
     <div className="flex items-center gap-2">
-      <div className="relative flex-1">
-        <Icon name="search" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/45" />
+      <div className="relative flex-1 search-morph-field" data-search-morph-field>
+        <Icon name="search" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/45 search-morph-icon" data-search-morph-icon />
         <UiInput ref={input} value={query} onChange={event => setQuery(event.target.value)} onKeyDown={onKey} maxLength={200}
           role="combobox" aria-expanded={rows.length > 0} aria-controls="search-results" aria-label="Search Hive"
           placeholder="Search messages, posts, people, channels and files" className={`${field} !pl-9`} />
       </div>
       <UiButton type="button" className={`btn-ghost ${filtered ? '!text-brand' : ''}`} aria-expanded={showFilters} aria-controls="search-filters" onClick={() => setShowFilters(value => !value)}>Filters</UiButton>
-      {variant === 'palette' && <UiButton type="button" className="btn-ghost !px-2" aria-label="Close search" tooltip="Close" onClick={finish}><Icon name="x" size={16} /></UiButton>}
+      {variant === 'palette' && <UiButton type="button" className="ui-modal-close" aria-label="Close search" tooltip="Close" onClick={finish}><Icon name="x" size={16} /></UiButton>}
     </div>
     <SegmentedShifter className="mt-3" label="Result type" current={type} onTab={setType}
       items={TYPE_TABS.map(([value,label])=>({value,label}))} />

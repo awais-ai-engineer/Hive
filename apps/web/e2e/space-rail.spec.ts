@@ -94,6 +94,7 @@ test('workspace actions live beside a single sidebar title', async ({ page }) =>
 });
 
 test('keyboard sorting persists within a group; rail and strip pass axe', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const api = await mockApi(page);
   await page.goto('/home');
   await page.getByRole('button', { name: 'Show space switcher' }).click();
@@ -101,6 +102,8 @@ test('keyboard sorting persists within a group; rail and strip pass axe', async 
   await strip.getByRole('button', { name: 'Studio Team' }).focus();
   await page.keyboard.press('Space');
   await expect(strip.getByRole('button', { name: 'Studio Team' })).toHaveAttribute('aria-pressed', 'true');
+  // Wait for dnd-kit to measure the newly opened strip, then move the picked tile.
+  await expect(strip.getByRole('status').first()).toContainText('droppable area studio');
   await page.keyboard.press('ArrowDown');
   await expect(strip.getByRole('status').first()).toContainText('design');
   await page.keyboard.press('Space');
@@ -144,15 +147,15 @@ test('390px mobile sheet switches spaces and the five-tab bar includes More', as
 test('zero spaces still has useful empty-state actions', async ({ page }) => {
   await mockApi(page, []);
   await page.goto('/home');
-  await expect(page.getByRole('button', { name: 'No space yet' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Create a space', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Browse communities', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Continue', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Continue', exact: true }).click();
+  await expect(page.getByRole('link', { name: /Create a workspace/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Explore communities/ })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Open spaces' }).click();
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Add a space', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Create a workspace/ })).toBeVisible();
 });
 
-async function connectedWorkspace(page: Page, withRecap = false) {
+async function connectedWorkspace(page: Page, withRecap = false, empty = false) {
   const events: string[] = [];
   await mockApi(page, undefined, true);
   // Simulate the connected workspace for screenshots without a live server.
@@ -190,11 +193,12 @@ async function connectedWorkspace(page: Page, withRecap = false) {
     sharedNotes: { state: 'ready', partial: true, engine: 'groq', model: 'openai/gpt-oss-20b', points: ['The team reviewed launch readiness.'],
       decisions: ['Launch on Tuesday'], actions: ['Maya will send the checklist.'] },
   } };
-  await page.route('**/api/channels/studio-channel/messages',r=>r.fulfill({json:{items:withRecap ? [messages[0], recap] : messages,has_more:false}}));
+  await page.route('**/api/channels/studio-channel/messages',r=>r.fulfill({json:{items:empty ? [] : withRecap ? [messages[0], recap] : messages,has_more:false}}));
   await page.route('**/api/channels/studio-channel/draft**',r=>r.fulfill({json:null}));
   await page.route('**/api/channels/studio-channel/messages/visibility**',r=>r.fulfill({json:{hiddenIds:[]}}));
   await page.goto('/home?s=studio&c=studio-channel');
-  await expect(page.getByText(messages[0].body)).toBeVisible();
+  if (empty) await expect(page.getByRole('heading', {name: /Make #launch yours/})).toBeVisible();
+  else await expect(page.getByText(messages[0].body)).toBeVisible();
   await expect(page.getByText('Reconnecting…')).toBeHidden();
   return events;
 }
@@ -318,7 +322,7 @@ test('toolbar spans the shell and search remains available on mobile without dup
 });
 
 test('workspace welcome and Files preserve media access without a separate Photos tab', async ({ page }) => {
-  await connectedWorkspace(page);
+  await connectedWorkspace(page, false, true);
   const requests: (string | null)[] = [];
   await page.route('**/api/channels/studio-channel/files?*', route => {
     requests.push(new URL(route.request().url()).searchParams.get('kind'));
@@ -329,11 +333,10 @@ test('workspace welcome and Files preserve media access without a separate Photo
   await expect(page.getByRole('button', { name: 'launch', exact: true })).toBeHidden();
   await filter.press('Escape');
   await filter.blur();
-  const welcome = page.getByRole('heading', { name: /Welcome to #launch/ });
+  const welcome = page.getByRole('heading', { name: /Make #launch yours/ });
   await expect(welcome).toBeVisible();
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Send a GIF' }).click();
-  expect(await (await chooser).element().getAttribute('accept')).toBe('image/gif');
+  await expect(page.getByRole('link',{name:/Make a team guide/})).toHaveAttribute('href',/tab=docs/);
+  await expect(page.getByRole('button',{name:/Set the tone/})).toBeVisible();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 940 });
     await welcome.scrollIntoViewIfNeeded();

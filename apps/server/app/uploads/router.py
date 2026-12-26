@@ -152,6 +152,7 @@ async def discard_space_upload(slug: str, attachment_id: str, session: Session, 
             Attachment.space_id == space.id,
             Attachment.uploader_id == user.id,
             Attachment.post_id.is_(None),
+            Attachment.message_id.is_(None),
         ).with_for_update()
     )
     if attachment is None:
@@ -172,6 +173,7 @@ async def discard_channel_upload(channel_id: str, attachment_id: str, session: S
             Attachment.channel_id == channel_id,
             Attachment.uploader_id == user.id,
             Attachment.post_id.is_(None),
+            Attachment.message_id.is_(None),
         ).with_for_update()
     )
     if attachment is None:

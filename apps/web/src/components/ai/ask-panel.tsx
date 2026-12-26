@@ -49,7 +49,7 @@ export function AskHive({ spaceId, inline = false }: { spaceId?: string; inline?
     {open && <div className="fixed inset-0 z-50 flex items-start justify-center bg-[rgb(0_0_0/0.5)] p-4 pt-[10vh]" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
       <section role="dialog" aria-modal="true" aria-label="Ask Hive" className="on-surface card w-full max-w-xl p-5 text-white">
         <div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 text-lg font-bold"><Icon name="sparkles" className="text-brand" />Ask Hive</h2>
-          <UiButton type="button" onClick={() => setOpen(false)} tooltip="Close" aria-label="Close" className="text-white/60 hover:text-white"><Icon name="x" /></UiButton></div>
+          <UiButton type="button" onClick={() => setOpen(false)} tooltip="Close" aria-label="Close" className="ui-modal-close"><Icon name="x" /></UiButton></div>
         <form onSubmit={event => { event.preventDefault(); void ask(); }} className="flex gap-2">
           <UiInput ref={input} value={question} onChange={event => setQuestion(event.target.value)} maxLength={500} aria-label="Your question"
             placeholder="Ask about something you or your team discussed" className="auth-input min-w-0 flex-1" />

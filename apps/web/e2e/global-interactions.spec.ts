@@ -1,0 +1,62 @@
+import { expect, test } from '@playwright/test';
+import { mockApi } from './fixtures';
+
+for (const count of [1, 12, 107]) test(`anchored badge and search controls for unread ${count}`, async ({ page }) => {
+  await mockApi(page, undefined, true);
+  await page.route('**/api/search?*', route => route.fulfill({json:{q:'design',type:'all',groups:{messages:[],posts:[],comments:[],people:[],channels:[],files:[]}}}));
+  await page.route('**/api/users/search?*', route=>route.fulfill({json:[]}));
+  await page.route('**/api/notifications/unread-count', route => route.fulfill({json:{count}}));
+  await page.goto('/home?s=studio&c=studio-channel');
+  const toolbar = page.locator('.workspace-toolbar-search');
+  await expect(toolbar).toBeVisible();
+  const activity = page.getByRole('link', {name:`Activity, ${count} unread`}).first();
+  await expect(activity).toBeVisible();
+  const anchor = activity.locator('.hive-count-anchor'), badge = anchor.locator('.hive-icon-count');
+  await expect(badge.locator('.hive-count-number')).toHaveAttribute('data-count',count > 99 ? '99+' : String(count));
+  expect(await badge.locator('.hive-count-number').evaluate(el=>getComputedStyle(el,'::before').content)).toBe(JSON.stringify(count>99?'99+':String(count)));
+  const a = await anchor.boundingBox(), b = await badge.boundingBox();
+  expect(a && b && b.y < a.y + a.height/2 && b.x < a.x + a.width + 12 && b.x + b.width > a.x + a.width/2).toBeTruthy();
+  await toolbar.click();
+  const input = page.getByRole('combobox',{name:'Search Hive'});
+  await expect(input).toBeFocused();
+  await expect(page.getByRole('dialog',{name:'Search'})).toBeVisible();
+  await input.fill('design');
+  await page.waitForTimeout(350);
+  if (count===12) await page.screenshot({path:test.info().outputPath('search-desktop.png')});
+  await input.press('Escape');
+  await expect(page.getByRole('dialog',{name:'Search'})).toHaveCount(0);
+  await expect(toolbar).toBeFocused();
+  const field=page.getByRole('searchbox',{name:'Find a conversation'});
+  await field.fill('generic');
+  await expect(field).toBeFocused();
+  await field.press('Escape');
+  await expect(field).toHaveValue('');
+});
+test('mobile search keyboard and reduced motion',async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await mockApi(page,undefined,true);
+  await page.goto('/home?s=studio');
+  await expect(page.locator('.workspace-toolbar-search')).toBeVisible();
+  await page.keyboard.press('Control+k');
+  const input = page.getByRole('combobox',{name:'Search Hive'});
+  await expect(input).toBeFocused();
+  expect(await input.evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
+  await page.screenshot({path:test.info().outputPath('search-mobile.png')});
+  await input.press('Escape');
+  await expect(page.getByRole('dialog',{name:'Search'})).toHaveCount(0);
+});
+
+test('shared switch responds to space and respects reduced motion',async({page})=>{
+ await mockApi(page);
+ await page.goto('/home?s=studio&c=studio-channel');
+ await page.getByRole('navigation',{name:'Main'}).getByRole('button',{name:'More'}).click();
+ await page.getByRole('menuitem',{name:'Customize navigation'}).click();
+ const toggle=page.getByRole('switch',{name:'Show DMs'});
+ await expect(toggle).toBeVisible();
+ const before=await toggle.getAttribute('aria-checked');
+ await toggle.focus(); await page.keyboard.press('Space');
+ await expect(toggle).toHaveAttribute('aria-checked',before==='true'?'false':'true');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ expect(await toggle.locator('.ui-switch-thumb').evaluate(el=>getComputedStyle(el).transitionDuration)).toBe('0s');
+});

@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     # Never reuse login credentials implicitly.
     integration_token_key: str = ""
     integration_oauth_clients: str = "{}"
+    # Explicit operator allowlist: only release providers after their public consent review.
+    integration_public_providers: list[str] = Field(default_factory=list)
+    # Legacy enterprise/pilot workspace credentials are preserved; new BYO registrations are disabled.
+    integration_workspace_registrations_enabled: bool = False
     jwt_secret: str = "dev-change-me"
     access_token_minutes: int = 15
     refresh_token_days: int = 30

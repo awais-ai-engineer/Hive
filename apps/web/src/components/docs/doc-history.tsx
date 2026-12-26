@@ -44,7 +44,7 @@ export function DocHistory({ docId, canWrite, currentVersion, onRestored, onClos
       <div className="flex max-h-[40%] w-full shrink-0 flex-col border-b border-white/10 sm:max-h-none sm:w-64 sm:border-b-0 sm:border-r">
         <div className="flex items-center justify-between p-4 pb-2">
           <h2 className="font-bold">Version history</h2>
-          <UiButton tooltip="Close history" type="button" onClick={onClose} aria-label="Close history" className="rounded p-1 text-white/60 hover:bg-white/10"><Icon name="x" size={18} /></UiButton>
+          <UiButton tooltip="Close history" type="button" onClick={onClose} aria-label="Close history" className="ui-modal-close"><Icon name="x" size={21} /></UiButton>
         </div>
         <p className="px-4 pb-2 text-xs text-white/55">The last 20 saves. Pick one to look at it before you restore it.</p>
         <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 pb-3">

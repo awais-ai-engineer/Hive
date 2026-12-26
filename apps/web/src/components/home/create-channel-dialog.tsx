@@ -1,6 +1,6 @@
 'use client';
 
-import { Button as UiButton, Input as UiInput, Checkbox as UiCheckbox } from '@hive/ui';
+import { Button as UiButton, Input as UiInput, Switch as UiSwitch } from '@hive/ui';
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { channelCreateSchema } from '@hive/shared';
@@ -41,7 +41,7 @@ export function CreateChannelDialog({ space, onCreated, onClose }: {
     <form role="dialog" aria-modal="true" aria-label="Create channel" onSubmit={submit} className="card relative w-full max-w-md space-y-4 p-6">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-bold">Create a channel</h2>
-        <UiButton tooltip="Close dialog" type="button" onClick={onClose} aria-label="Close dialog" className="rounded p-1 text-white/60 hover:bg-white/10"><Icon name="x" size={18} /></UiButton>
+        <UiButton tooltip="Close dialog" type="button" onClick={onClose} aria-label="Close dialog" className="ui-modal-close"><Icon name="x" size={21} /></UiButton>
       </div>
       <label className="block text-sm font-medium">Name
         <UiInput className="auth-input" autoFocus required maxLength={80} value={name} placeholder="project-updates"
@@ -51,7 +51,7 @@ export function CreateChannelDialog({ space, onCreated, onClose }: {
         <UiInput className="auth-input" maxLength={250} value={topic} onChange={event => setTopic(event.target.value)} />
         <span className="font-normal text-white/55">Optional. What is this channel about?</span></label>
       <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-brand-soft p-3">
-        <UiCheckbox role="switch" className="mt-1" checked={isPrivate} onChange={event => setIsPrivate(event.target.checked)} />
+        <UiSwitch aria-label="Private channel" className="mt-1" checked={isPrivate} onCheckedChange={setIsPrivate} />
         <span><span className="flex items-center gap-1.5 text-sm font-semibold"><Icon name="lock" size={14} />Make private</span>
           <span className="text-sm text-white/60">Only people you add can see this channel.</span></span>
       </label>

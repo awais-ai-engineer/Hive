@@ -1376,6 +1376,18 @@ class McpConnectionKey(Base):
     send_messages: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     send_photos: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # NULL identifies keys issued before granular grants; never grant new scopes to them.
+    permissions: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+
+
+class McpTaskRequest(Base):
+    __tablename__ = "mcp_task_requests"
+    bot_id: Mapped[str] = mapped_column(ForeignKey("app_bots.id", ondelete="CASCADE"), primary_key=True)
+    request_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    task_id: Mapped[str] = mapped_column(String(26))
+    status: Mapped[str] = mapped_column(String(8))
+    created_at: Mapped[datetime] = created_at()
 
 
 class IntegrationRegistration(Base):

@@ -24,13 +24,13 @@ export function WebhooksSection({ slug, channels, hooks, reload, fail }: {
   }
   async function act(promise: Promise<unknown>) { fail(''); try { await promise; await reload(); } catch (cause) { fail(requestError(cause)); } }
 
-  return <Section id="webhooks" title="Incoming webhooks" intro="A webhook is a secret web address. Anything that can send it a message (a build server, a form, a monitoring tool) can post into one channel. Treat the address like a password.">
+  return <Section id="webhooks" title="Incoming webhooks" intro="Receive updates in a channel. Keep the generated webhook URL private.">
     {secret?.token && <>
       <SecretBox label={`Webhook address for "${secret.name}"`} value={`${API_URL}${secret.path}`} note="Copy it now. For safety Hive only shows it once; if you lose it, create a new address with Regenerate." onClose={() => setSecret(null)} />
       <Code label="Try it from a terminal">{curlExample(`${API_URL}${secret.path}`)}</Code>
     </>}
-    <details className="ct-developer-example"><summary>Developer example · cURL</summary><Code label="Send a message">{curlExample(`${API_URL}/api/hooks/YOUR_WEBHOOK_TOKEN`)}</Code></details>
-    {!hooks.length ? <Empty>No webhooks yet. Create one below, then paste its address into the tool you want to hear from.</Empty> :
+    <details className="ct-developer-example"><summary>Advanced setup</summary><Code label="Send a message">{curlExample(`${API_URL}/api/hooks/YOUR_WEBHOOK_TOKEN`)}</Code></details>
+    {!hooks.length ? <Empty>No webhooks yet. Create one to receive updates.</Empty> :
       <ul className="space-y-2">{hooks.map(hook => <li key={hook.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 p-3">
         <span className="text-xl" aria-hidden>{hook.emoji}</span>
         <div className="min-w-0 flex-1"><p className="truncate font-medium">{hook.name}</p>

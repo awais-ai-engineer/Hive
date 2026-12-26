@@ -11,7 +11,7 @@ export const Sheet = forwardRef<ComponentRef<typeof Dialog.Content>, {
     {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
     <Dialog.Portal><Dialog.Overlay className="hive-sheet-overlay" />
       <Dialog.Content ref={ref} className={`hive-sheet ${center ? 'hive-sheet-center' : ''} ${className}`}>
-        <div className="flex items-center justify-between gap-3"><Dialog.Title className="text-lg font-semibold">{title}</Dialog.Title><Dialog.Close className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-[var(--surface-2)]" aria-label={`Close ${title}`}>×</Dialog.Close></div>
+        <div className="hive-sheet-heading flex items-center justify-between gap-3"><Dialog.Title className="text-lg font-semibold">{title}</Dialog.Title><Dialog.Close className="ui-modal-close" aria-label={`Close ${title}`}><svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></Dialog.Close></div>
         <Dialog.Description className="mb-4 text-sm text-muted">{description}</Dialog.Description>
         {children}
       </Dialog.Content>

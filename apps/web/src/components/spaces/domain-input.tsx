@@ -17,7 +17,7 @@ export function DomainInput({ defaultValue = '' }: { defaultValue?: string }) {
     hint = <>{domain} is a public email provider. Use your company domain instead.</>;
     tone = 'text-rose-400';
   } else if (domain && VALID.test(domain)) {
-    hint = <>✓ Company domain <strong>@{domain}</strong> saved for your workspace. Joining still requires an invitation.</>;
+    hint = <>✓ Company domain <strong>@{domain}</strong> is valid. Joining still requires an invitation.</>;
     tone = 'text-emerald-500';
   } else if (domain) {
     hint = <>Enter just the domain, like <strong>yourcompany.com</strong>. You can also paste an email or website.</>;

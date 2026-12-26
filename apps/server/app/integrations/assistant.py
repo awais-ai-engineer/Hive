@@ -25,7 +25,7 @@ class LinkIn(BaseModel):
 
 async def check_channel(session, sid, uid, cid):
     channel = await session.get(Channel, cid)
-    if not channel or channel.space_id != sid or channel.type != ChannelType.text or channel.is_private:
+    if not channel or channel.space_id != sid or channel.type != ChannelType.text or channel.is_private or channel.encrypted:
         raise HTTPException(403, "Choose an accessible public text channel")
     await readable(session, cid, uid)
     return channel

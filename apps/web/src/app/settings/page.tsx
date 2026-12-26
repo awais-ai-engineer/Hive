@@ -1,5 +1,6 @@
 'use client';
 
+import { Switch as UiSwitch } from '@hive/ui';
 import { ViewError } from '../../components/ui/secondary-view';
 import { Icon, type IconName } from '../../components/ui/icons';
 
@@ -22,10 +23,24 @@ import { useAuth } from '../../lib/auth';
 import { apiData, requestError } from '../../lib/spaces';
 import { useAiStatus } from '../../lib/ai';
 import { DevicesCard, PushCard } from '../../components/settings-extras';
+import styles from './settings.module.css';
 
 type Section = 'communication' | 'profile' | 'notifications' | 'privacy' | 'blocked' | 'interests';
 const sectionIcons: Record<Section, IconName> = { communication: 'volume', profile: 'user', notifications: 'bell', privacy: 'lock', blocked: 'users', interests: 'sparkles' };
-const sections: [Section, string][] = [['communication', 'Sounds & availability'], ['profile', 'Profile'], ['notifications', 'Notifications'], ['privacy', 'Privacy'], ['blocked', 'Blocked people'], ['interests', 'Interests']];
+const sections: [Section, string][] = [['profile', 'Profile'], ['communication', 'Sounds & availability'], ['notifications', 'Notifications'], ['privacy', 'Privacy'], ['blocked', 'Blocked people'], ['interests', 'Interests']];
+const descriptions: Record<Section, string> = {
+  profile: 'Manage how you appear to the people in your spaces.',
+  communication: 'Choose your sounds and decide when you’re available to others.',
+  notifications: 'Decide which updates reach your inbox and this device.',
+  privacy: 'Choose who can contact you and review your secret conversation devices.',
+  blocked: 'Review the people you have blocked.',
+  interests: 'Tell Hive what you are interested in discovering.',
+};
+const navGroups: { title: string; items: Section[] }[] = [
+  { title: 'Account', items: ['profile', 'privacy', 'blocked'] },
+  { title: 'Experience', items: ['notifications', 'communication', 'interests'] },
+];
+const notificationIcons: Record<NotificationType, IconName> = { missed_huddle:'headphones', mention:'at', reply:'threads', reaction:'smile', post_comment:'message', invite_accepted:'users', dm:'message' };
 
 function Saved({ show }: { show: boolean }) {
   return <span role="status" className="text-sm font-medium text-emerald-500">{show ? 'Saved' : ''}</span>;
@@ -82,9 +97,10 @@ function ProfileCard({ user, updateUser }: { user: User; updateUser: (user: User
     finally { setBusy(false); }
   }
 
-  return <form onSubmit={save} className="card space-y-6 p-5 sm:p-6">
-    <div>
-      <h2 className="text-lg font-bold">Profile photo</h2>
+  return <form onSubmit={save} className={`card ${styles.profileCard}`}>
+    <div className={styles.profileIdentity}>
+      <div><h2 className="text-lg font-bold">Profile appearance</h2><p className="text-sm text-white/60">Make your profile recognizable at a glance.</p></div>
+      <h3 className="text-sm font-semibold">Profile photo</h3>
       <div className="mt-3 flex flex-wrap items-center gap-4">
         <Avatar name={user.username} src={user.avatar_url} size={80} />
         <div className="space-y-2">
@@ -112,6 +128,7 @@ function ProfileCard({ user, updateUser }: { user: User; updateUser: (user: User
     </div>
     {cropping && <ImageCropper file={cropping.file} shape={cropping.shape} onCancel={() => setCropping(null)} onSave={upload} />}
 
+    <div className={styles.divider}><h2 className="text-lg font-bold">Personal details</h2><p className="text-sm text-white/60">These details appear on your Hive profile.</p></div>
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="block text-sm font-medium">Display name
         <UiInput className="auth-input" value={displayName} maxLength={60} placeholder={user.username} onChange={event => setDisplayName(event.target.value)} />
@@ -127,7 +144,7 @@ function ProfileCard({ user, updateUser }: { user: User; updateUser: (user: User
       <span className="mt-1 block text-right text-xs font-normal text-white/50" aria-live="polite">{bio.length}/300</span>
     </label>
 
-    <div>
+    <div className={styles.statusCard}>
       <p className="text-sm font-medium">Status</p>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <span className="text-sm text-white/70">{(() => { const status = activeStatus(user); return status.emoji || status.text || status.away
@@ -140,7 +157,7 @@ function ProfileCard({ user, updateUser }: { user: User; updateUser: (user: User
     {editingStatus && <StatusDialog user={user} onSaved={updateUser} onClose={() => setEditingStatus(false)} />}
 
     {error && <p role="alert" className="text-sm text-rose-500">{error}</p>}
-    <div className="flex items-center gap-3">
+    <div className={styles.formFooter}>
       <UiButton disabled={busy} className="auth-button">{busy ? 'Saving…' : 'Save changes'}</UiButton>
       <Saved show={saved} />
     </div>
@@ -154,12 +171,15 @@ const POLICIES = [
 ] as const;
 
 function PrivacyCard({ user, updateUser }: { user: User; updateUser: (user: User) => void }) {
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
   async function change(body: object) {
-    setError(''); setSaved(false);
+    if (saving) return;
+    setSaving(true); setError(''); setSaved(false);
     try { updateUser(await patchMe(body)); setSaved(true); }
     catch (cause) { setError(requestError(cause)); }
+    finally { setSaving(false); }
   }
   const policy = user.dm_policy ?? 'everyone';
   const offline = !!user.appear_offline;
@@ -168,7 +188,7 @@ function PrivacyCard({ user, updateUser }: { user: User; updateUser: (user: User
       <h2 className="text-lg font-bold">Who can send you new direct messages</h2>
       <div role="radiogroup" aria-label="Who can send you new direct messages" className="mt-3 space-y-2">
         {POLICIES.map(([value, title, text]) => <label key={value} className={`flex cursor-pointer gap-3 rounded-xl border p-3 transition ${policy === value ? 'border-brand bg-brand-soft' : 'border-white/10 hover:bg-[var(--surface-2)]'}`}>
-          <UiRadio name="dm_policy" className="mt-1 accent-[var(--brand)]" checked={policy === value} onChange={() => void change({ dm_policy: value })} />
+          <UiRadio disabled={saving} name="dm_policy" className="mt-1 accent-[var(--brand)]" checked={policy === value} onChange={() => void change({ dm_policy: value })} />
           <span><span className="block font-semibold">{title}</span><span className="block text-sm text-white/60">{text}</span></span>
         </label>)}
       </div>
@@ -176,9 +196,7 @@ function PrivacyCard({ user, updateUser }: { user: User; updateUser: (user: User
     <section className="card flex items-start justify-between gap-4 p-5 sm:p-6">
       <div><h2 id="offline-label" className="text-lg font-bold">Appear offline</h2>
         <p className="mt-1 text-sm text-white/60">Others will see you as offline, even while you’re using Hive.</p></div>
-      <UiButton type="button" role="switch" aria-checked={offline} aria-labelledby="offline-label" onClick={() => void change({ appear_offline: !offline })}
-        className={`relative mt-1 h-6 w-11 shrink-0 rounded-full transition ${offline ? 'bg-brand' : 'bg-white/20'}`}>
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-[#fff] shadow transition-all ${offline ? 'left-[22px]' : 'left-0.5'}`} /></UiButton>
+      <UiSwitch disabled={saving} checked={offline} aria-labelledby="offline-label" onCheckedChange={value => void change({ appear_offline: value })} className="mt-1 shrink-0" />
     </section>
     <p className="rounded-2xl bg-brand-soft p-4 text-sm text-brand">Your email is never shown to other people. Profiles show only spaces you both belong to.</p>
     {error && <p role="alert" className="text-sm text-rose-500">{error}</p>}
@@ -231,17 +249,26 @@ function NotificationsCard() {
     } catch (cause) { setPrefs(current => current && { ...current, [type]: !next }); setError(requestError(cause)); }
     finally { setSaving(false); }
   }
-  return <section className="card p-5 sm:p-6">
-    <h2 className="text-lg font-bold">Notifications</h2>
-    <p className="mt-1 text-sm text-white/60">Choose what lands in your inbox. Muted spaces and quiet conversations still only let mentions through.</p>
+  return <section className={`card ${styles.notificationCard}`}>
+    <header className={styles.cardHead}>
+      <span className={styles.cardIcon}><Icon name="bell" size={21}/></span>
+      <div><h2>Inbox notifications</h2><p>Choose what reaches your Activity inbox. Muted spaces and quiet conversations still only let mentions through.</p></div>
+    </header>
     {error && <ViewError detail={error} retry={!prefs ? load : undefined} />}
-    {!prefs ? !error && <LoadingState layout="inline" label="Loading notification settings" />
-      : <ul className="mt-3 divide-y divide-white/10">{notificationTypes.map(type => <li key={type} className="flex items-start justify-between gap-4 py-3">
-        <div><p id={`pref-${type}`} className="font-medium">{TYPE_LABELS[type].title}</p><p className="text-sm text-white/60">{TYPE_LABELS[type].hint}</p></div>
-        <UiButton type="button" role="switch" disabled={saving} aria-checked={prefs[type]} aria-labelledby={`pref-${type}`} onClick={() => void toggle(type)}
-          className={`relative mt-1 h-6 w-11 shrink-0 rounded-full transition ${prefs[type] ? 'bg-brand' : 'bg-white/20'}`}>
-          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-[#fff] shadow transition-all ${prefs[type] ? 'left-[22px]' : 'left-0.5'}`} /></UiButton>
-      </li>)}</ul>}
+    {!prefs ? !error && <LoadingState layout="inline" label="Loading notification settings" /> : <>
+      <div className={styles.notificationSummary}><span><strong>{notificationTypes.filter(type=>prefs[type]).length}</strong> of {notificationTypes.length} notification types enabled</span><span role="status">{saving ? 'Saving…' : error ? '' : 'Changes save automatically'}</span></div>
+      {([
+        { label: 'Conversations', types: ['dm','mention','reply','missed_huddle'] },
+        { label: 'Community & activity', types: ['reaction','post_comment','invite_accepted'] },
+      ] as { label: string; types: NotificationType[] }[]).map(group => <div key={group.label} className={styles.preferenceGroup}>
+        <h3>{group.label}</h3>
+        <ul>{group.types.map(type => <li key={type} className={styles.preferenceRow}>
+          <span className={styles.preferenceIcon}><Icon name={notificationIcons[type]} size={18}/></span>
+          <div className={styles.preferenceCopy}><p id={`pref-${type}`}>{TYPE_LABELS[type].title}</p><p>{TYPE_LABELS[type].hint}</p></div>
+          <UiSwitch disabled={saving} checked={!!prefs[type]} aria-labelledby={`pref-${type}`} onCheckedChange={() => void toggle(type)} />
+        </li>)}</ul>
+      </div>)}
+    </>}
   </section>;
 }
 
@@ -285,22 +312,37 @@ function SettingsContent() {
   const section: Section = sections.some(([id]) => id === wanted) ? wanted as Section : 'profile';
   if (loading) return <LoadingState label="Loading settings" />;
   if (!user) return <main className="p-16 text-center"><Link className="font-semibold text-brand hover:underline" href="/login?next=/settings">Log in to see your settings</Link></main>;
-  return <main className="mx-auto max-w-4xl px-4 py-8">
-    <header className="mb-6 flex items-center gap-3 border-b border-[var(--border)] pb-5"><span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-brand"><Icon name="settings" size={23} /></span><div><h1 className="text-2xl font-bold tracking-tight">Settings</h1><p className="mt-1 text-sm text-white/60">Make Hive work the way you do.</p></div></header>
-    <div className="grid gap-6 md:grid-cols-[200px_1fr]">
-      <nav aria-label="Settings sections" className="flex self-start gap-1 overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-2 md:flex-col">
-        {sections.map(([id, label]) => <Link key={id} href={`/settings?section=${id}`} scroll={false} aria-current={section === id ? 'page' : undefined}
-          className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-3 py-2 text-left justify-start text-sm font-medium transition ${section === id ? 'border-[var(--border)] bg-[var(--surface)] text-[var(--brand-soft-fg)] shadow-sm' : 'border-transparent text-white/65 hover:bg-[var(--surface)] hover:text-white'}`}><Icon name={sectionIcons[id]} size={16} />{label}</Link>)}
-        <Link href="/communities/manage" className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm text-brand hover:bg-[var(--surface)]"><Icon name="directory" size={16} />Manage communities</Link>
-      </nav>
-      <div className="min-w-0">
+  const label = sections.find(([id]) => id === section)?.[1] ?? 'Profile';
+  return <main className={styles.settingShell}>
+    <header className={styles.pageHeader}>
+      <div className={styles.headingRow}>
+        <span aria-hidden className={styles.headingIcon}><Icon name="settings" size={26}/></span>
+        <div><h1>Settings</h1><p>Manage your account and preferences.</p></div>
+        <span className={styles.personalBadge}><Icon name="lock" size={14}/> Personal settings</span>
+      </div>
+    </header>
+    <div className={styles.settingLayout}>
+      <aside className={styles.rail}>
+        <div className={styles.account}><Avatar name={user.username} src={user.avatar_url} size={42}/><div><strong>{user.display_name || user.username}</strong><span>@{user.username}</span></div></div>
+        <nav aria-label="Settings sections" className={styles.navigation}>
+          {navGroups.map(group => <div className={styles.navGroup} key={group.title}>
+            <p>{group.title}</p>
+            {group.items.map(id => <Link key={id} href={`/settings?section=${id}`} scroll={false} aria-current={section === id ? 'page' : undefined} className={styles.navLink}>
+              <Icon name={sectionIcons[id]} size={18}/><span>{sections.find(([key])=>key===id)?.[1]}</span>{section===id&&<Icon name="chevronRight" size={14} className={styles.navArrow}/>}
+            </Link>)}
+          </div>)}
+          <div className={styles.navGroup}><p>Spaces</p><Link href="/communities/manage" className={styles.navLink}><Icon name="directory" size={18}/><span>Manage communities</span><Icon name="chevronRight" size={14} className={styles.navArrow}/></Link></div>
+        </nav>
+      </aside>
+      <section className={styles.content} aria-label={label}>
+        <div className={styles.sectionHeader}><h2>{label}</h2><p>{descriptions[section]}</p></div>
         {section === 'communication' && <CommunicationSettings />}
         {section === 'profile' && <><ProfileCard user={user} updateUser={updateUser} /><section className="card mt-5 p-5 sm:p-6"><LanguagePicker /><p className="mt-2 text-sm text-white/60">Changes the language of Hive's menus and buttons on this device.</p></section><TranslateCard user={user} updateUser={updateUser} /></>}
-        {section === 'notifications' && <><div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-sm"><p>Choose which events play a sound, and preview the audio collection.</p><Link className="btn-ghost" href="/settings?section=communication" scroll={false}>Manage sounds</Link></div><NotificationsCard /><PushCard /></>}
+        {section === 'notifications' && <><NotificationsCard /><PushCard /><div className={styles.related}><span className={styles.cardIcon}><Icon name="volume" size={18}/></span><div><strong>Sounds &amp; availability</strong><p>Manage how notifications sound or when they should be silenced.</p></div><Link className="btn-ghost" href="/settings?section=communication" scroll={false}>Manage sounds</Link></div></>}
         {section === 'privacy' && <><PrivacyCard user={user} updateUser={updateUser} /><DevicesCard /></>}
         {section === 'blocked' && <BlockedCard />}
         {section === 'interests' && <InterestsSettings />}
-      </div>
+      </section>
     </div>
   </main>;
 }

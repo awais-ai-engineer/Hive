@@ -208,7 +208,7 @@ export function InboxView() {
         <div className="mb-3 flex items-start justify-between gap-2">
           <div className="min-w-0"><p className="text-xs text-white/50">{current.isDm ? 'Direct message' : current.spaceName}</p>
             <p className="truncate font-semibold">{current.isDm ? actorName(current) : current.channelName ? `#${current.channelName}` : describe(current)}</p></div>
-          <UiButton type="button" className="btn-ghost shrink-0" aria-label="Close activity details" onClick={() => setSelected(null)}><Icon name="x" size={16} /></UiButton>
+          <UiButton type="button" className="ui-modal-close shrink-0" aria-label="Close activity details" onClick={() => setSelected(null)}><Icon name="x" size={16} /></UiButton>
         </div>
         <div className={`rounded-xl border p-3 ${current.type === 'mention' ? 'border-[color-mix(in_srgb,var(--brand)_45%,transparent)] bg-brand-soft' : 'border-[var(--border)] bg-[var(--surface-2)]'}`}>
           <div className="mb-1 flex items-center gap-2"><Avatar name={actorName(current)} src={current.actor?.avatarUrl} size={24} />

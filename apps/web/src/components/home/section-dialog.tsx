@@ -1,6 +1,6 @@
 'use client';
 
-import { Button as UiButton, Input as UiInput, Checkbox as UiCheckbox, Dialog } from '@hive/ui';
+import { Button as UiButton, Input as UiInput, Switch as UiSwitch, Dialog } from '@hive/ui';
 
 import { useState, type FormEvent } from 'react';
 import { requestError } from '../../lib/spaces';
@@ -43,7 +43,7 @@ export function SectionDialog({ initial, canSpanSpaces, onSave, onClose }: {
           className={`h-9 w-9 rounded-lg text-lg hover:bg-[var(--surface-2)] ${emoji === item ? 'bg-brand-soft ring-2 ring-brand' : ''}`}>{item}</UiButton>)}
       </div>
       {canSpanSpaces && <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3">
-        <UiCheckbox role="switch" className="mt-1" checked={everywhere} onChange={event => setEverywhere(event.target.checked)} />
+        <UiSwitch aria-label="Show across workspaces" className="mt-1" checked={everywhere} onCheckedChange={setEverywhere} />
         <span><span className="text-sm font-semibold">Show in every space</span>
           <span className="block text-sm text-white/60">Needed if you want to put direct messages in this section. Otherwise it only appears in this space.</span></span>
       </label>}

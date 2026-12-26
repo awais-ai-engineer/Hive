@@ -1,0 +1,90 @@
+.settingShell {
+  margin-inline: auto; width: min(100%, 1160px); padding: 32px 32px 72px;
+  color: var(--fg-base);
+}
+.pageHeader { margin-bottom: 30px; }
+.back { display: inline-flex; gap: 7px; align-items: center; color: var(--muted); font-size: 13px; font-weight: 600; margin-bottom: 18px; }
+.back:hover { color: var(--brand); }
+.backArrow { transform: rotate(180deg); }
+.headingRow { display: flex; align-items: center; gap: 15px; min-height: 62px; }
+.headingIcon { display: grid; place-items: center; width: 56px; height: 56px; flex: 0 0 auto; border-radius: 15px; color: var(--rail-fg); background: linear-gradient(145deg,var(--sidebar),var(--rail)); box-shadow: var(--shadow-card); }
+.headingRow h1 { font-size: 30px; line-height: 1.15; letter-spacing: -.035em; font-weight: 680; }
+.headingRow p { margin-top: 5px; font-size: 14px; color: var(--muted); }
+.personalBadge { display: inline-flex; gap: 6px; margin-left: auto; align-items: center; padding: 7px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--muted); border: 1px solid var(--border); background: var(--surface); }
+.settingLayout { display: grid; grid-template-columns: 256px minmax(0, 1fr); gap: 28px; align-items: start; }
+.rail { position: sticky; top: 16px; border: 1px solid var(--border); border-radius: 17px; padding: 14px; background: var(--surface); box-shadow: var(--shadow-card); }
+.account { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding: 8px 6px 16px; }
+.account > div { display: grid; gap: 1px; min-width: 0; }
+.account strong,.account span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.account strong { font-weight: 650; font-size: 14px; }
+.account span { color: var(--muted); font-size: 12px; }
+.navigation { display: flex; flex-direction: column; gap: 18px; }
+.navGroup { display: grid; gap: 3px; }
+.navGroup > p { font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; margin: 0 8px 5px; }
+.navLink { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 10px; min-height: 44px; white-space: nowrap; font-size: 13px; font-weight: 540; color: var(--muted); border: 1px solid transparent; transition: color 160ms, background 160ms, border-color 160ms; }
+.navLink > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.navLink svg { flex-shrink: 0; }
+.navLink:hover { color: var(--fg-base); background: var(--surface-2); }
+.navLink[aria-current] { color: var(--brand-soft-fg); font-weight: 650; border-color: var(--border); background: linear-gradient(135deg,var(--brand-soft),color-mix(in srgb,var(--surface-2) 70%,var(--surface))); box-shadow: inset 0 1px color-mix(in srgb,var(--surface) 75%,transparent); }
+.navArrow { margin-left: auto; opacity: .6; }
+.content { min-width: 0; }
+.sectionHeader { padding: 5px 2px 20px; }
+.eyebrow { font-size: 10px; font-weight: 700; letter-spacing: .12em; color: var(--muted); }
+.sectionHeader h2 { margin-top: 5px; font-size: 26px; line-height: 1.2; font-weight: 680; letter-spacing: -.025em; }
+.sectionHeader p { margin-top: 7px; font-size: 14px; color: var(--muted); }
+.content :global(.card) { border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); }
+.content :global(.auth-input) { border-color: var(--border); border-radius: 10px; }
+.profileCard { display: grid; gap: 22px; padding: 24px; }
+.profileIdentity { display: grid; gap: 14px; }
+.divider { border-top: 1px solid var(--border); padding-top: 20px; }
+.statusCard { padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.formFooter { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.notificationCard { padding: 24px; }
+.cardHead { display: flex; align-items: flex-start; gap: 12px; }
+.cardIcon { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 auto; border-radius: 11px; color: var(--brand-soft-fg); background: var(--brand-soft); }
+.cardHead h2 { font-size: 18px; letter-spacing: -.01em; font-weight: 650; }
+.cardHead p,.related p { margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.notificationSummary { display: flex; justify-content: space-between; gap: 12px; margin-block: 20px 24px; padding: 10px 12px; border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px; color: var(--muted); font-size: 12px; }
+.notificationSummary strong { color: var(--fg-base); }
+.preferenceGroup + .preferenceGroup { margin-top: 24px; }
+.preferenceGroup h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .09em; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+.preferenceRow { display: flex; gap: 12px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--border); }
+.preferenceIcon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; color: var(--muted); background: var(--surface-2); flex: none; }
+.preferenceCopy { min-width: 0; flex: 1; }
+.preferenceCopy p:first-child { font-size: 14px; font-weight: 640; }
+.preferenceCopy p:last-child { font-size: 12px; line-height: 1.5; color: var(--muted); margin-top: 2px; }
+.related { display: flex; align-items: center; gap: 12px; padding: 15px; margin-top: 18px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); }
+.related > div { flex: 1; min-width: 0; }
+.related strong { font-size: 14px; }
+.settingShell :global(.ui-switch),.settingShell :global(.ui-switch[data-state='checked']) { width: 50px; min-width: 50px; padding: 4px; flex: none; background: transparent; }
+.settingShell :global(.ui-switch)::before { height: 30px; border-radius: 999px; background: var(--control-off); transition: background 200ms ease, box-shadow 200ms ease; }
+.settingShell :global(.ui-switch[data-state='checked'])::before { background: var(--brand); }
+.settingShell :global(.ui-switch-thumb) { height: 22px; width: 22px; border-radius: 50%; transform: translateX(0); transition: transform 200ms cubic-bezier(.2,.75,.25,1); }
+.settingShell :global(.ui-switch-thumb[data-state='checked']) { transform: translateX(20px); }
+.settingShell :global(.ui-switch):disabled { opacity: .78; }
+@media (max-width: 800px) {
+  .settingShell { padding: 24px 16px 56px; }
+  .settingLayout { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .rail { position: static; padding: 10px; }
+  .account { margin-bottom: 8px; padding: 4px 4px 10px; }
+  .navigation { flex-direction: row; overflow-x: auto; gap: 7px; padding: 3px; }
+  .navGroup { display: contents; }
+  .navGroup > p,.navArrow { display: none; }
+  .navLink { flex: 0 0 auto; padding-inline: 12px; }
+  .personalBadge { display: none; }
+  .pageHeader { margin-bottom: 22px; }
+}
+@media (max-width: 440px) {
+  .settingShell { padding-inline: 12px; }
+  .profileCard,.notificationCard { padding: 15px; }
+  .pageHeader .headingRow h1 { font-size: 26px; }
+  .headingIcon { width: 48px; height: 48px; }
+  .sectionHeader h2 { font-size: 22px; }
+  .preferenceIcon { display: none; }
+  .notificationSummary { flex-direction: column; gap: 5px; }
+  .related { flex-wrap: wrap; }
+  .related > div { flex-basis: calc(100% - 54px); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .navLink,.settingShell :global(.ui-switch)::before,.settingShell :global(.ui-switch-thumb) { transition: none; }
+}

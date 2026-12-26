@@ -50,7 +50,7 @@ export function ThreadPanel({ channelId, channels, parentId, userId, reason, can
   return <aside aria-label="Thread" className="fixed inset-0 z-20 flex flex-col bg-surface p-4 md:inset-y-0 md:left-auto md:w-[400px] md:border-l md:border-white/10 md:shadow-[var(--shadow-pop)] xl:static xl:z-auto xl:-my-4 xl:-mr-6 xl:w-[380px] xl:shrink-0 xl:shadow-none">
     <div className={styles.threadHeader}>
       <h2 className={styles.threadTitle}>Thread</h2>
-      <UiButton tooltip="Close thread" onClick={onClose} aria-label="Close thread" className={styles.threadClose}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></UiButton>
+      <UiButton tooltip="Close thread" onClick={onClose} aria-label="Close thread" className={`${styles.threadClose} ui-modal-close`}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></UiButton>
     </div>
     {thread.ready && thread.messages.length > 0 && <CatchUp channelId={channelId} threadId={parentId} className="mb-2" />}
     {(error || thread.error) && <p role="alert" className="mb-2 text-sm text-rose-400">{error || thread.error}</p>}

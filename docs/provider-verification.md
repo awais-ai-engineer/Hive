@@ -31,9 +31,8 @@ No live personal grant, inference, workflow execution or external write is verif
 | [Claude](https://platform.claude.com/docs/en/api/models/list) | List API models | No OAuth scopes | Workspace approval and personal provider key |
 | [Gemini](https://ai.google.dev/api/models) | List API models | No OAuth scopes | Workspace approval and personal provider key |
 
-In Agents & tools, open Details as a workspace admin and use the displayed redirect URI verbatim.
-Use a confidential web client. Save credentials only in the encrypted registration form.
-Enable the integration, connect as the intended user and verify an actual read before relying on it.
+For public distribution, the HIVE platform operator registers each provider once and stores credentials in server-only configuration, as described in [integrations.md](integrations.md). Public release is explicitly gated per provider; existing workspace registrations are private pilots, not a public launch.
+Workspace admins approve availability, and members authorize their own accounts. Verify the real read with a dedicated test account before relying on a provider.
 Disconnect removes the Hive copy. Revoke the grant or key independently in the provider account.
 For Zapier and n8n Cloud, use an isolated production endpoint. A 2xx receipt only confirms acceptance.
 Check execution history before retrying an uncertain delivery. Duplicate request IDs are blocked for 24 hours.

@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertDialog, Tooltip as UiTooltip } from '@hive/ui';
+import { AlertDialog, Switch as UiSwitch, Tooltip as UiTooltip } from '@hive/ui';
 
 import { Button as UiButton, Select as UiSelect } from '@hive/ui';
 
@@ -131,7 +131,7 @@ export function CallStage() {
   const sidePanel = <aside id="huddle-members" aria-label="Huddle members" className="hive-huddle-members flex min-h-0 flex-col border-l border-white/10 bg-[var(--call-surface)]">
     <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
       <div><h3 className="text-sm font-semibold">Members</h3><p className="text-xs" style={MUTED_TEXT}>{count} in this huddle</p></div>
-      <UiButton type="button" aria-label="Close members" tooltip="Close members" className="rounded-lg p-2 hover:bg-white/10" onClick={() => setMembersOpen(false)}><Icon name="x" size={16} /></UiButton>
+      <UiButton type="button" aria-label="Close members" tooltip="Close members" className="ui-modal-close" onClick={() => setMembersOpen(false)}><Icon name="x" size={16} /></UiButton>
     </header>
     <div className="min-h-0 flex-1 overflow-y-auto p-3">
       <ul className="space-y-1">
@@ -166,10 +166,9 @@ export function CallStage() {
       {timer && <span className="flex items-center gap-1.5 rounded-full bg-[rgb(255_255_255/0.1)] px-2.5 py-1 text-xs font-semibold"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />{timer}</span>}
       {(call.captionsOn || call.peers.some(peer => peer.captions)) && <span className="hidden items-center gap-1 rounded-full bg-[rgb(52_211_153/0.18)] px-2.5 py-1 text-xs font-semibold text-[var(--call-highlight)] sm:flex"><Icon name="file" size={12} />Transcription active</span>}
       <span className="ml-auto" />
-      <UiButton type="button" role="switch" aria-checked={membersOpen} aria-controls={membersOpen ? 'huddle-members' : undefined} aria-label="Show members" tooltip={membersOpen ? "Hide members" : "Show members"} onClick={() => setMembersOpen(value => !value)}
-        className="hive-members-switch flex shrink-0 items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5 text-xs font-medium hover:bg-white/10">
-        <Icon name="users" size={16} /><span className="hidden sm:inline">Members</span><span aria-hidden className="hive-switch shrink-0" />
-      </UiButton>
+      <label className="hive-members-switch flex shrink-0 items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5 text-xs font-medium">
+        <Icon name="users" size={16}/><span className="hidden sm:inline">Members</span><UiSwitch checked={membersOpen} aria-controls={membersOpen ? 'huddle-members' : undefined} aria-label="Show members" onCheckedChange={setMembersOpen}/>
+      </label>
       <RoundControl size="sm" icon={full ? 'shrink' : 'expand'} label={full ? t('huddle.exitFullScreen') : t('huddle.fullScreen')} onClick={() => setFull(value => !value)} />
     </header>
     <div className="px-4"><OutgoingHuddleStatus channelId={call.channelId} /></div>

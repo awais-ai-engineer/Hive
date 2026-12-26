@@ -94,6 +94,7 @@ async def save_scheduled(session, user, channel_id, data, row=None):
                     Attachment.channel_id == channel_id,
                     Attachment.uploader_id == user.id,
                     Attachment.message_id.is_(None),
+                    Attachment.post_id.is_(None),
                 )
             )
         )

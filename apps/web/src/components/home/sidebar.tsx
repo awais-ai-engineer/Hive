@@ -249,12 +249,12 @@ export function Sidebar(props: Props) {
     {!space && <div className="my-4 rounded-xl border border-white/15 p-4">
       <p className="mb-3 text-sm text-white/70">Bring your team together or find a community.</p>
       <Link href="/spaces/new" className="auth-button mb-2 min-h-11 w-full justify-center">Create a space</Link>
-      <Link href="/spaces" className="btn-ghost min-h-11 w-full justify-center">Browse communities</Link>
+      <Link href="/spaces" className="hive-empty-space-secondary min-h-11 w-full justify-center">Browse communities</Link>
     </div>}
     <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">
-      {space && <UiInput className="conversation-filter" type="search" aria-label="Find a conversation"
+      {space && <div className="conversation-filter-shell hive-search-field" data-has-query={!!filter}><Icon name="search" size={16}/><UiInput className="conversation-filter" type="search" aria-label="Find a conversation"
         placeholder="Find a conversation..." value={filter} onChange={event => setFilter(event.target.value)}
-        onKeyDown={event => { if (event.key === 'Escape') setFilter(''); }} />}
+        onKeyDown={event => { if (event.key === 'Escape') setFilter(''); }} />{filter&&<UiButton className="hive-search-clear" type="button" iconOnly aria-label="Clear conversation search" onClick={()=>setFilter('')}><Icon name="x" size={14}/></UiButton>}</div>}
       {space && term ? matches.length ? <ul>{matches.map(row)}</ul>
         : <p className="p-3 text-sm" role="status">No matching conversations</p> : <>
       {space && view==='tools' ? <ul className="ct-sidebar-nav space-y-0.5">

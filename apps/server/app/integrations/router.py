@@ -58,7 +58,7 @@ def cipher() -> Fernet | None:
 
 def credentials(provider_id: str) -> tuple[str, str] | None:
     provider = providers.PROVIDERS.get(provider_id)
-    if not provider or not cipher():
+    if not provider or not cipher() or provider_id not in settings.integration_public_providers:
         return None
     try:
         config = json.loads(settings.integration_oauth_clients)
@@ -73,8 +73,7 @@ def credentials(provider_id: str) -> tuple[str, str] | None:
     return None
 
 
-async def resolve_credentials(session, space_id: str, provider_id: str) -> tuple[str, str] | None:
-    registration = await session.get(IntegrationRegistration, (space_id, provider_id))
+def registered_credentials(registration, provider_id: str) -> tuple[str, str] | None:
     if registration:
         encryptor = cipher()
         if not encryptor:
@@ -85,6 +84,10 @@ async def resolve_credentials(session, space_id: str, provider_id: str) -> tuple
         except (InvalidToken, ValueError, TypeError, KeyError):
             return None
     return credentials(provider_id)
+
+
+async def resolve_credentials(session, space_id: str, provider_id: str) -> tuple[str, str] | None:
+    return registered_credentials(await session.get(IntegrationRegistration, (space_id, provider_id)), provider_id)
 
 
 class RegistrationIn(BaseModel):
@@ -99,6 +102,8 @@ async def save_registration(slug: str, provider_id: str, data: RegistrationIn, s
     space, member = await membership(session, slug, user)
     if member.role not in {MemberRole.owner, MemberRole.admin}:
         raise HTTPException(403, "Only workspace admins can configure providers")
+    if not settings.integration_workspace_registrations_enabled:
+        raise HTTPException(403, "HIVE manages public OAuth setup; workspace registration is disabled")
     if not data.client_id.strip() or not data.client_secret.get_secret_value().strip():
         raise HTTPException(422,"Client ID and secret are required")
     await rate(user.id)
@@ -236,10 +241,18 @@ async def list_integrations(slug: str, session: Session, user: CurrentUser):
     rows = (await session.scalars(select(IntegrationConnection).where(
         IntegrationConnection.space_id == space.id, IntegrationConnection.user_id == user.id))).all()
     connections = {row.provider: row for row in rows}
+    registrations = {row.provider: row for row in (await session.scalars(
+        select(IntegrationRegistration).where(IntegrationRegistration.space_id == space.id))).all()}
     result = []
     for key, provider in providers.PROVIDERS.items():
         row = connections.get(key)
-        configured = bool(cipher()) if provider.mode!="oauth" else bool(cipher() and await resolve_credentials(session, space.id, key))
+        configured = bool(cipher()) if provider.mode!="oauth" else bool(cipher() and registered_credentials(registrations.get(key), key))
+        # A pilot registration is not evidence of a platform-wide provider launch.
+        legacy = provider.mode == "oauth" and key in registrations
+        distribution = ("personal_key" if provider.mode == "api_key" else
+                        "personal_webhook" if provider.mode == "webhook" else
+                        "workspace_legacy" if legacy and configured else
+                        "public" if configured else "pending")
         approved = bool(grants.get(key))
         expired_without_refresh = bool(row and row.expires_at and row.expires_at <= datetime.now(UTC))
         status = ("setup_required" if not configured else "approval_required" if not approved else
@@ -248,7 +261,7 @@ async def list_integrations(slug: str, session: Session, user: CurrentUser):
                   "delivered" if row and provider.mode == "webhook" else
                   "refresh_on_use" if expired_without_refresh else "connected" if row else "ready")
         result.append({"id": key, "name": provider.name, "configured": configured, "approved": approved,
-                       "status": status, "has_connection": bool(row), "action": provider.action,
+                       "status": status, "distribution": distribution, "has_connection": bool(row), "action": provider.action,
                        "last_checked_at": row.last_checked_at if row else None, "scopes": list(provider.scopes), "mode":provider.mode, "resource_label":provider.resource_label})
     return {"can_manage": member.role in {MemberRole.owner, MemberRole.admin}, "storage_configured": bool(cipher()), "callback_url": callback_uri(), "items": result}
 

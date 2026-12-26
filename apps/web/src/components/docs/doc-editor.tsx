@@ -91,6 +91,7 @@ export function DocEditor({ docId, channelId, slug, userId, canWrite, onBack, on
 
   // Live updates: refresh quietly when nobody here has unsaved changes.
   useEffect(() => {
+    let active = true;
     const onUpdate = (data: DocUpdate) => {
       if (data.docId !== docId) return;
       if (data.action === 'deleted') { onGone(); return; }
@@ -100,10 +101,15 @@ export function DocEditor({ docId, channelId, slug, userId, canWrite, onBack, on
         editorTimer.current = setTimeout(() => setEditor(null), 8000);
       }
       if (data.version !== null && data.version <= version.current) return;
-      if (!dirty.current && !saving.current) docsApi.get(docId).then(apply).catch(() => {});
+      if (!dirty.current && !saving.current) {
+        const mark = edits.current;
+        docsApi.get(docId).then(next => {
+          if (active && !dirty.current && !saving.current && edits.current === mark && next.version > version.current) apply(next);
+        }).catch(() => {});
+      }
     };
     socket.on('doc:updated', onUpdate);
-    return () => { socket.off('doc:updated', onUpdate); if (editorTimer.current) clearTimeout(editorTimer.current); };
+    return () => { active = false; socket.off('doc:updated', onUpdate); if (editorTimer.current) clearTimeout(editorTimer.current); };
   }, [docId, userId, apply, onGone]);
 
   // Save what is pending when leaving, and warn before closing the tab with unsaved changes.
