@@ -104,9 +104,14 @@ export const workflowTemplates = [
     action: { type: 'post_message', to: 'dm', text: 'Welcome {user}! Say hi in the general channel and look around. Today is {date}.', sender: 'hive' } as Action,
   },
   {
-    id: 'standup', title: 'Daily stand-up reminder', blurb: 'Post a reminder in a channel every weekday morning.',
+    id: 'standup', title: 'Daily stand-up reminder', blurb: 'Post a reminder in a channel every morning.',
     name: 'Daily stand-up reminder', trigger: { type: 'schedule', frequency: 'daily', time: '09:30', timezone: 'UTC' } as Trigger,
     action: { type: 'post_message', to: 'channel', channelId: '', text: 'Good morning! Stand-up time. What did you do yesterday, and what is next? ({date})', sender: 'hive' } as Action,
+  },
+  {
+    id: 'weekly-check-in', title: 'Weekly check-in', blurb: 'Post a weekly prompt in a channel for team progress and blockers.',
+    name: 'Weekly team check-in', trigger: { type: 'schedule', frequency: 'weekly', weekday: 0, time: '09:00', timezone: 'UTC' } as Trigger,
+    action: { type: 'post_message', to: 'channel', channelId: '', text: 'Weekly check-in: What did you complete, what is next, and are there any blockers?', sender: 'hive' } as Action,
   },
   {
     id: 'bugs', title: 'Turn 🐛 reactions into to-dos', blurb: 'React with 🐛 on a message and it becomes a to-do for you.',

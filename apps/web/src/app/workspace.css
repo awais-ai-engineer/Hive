@@ -128,3 +128,47 @@
     to { transform: scale(1); opacity: 1; }
   }
 }
+
+/* Connected workspace hub: keep the same surface and sidebar tokens as chat. */
+.connected-tools{min-height:0;overflow-y:auto;flex:1;padding:20px 4px 28px;display:flex;flex-direction:column;gap:16px;color:var(--foreground,inherit)}
+.connected-tools .ct-title{font-size:clamp(23px,2.5vw,32px);font-weight:720;letter-spacing:-.035em;line-height:1.2}
+.connected-tools > *{flex-shrink:0}
+.connected-tools h2{font-size:18px;font-weight:650;letter-spacing:-.02em}
+.connected-tools h3{font-size:14px;font-weight:650;line-height:1.3}
+.ct-muted,.connected-tools small,.ct-card p,.ct-admin-card p{color:var(--muted);font-size:13px}
+.ct-intro,.ct-heading,.ct-card footer{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ct-intro p{margin-top:6px}.ct-intro .ct-button{flex-shrink:0}
+.ct-button{display:inline-flex;align-items:center;justify-content:center;min-height:34px;border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-weight:600;font-size:12px;background:var(--surface);color:inherit;transition:background .15s,border-color .15s}
+.ct-button:hover{background:var(--brand-soft);border-color:var(--brand)}
+.ct-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);overflow-x:auto}
+.ct-tabs button{padding:10px 13px;border-radius:9px 9px 0 0;white-space:nowrap;color:var(--muted);font-weight:600;font-size:13px}
+.ct-tabs button.active{background:var(--brand-soft);color:var(--brand)}
+.ct-search{display:flex;align-items:center;gap:9px;padding:10px 12px;border:1px solid var(--border);border-radius:9px;color:var(--muted)}
+.ct-search input{flex:1;min-width:0;background:none;color:inherit;outline:none}
+.ct-filters{display:flex;flex-wrap:wrap;gap:6px}
+.ct-filters button{padding:6px 10px;border:1px solid var(--border);border-radius:7px;font-size:12px;color:var(--muted)}
+.ct-filters button.active{background:var(--brand-soft);color:var(--brand);border-color:var(--brand)}
+.ct-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:12px}
+.ct-card{border:1px solid var(--border);border-radius:12px;padding:15px;min-height:142px;display:flex;flex-direction:column;gap:10px;background:var(--surface);transition:border-color .15s,background .15s}
+.ct-card:hover{border-color:var(--brand);background:var(--surface-2)}
+.ct-card-head{display:flex;align-items:center;gap:11px}
+.ct-card footer{margin-top:auto}.ct-brand{width:40px;height:40px;padding:6px;object-fit:contain;border:1px solid #e3e8ef;border-radius:10px;flex-shrink:0;background:#fff}
+.ct-brand-text{display:grid;place-items:center;font-size:8px;color:#25394d;text-align:center;padding:2px;overflow-wrap:anywhere}
+.ct-state{background:var(--surface-2);color:var(--muted);font-size:11px;padding:4px 7px;border-radius:9px}
+.ct-note{border:1px solid var(--border);border-radius:10px;padding:12px 15px;background:var(--surface-2);color:var(--muted);font-size:13px}
+.ct-note strong{color:inherit}
+.ct-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ct-stats div{padding:14px;border:1px solid var(--border);border-radius:10px}
+.ct-stats strong{display:block;font-size:26px;margin-top:4px;font-weight:650}
+.ct-admin-card{display:flex;align-items:center;gap:11px;padding:14px;border:1px solid var(--border);border-radius:10px;transition:background .15s}
+.ct-admin-card:hover{background:var(--brand-soft)}.ct-admin-card>div{flex:1}.ct-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:var(--brand-soft);color:var(--brand)}
+@media(max-width:759px){.connected-tools{padding:12px 1px 26px}.ct-intro{align-items:flex-start}.ct-intro .ct-button{white-space:normal}.ct-stats{grid-template-columns:repeat(2,1fr)}}
+@media(prefers-reduced-motion:reduce){.ct-card,.ct-button,.ct-admin-card{transition:none}}
+
+/* The desktop top-left slot is already reserved above Home. No rail offset. */
+.hive-toolbar-brand{display:inline-flex;align-items:center;gap:9px;width:max-content;color:var(--chrome-mark);padding:2px 0;border-radius:8px;text-decoration:none}
+.hive-toolbar-brand .hive-wordmark{font-size:22px}
+.hive-toolbar-brand:focus-visible{outline:2px solid var(--chrome-mark);outline-offset:3px}
+@media(width < 760px){.hive-toolbar-brand{display:none}}
+
+.hive-home .rail-tools-label{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.05;font-size:11px;width:100%;letter-spacing:0}

@@ -33,6 +33,7 @@ type Props = {
   conversations: Conversation[];
   selected: string | null;
   view: string | null;
+  toolTab?: string | null;
   unreadTotal: number;
   threadsUnread: number;
   data: SidebarData;
@@ -256,12 +257,22 @@ export function Sidebar(props: Props) {
         onKeyDown={event => { if (event.key === 'Escape') setFilter(''); }} />}
       {space && term ? matches.length ? <ul>{matches.map(row)}</ul>
         : <p className="p-3 text-sm" role="status">No matching conversations</p> : <>
-      <ul className="space-y-0.5">
+      {space && view==='tools' ? <ul className="space-y-0.5">
+        <NavItem icon="connectedTools" label="Discover apps" active={!props.toolTab||props.toolTab==='apps'} href={`/home?s=${encodeURIComponent(space.slug)}&view=tools`} />
+        <NavItem icon="sparkles" label="AI agents" active={props.toolTab==='agents'} href={`/home?s=${encodeURIComponent(space.slug)}&view=tools&tooltab=agents`} />
+        <NavItem icon="checkSquare" label="Workflows" active={props.toolTab==='workflows'} href={`/home?s=${encodeURIComponent(space.slug)}&view=tools&tooltab=workflows`} />
+        <NavItem icon="automation" label="Custom integrations" active={props.toolTab==='native'} href={`/home?s=${encodeURIComponent(space.slug)}&view=tools&tooltab=native`} />
+      </ul> : space && view==='admin' && isAdmin ? <ul className="space-y-0.5">
+        <NavItem icon="settings" label="Overview" active href={`/home?s=${encodeURIComponent(space.slug)}&view=admin`} />
+        <NavItem icon="edit" label="Workspace settings" href={`/s/${encodeURIComponent(space.slug)}/settings`} />
+        <NavItem icon="users" label="Manage members" href={`/s/${encodeURIComponent(space.slug)}/members`} />
+        <NavItem icon="automation" label="Apps & automation" href={`/home?s=${encodeURIComponent(space.slug)}&view=tools&tooltab=native`} />
+      </ul>:<ul className="space-y-0.5">
         <NavItem icon="threads" label={t('nav.threads')} active={view === 'threads'} count={props.threadsUnread} onClick={() => props.onView('threads')} />
         <NavItem icon="inbox" label={t('nav.unreads')} active={view === 'unreads'} count={props.unreadTotal} onClick={() => props.onView('unreads')} />
         <NavItem icon="send" label={t('nav.drafts')} active={view === 'drafts'} onClick={() => props.onView('drafts')} />
         <NavItem icon="bookmark" label={t('nav.saved')} active={view === 'saved'} onClick={() => props.onView('saved')} />
-      </ul>
+      </ul>}
 
       {starred.length > 0 && <>
         {heading('starred', t('sidebar.starred'))}

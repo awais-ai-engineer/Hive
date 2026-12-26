@@ -317,7 +317,7 @@ test('toolbar spans the shell and search remains available on mobile without dup
   await expect(page.getByRole('menuitem', { name: /React with/ }).first()).toBeVisible();
 });
 
-test('workspace welcome and Photos keep the channel and file filters independent', async ({ page }) => {
+test('workspace welcome and Files preserve media access without a separate Photos tab', async ({ page }) => {
   await connectedWorkspace(page);
   const requests: (string | null)[] = [];
   await page.route('**/api/channels/studio-channel/files?*', route => {
@@ -339,9 +339,7 @@ test('workspace welcome and Photos keep the channel and file filters independent
     await welcome.scrollIntoViewIfNeeded();
     await page.mouse.move(0,0);
     await page.screenshot({ path: '../../output/playwright/harbor-' + width + '.png', animations: 'disabled', style: 'nextjs-portal{display:none}' });
-    await page.getByRole('tab', { name: 'Photos' }).click();
-    await expect(page.getByText('No photos yet')).toBeVisible();
-    expect(requests.at(-1)).toBe('image');
+    await expect(page.getByRole('tab', { name: 'Photos' })).toHaveCount(0);
     await page.getByRole('tab', { name: 'Files' }).click();
     await expect(page.getByText('No files yet')).toBeVisible();
     expect(requests.at(-1)).toBeNull();
